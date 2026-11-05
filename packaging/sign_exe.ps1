@@ -12,7 +12,7 @@ param(
     [string]$ExePath = "dist\体检中心台账\体检中心台账.exe",
     [string]$Thumbprint = "",
     [string]$TimestampServer = "http://timestamp.digicert.com",
-    [string]$Subject = "CN=体检中心台账, O=体检中心, C=CN"
+    [string]$Subject = "CN=李刻勤, O=体检中心, C=CN"
 )
 
 $ErrorActionPreference = "Stop"

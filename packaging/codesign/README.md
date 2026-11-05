@@ -16,10 +16,10 @@ exe 现在带 **Authenticode 数字签名**，能证明「这个文件从打包�
 
 ## 已经做了什么
 
-1. 在本机 `CurrentUser\My` 建了一张代码签名证书（5 年有效，私钥留在本机）；
-2. 公钥导出为 `体检中心台账-自签名.cer`（**可以随程序一起拷给前台机**）；
+1. 在本机 `CurrentUser\My` 建了一张代码签名证书，署名为「李刻勤」，5 年有效，私钥留在本机；
+2. 公钥导出为 `李刻勤-自签名.cer`（**可以随程序一起拷给前台机**）；
 3. `packaging\sign_exe.ps1` 在打包后给 exe 签名并校验结果；
-4. 交付包里的 exe 已签好，属性 → 数字签名 里能看到签名者。
+4. 交付包里的 exe 已签好，属性 → 数字签名 里能看到签名者「李刻勤」。
 
 ## 在目标电脑上消除「未知发布者」提示
 
@@ -27,8 +27,8 @@ exe 现在带 **Authenticode 数字签名**，能证明「这个文件从打包�
 
 ```powershell
 # 1) 导入公钥到「受信任的根证书颁发机构」与「受信任的发布者」
-Import-Certificate -FilePath "体检中心台账-自签名.cer" -CertStoreLocation Cert:\LocalMachine\Root
-Import-Certificate -FilePath "体检中心台账-自签名.cer" -CertStoreLocation Cert:\LocalMachine\TrustedPublisher
+Import-Certificate -FilePath "李刻勤-自签名.cer" -CertStoreLocation Cert:\LocalMachine\Root
+Import-Certificate -FilePath "李刻勤-自签名.cer" -CertStoreLocation Cert:\LocalMachine\TrustedPublisher
 ```
 
 第一条让系统信任这张证书签发的任何东西，**只应在内部机器上做**；
@@ -58,6 +58,17 @@ powershell -ExecutionPolicy Bypass -File packaging\sign_exe.ps1
 ```powershell
 powershell -ExecutionPolicy Bypass -File packaging\sign_exe.ps1 -Thumbprint <新证书指纹>
 ```
+
+## 关于旧证书
+
+早期版本的证书署名是「体检中心台账」，现已由「李刻勤」版取代，旧的 `.cer` 文件已删除。
+旧证书仍留在本机证书存储里（`CurrentUser\My`），不影响使用。如需清理，在终端执行：
+
+```powershell
+Get-ChildItem Cert:\CurrentUser\My -CodeSigningCert | Where-Object { $_.Subject -like "*CN=体检中心台账*" } | Remove-Item
+```
+
+清理后，用旧证书签过的 exe 将无法再验证签名——按需决定是否保留。
 
 ## 注意
 

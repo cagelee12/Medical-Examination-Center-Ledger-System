@@ -8,7 +8,8 @@
 # 执行后私钥留在当前用户的证书存储里（CurrentUser\My），公钥导出到本目录，
 # 用于在目标电脑上「安装到受信任的发布者」。私钥不会写进仓库。
 param(
-    [string]$Subject = "CN=体检中心台账, O=体检中心, C=CN",
+    [string]$Subject = "CN=李刻勤, O=体检中心, C=CN",
+    [string]$CerFile = "李刻勤-自签名.cer",
     [int]$Years = 5
 )
 
@@ -28,13 +29,13 @@ if ($existing) {
         -Type CodeSigningCert `
         -Subject $Subject `
         -KeyUsage DigitalSignature `
-        -FriendlyName "体检中心台账 内部代码签名" `
+        -FriendlyName "李刻勤 内部代码签名" `
         -CertStoreLocation Cert:\CurrentUser\My `
         -NotAfter (Get-Date).AddYears($Years) `
         -KeyExportPolicy Exportable
 }
 
-$target = Join-Path $PSScriptRoot "体检中心台账-自签名.cer"
+$target = Join-Path $PSScriptRoot $CerFile
 Export-Certificate -Cert $cert -FilePath $target -Force | Out-Null
 
 Write-Host ""
