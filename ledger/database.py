@@ -1,0 +1,1459 @@
+import json
+import os
+import re
+import shutil
+import sqlite3
+from contextlib import contextmanager
+from datetime import date, datetime
+from decimal import Decimal, ROUND_HALF_UP
+from pathlib import Path
+
+from .constants import CHANNELS, ITEM_SPECS
+from .money_guard import suspect_issues, validate_line
+from .units import clean_candidates
+
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS items (
+    code TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    price_cents INTEGER NOT NULL DEFAULT 0,
+    refund_cents INTEGER NOT NULL DEFAULT 0,
+    default_quantity INTEGER NOT NULL DEFAULT 1,
+    sort_order INTEGER NOT NULL,
+    is_fixed INTEGER NOT NULL DEFAULT 1,
+    enabled INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE IF NOT EXISTS channels (
+    code TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    sort_order INTEGER NOT NULL,
+    is_fixed INTEGER NOT NULL DEFAULT 1,
+    enabled INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE IF NOT EXISTS records (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    record_date TEXT NOT NULL,
+    channel TEXT NOT NULL,
+    unit TEXT NOT NULL DEFAULT '',
+    name TEXT NOT NULL,
+    total_cents INTEGER NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    created_by TEXT NOT NULL DEFAULT '',
+    updated_by TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE,
+    password TEXT NOT NULL,
+    is_admin INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS record_items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    record_id INTEGER NOT NULL REFERENCES records(id) ON DELETE CASCADE,
+    item_code TEXT NOT NULL,
+    item_name TEXT NOT NULL,
+    quantity INTEGER NOT NULL,
+    unit_price_cents INTEGER NOT NULL,
+    refund_cents INTEGER NOT NULL DEFAULT 0,
+    final_amount_cents INTEGER NOT NULL
+);
+
+-- 一次导入 = 一个批次，用于来源追溯、差额核对与整批回滚
+CREATE TABLE IF NOT EXISTS import_batches (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    source_file TEXT NOT NULL DEFAULT '',
+    sheet TEXT NOT NULL DEFAULT '',
+    year INTEGER,
+    operator TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT '',
+    rows_total INTEGER NOT NULL DEFAULT 0,
+    rows_accepted INTEGER NOT NULL DEFAULT 0,
+    rows_pending INTEGER NOT NULL DEFAULT 0,
+    rows_rejected INTEGER NOT NULL DEFAULT 0,
+    accepted_cents INTEGER NOT NULL DEFAULT 0,
+    pending_cents INTEGER NOT NULL DEFAULT 0,
+    rejected_cents INTEGER NOT NULL DEFAULT 0,
+    control_cents INTEGER,
+    diff_cents INTEGER,
+    status TEXT NOT NULL DEFAULT 'OPEN'
+);
+
+-- 逐行问题台账：金额类问题的唯一可信清单，可关闭、可追溯、可重导
+-- record_id 指向这条问题最终落到哪条记录上；没有 record_id 的是"没入账"的行。
+CREATE TABLE IF NOT EXISTS import_issues (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    batch_id INTEGER NOT NULL,
+    record_id INTEGER DEFAULT NULL,
+    sheet TEXT NOT NULL DEFAULT '',
+    row_no INTEGER NOT NULL DEFAULT 0,
+    severity TEXT NOT NULL DEFAULT 'REVIEW',
+    code TEXT NOT NULL DEFAULT '',
+    title TEXT NOT NULL DEFAULT '',
+    message TEXT NOT NULL DEFAULT '',
+    amount_cents INTEGER NOT NULL DEFAULT 0,
+    raw_json TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'open',
+    created_at TEXT NOT NULL DEFAULT '',
+    resolved_at TEXT NOT NULL DEFAULT '',
+    resolved_by TEXT NOT NULL DEFAULT '',
+    resolution TEXT NOT NULL DEFAULT ''
+);
+
+CREATE INDEX IF NOT EXISTS idx_records_date ON records(record_date);
+CREATE INDEX IF NOT EXISTS idx_records_channel ON records(channel);
+CREATE INDEX IF NOT EXISTS idx_record_items_record ON record_items(record_id);
+CREATE INDEX IF NOT EXISTS idx_issues_batch ON import_issues(batch_id);
+CREATE INDEX IF NOT EXISTS idx_issues_status ON import_issues(status);
+
+-- 套餐模板：一组固定项目的组合（例如"健康证"= 胸片 + 普检 + 化验）。
+-- 只在登记时展开成明细行，历史台账不引用套餐，所以改套餐不追溯旧账。
+CREATE TABLE IF NOT EXISTS packages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE,
+    note TEXT NOT NULL DEFAULT '',
+    enabled INTEGER NOT NULL DEFAULT 1,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT '',
+    created_by TEXT NOT NULL DEFAULT '',
+    updated_at TEXT NOT NULL DEFAULT ''
+);
+
+-- 套餐明细：同一个项目允许出现多行（彩超按部位、化验按组套，价格各不相同）。
+-- unit_price_cents / refund_cents 为 NULL 表示"跟随当前价格表"，非空表示该套餐专用价。
+CREATE TABLE IF NOT EXISTS package_items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    package_id INTEGER NOT NULL REFERENCES packages(id) ON DELETE CASCADE,
+    item_code TEXT NOT NULL,
+    item_name TEXT NOT NULL DEFAULT '',
+    quantity INTEGER NOT NULL DEFAULT 1,
+    unit_price_cents INTEGER DEFAULT NULL,
+    refund_cents INTEGER DEFAULT NULL,
+    sort_order INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE INDEX IF NOT EXISTS idx_package_items_pkg ON package_items(package_id);
+"""
+
+
+def default_database_path() -> Path:
+    override = os.environ.get("LEDGER_DB_PATH")
+    if override:
+        return Path(override)
+    root = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local"))
+    return root / "体检中心台账" / "ledger.db"
+
+
+def calculate_line_cents(unit_price_cents: int, quantity: int, discount_percent: float) -> int:
+    """旧版按折扣计算，仅用于兼容历史数据与测试。"""
+    amount = Decimal(unit_price_cents) * Decimal(quantity) * Decimal(str(discount_percent)) / Decimal(100)
+    return int(amount.quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+
+
+def calculate_refund_cents(refund_cents: int, quantity: int) -> int:
+    """折后价（给科室的返款合计）= 每份返款金额 × 数量（部位/次数）。"""
+    return int(refund_cents) * int(quantity)
+
+
+USERNAME_PATTERN = re.compile(r"^[\u4e00-\u9fff]{2,10}$")
+PASSWORD_PATTERN = re.compile(r"^\d{4,12}$")
+
+
+def validate_username(name):
+    name = (name or "").strip()
+    if not USERNAME_PATTERN.fullmatch(name):
+        raise ValueError("账户名必须是 2-10 个汉字，不能包含字母、数字或符号。")
+    return name
+
+
+def validate_password(password):
+    password = (password or "").strip()
+    if not PASSWORD_PATTERN.fullmatch(password):
+        raise ValueError("密码必须是 4-12 位纯数字。")
+    return password
+
+
+class Database:
+    def __init__(self, path=None):
+        self.path = Path(path) if path else default_database_path()
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.initialize()
+
+    def connect(self):
+        conn = sqlite3.connect(self.path)
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA foreign_keys = ON")
+        return conn
+
+    @contextmanager
+    def session(self):
+        conn = self.connect()
+        try:
+            with conn:
+                yield conn
+        finally:
+            conn.close()
+
+    def _backup_before_migration(self):
+        """只读检查结构是否需要迁移；需要则先复制一份旧库（最多保留 5 份）。"""
+        if not self.path.exists() or self.path.stat().st_size == 0:
+            return
+        conn = sqlite3.connect(self.path)
+        try:
+            tables = {row[0] for row in conn.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'")}
+            if "items" not in tables:
+                return
+            item_cols = {row[1] for row in conn.execute("PRAGMA table_info(items)")}
+            line_cols = ({row[1] for row in conn.execute("PRAGMA table_info(record_items)")}
+                         if "record_items" in tables else set())
+            record_cols = ({row[1] for row in conn.execute("PRAGMA table_info(records)")}
+                           if "records" in tables else set())
+            issue_cols = ({row[1] for row in conn.execute("PRAGMA table_info(import_issues)")}
+                          if "import_issues" in tables else set())
+        finally:
+            conn.close()
+        # 任何会改结构的迁移都必须先备份。漏判一项就等于"改坏了没得退"，
+        # 所以这里按"目标结构里新增的列"逐项对照，而不是只盯最早那几列。
+        needs_migration = bool(
+            {"is_fixed", "enabled", "refund_cents", "default_quantity"} - item_cols
+            or "discount_percent" in line_cols
+            or "refund_cents" not in line_cols
+            or "created_by" not in line_cols
+            or {"created_by", "updated_by", "import_batch_id", "check_status"} - record_cols
+            or ("import_issues" in tables and "record_id" not in issue_cols)
+            or {"packages", "package_items"} - tables
+        )
+        if not needs_migration:
+            return
+        stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+        target = self.path.with_name(f"{self.path.stem}.bak-migrate-{stamp}{self.path.suffix}")
+        if not target.exists():
+            shutil.copy2(self.path, target)
+        olds = sorted(self.path.parent.glob(f"{self.path.stem}.bak-migrate-*{self.path.suffix}"))
+        for old in olds[:-5]:
+            old.unlink(missing_ok=True)
+
+    def initialize(self):
+        """建表与结构迁移。检测到需要迁移时先备份旧库，升级失败可回退。"""
+        self._backup_before_migration()
+        with self.session() as conn:
+            conn.executescript(SCHEMA)
+            columns = {row["name"] for row in conn.execute("PRAGMA table_info(items)")}
+            if "is_fixed" not in columns:
+                conn.execute("ALTER TABLE items ADD COLUMN is_fixed INTEGER NOT NULL DEFAULT 1")
+            if "enabled" not in columns:
+                conn.execute("ALTER TABLE items ADD COLUMN enabled INTEGER NOT NULL DEFAULT 1")
+            # 折扣百分比 -> 每份返款金额 + 默认数量（倍数）
+            # 注意：旧库有两种形态——带 discount_percent 的（v1.2 及更早）和
+            # 连 discount_percent 都没有的（更早的原型库）。缺列时不能直接 UPDATE，
+            # 否则整库启动就抛 "no such column: discount_percent"。
+            if "refund_cents" not in columns:
+                conn.execute("ALTER TABLE items ADD COLUMN refund_cents INTEGER NOT NULL DEFAULT 0")
+                if "discount_percent" in columns:
+                    conn.execute(
+                        "UPDATE items SET refund_cents = "
+                        "CAST(ROUND(price_cents * discount_percent / 100) AS INTEGER)"
+                    )
+            if "default_quantity" not in columns:
+                conn.execute("ALTER TABLE items ADD COLUMN default_quantity INTEGER NOT NULL DEFAULT 1")
+            line_columns = {row["name"] for row in conn.execute("PRAGMA table_info(record_items)")}
+            if "refund_cents" not in line_columns:
+                conn.execute("ALTER TABLE record_items ADD COLUMN refund_cents INTEGER NOT NULL DEFAULT 0")
+                if "discount_percent" in line_columns:
+                    conn.execute(
+                        "UPDATE record_items SET refund_cents = CAST("
+                        "ROUND(unit_price_cents * discount_percent / 100) AS INTEGER)"
+                    )
+            # SQLite 无法直接删列：旧库里的 discount_percent 仍是 NOT NULL，
+            # 新结构的 INSERT 不再写它会导致 NOT NULL 约束失败、台账保存不了。
+            # 这里把表重建为新结构（数据原样搬迁）。
+            line_columns = {row["name"] for row in conn.execute("PRAGMA table_info(record_items)")}
+            if "discount_percent" in line_columns:
+                conn.execute(
+                    "CREATE TABLE record_items_new ("
+                    "id INTEGER PRIMARY KEY AUTOINCREMENT, "
+                    "record_id INTEGER NOT NULL REFERENCES records(id) ON DELETE CASCADE, "
+                    "item_code TEXT NOT NULL, item_name TEXT NOT NULL, "
+                    "quantity INTEGER NOT NULL, unit_price_cents INTEGER NOT NULL, "
+                    "refund_cents INTEGER NOT NULL DEFAULT 0, "
+                    "final_amount_cents INTEGER NOT NULL)"
+                )
+                conn.execute(
+                    "INSERT INTO record_items_new(id, record_id, item_code, item_name, quantity, "
+                    "unit_price_cents, refund_cents, final_amount_cents) "
+                    "SELECT id, record_id, item_code, item_name, quantity, "
+                    "unit_price_cents, refund_cents, final_amount_cents FROM record_items"
+                )
+                conn.execute("DROP TABLE record_items")
+                conn.execute("ALTER TABLE record_items_new RENAME TO record_items")
+                conn.execute("CREATE INDEX IF NOT EXISTS idx_record_items_record ON record_items(record_id)")
+            item_columns = {row["name"] for row in conn.execute("PRAGMA table_info(items)")}
+            if "discount_percent" in item_columns:
+                conn.execute(
+                    "CREATE TABLE items_new ("
+                    "code TEXT PRIMARY KEY, name TEXT NOT NULL, "
+                    "price_cents INTEGER NOT NULL DEFAULT 0, "
+                    "refund_cents INTEGER NOT NULL DEFAULT 0, "
+                    "default_quantity INTEGER NOT NULL DEFAULT 1, "
+                    "sort_order INTEGER NOT NULL, "
+                    "is_fixed INTEGER NOT NULL DEFAULT 1, enabled INTEGER NOT NULL DEFAULT 1)"
+                )
+                conn.execute(
+                    "INSERT INTO items_new(code, name, price_cents, refund_cents, default_quantity, "
+                    "sort_order, is_fixed, enabled) "
+                    "SELECT code, name, price_cents, refund_cents, default_quantity, "
+                    "sort_order, is_fixed, enabled FROM items"
+                )
+                conn.execute("DROP TABLE items")
+                conn.execute("ALTER TABLE items_new RENAME TO items")
+            # 明细行级录入人：支持"他人记录只能追加、不能改已有行"
+            line_columns = {row["name"] for row in conn.execute("PRAGMA table_info(record_items)")}
+            if "created_by" not in line_columns:
+                conn.execute("ALTER TABLE record_items ADD COLUMN created_by TEXT NOT NULL DEFAULT ''")
+                conn.execute(
+                    "UPDATE record_items SET created_by = COALESCE("
+                    "(SELECT created_by FROM records WHERE records.id = record_items.record_id), '')"
+                )
+            channel_columns = {row["name"] for row in conn.execute("PRAGMA table_info(channels)")}
+            if "is_fixed" not in channel_columns:
+                conn.execute("ALTER TABLE channels ADD COLUMN is_fixed INTEGER NOT NULL DEFAULT 1")
+            if "enabled" not in channel_columns:
+                conn.execute("ALTER TABLE channels ADD COLUMN enabled INTEGER NOT NULL DEFAULT 1")
+            record_columns = {row["name"] for row in conn.execute("PRAGMA table_info(records)")}
+            if "created_by" not in record_columns:
+                conn.execute("ALTER TABLE records ADD COLUMN created_by TEXT NOT NULL DEFAULT ''")
+            if "updated_by" not in record_columns:
+                conn.execute("ALTER TABLE records ADD COLUMN updated_by TEXT NOT NULL DEFAULT ''")
+            # 来源追溯：记录属于哪一次导入批次；金额可疑时单独标记，不阻断入账
+            if "import_batch_id" not in record_columns:
+                conn.execute("ALTER TABLE records ADD COLUMN import_batch_id INTEGER DEFAULT NULL")
+            if "check_status" not in record_columns:
+                conn.execute("ALTER TABLE records ADD COLUMN check_status TEXT NOT NULL DEFAULT 'ok'")
+                conn.execute("CREATE INDEX IF NOT EXISTS idx_records_check ON records(check_status)")
+            # 问题台账关联到具体记录：关完这条记录上的所有问题，记录才能转回 ok。
+            # 老库没有这列，补列后留空——历史问题无法可靠反推记录，不做猜测性回填，
+            # 由「待查核对」按记录维度人工确认（见 get_pending_records）。
+            issue_columns = {row["name"] for row in conn.execute("PRAGMA table_info(import_issues)")}
+            if "record_id" not in issue_columns:
+                conn.execute("ALTER TABLE import_issues ADD COLUMN record_id INTEGER DEFAULT NULL")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_issues_record ON import_issues(record_id)")
+            for index, channel in enumerate(CHANNELS):
+                conn.execute(
+                    "INSERT OR IGNORE INTO channels(code, name, sort_order, is_fixed, enabled) "
+                    "VALUES (?, ?, ?, 1, 1)",
+                    (f"fixed{index + 1:02d}", channel, index),
+                )
+            for index, item in enumerate(ITEM_SPECS):
+                conn.execute(
+                    "INSERT OR IGNORE INTO items(code, name, price_cents, refund_cents, default_quantity, "
+                    "sort_order, is_fixed, enabled) VALUES (?, ?, ?, ?, 1, ?, 1, 1)",
+                    (item.code, item.name, item.default_price_cents, item.default_refund_cents, index),
+                )
+
+    # ---------- 用户账户 ----------
+
+    def user_count(self):
+        with self.session() as conn:
+            return conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+
+    def get_users(self):
+        with self.session() as conn:
+            rows = conn.execute("SELECT id, name, is_admin, created_at FROM users ORDER BY id").fetchall()
+        return [dict(row) for row in rows]
+
+    def create_user(self, name, password, is_admin=False):
+        name = validate_username(name)
+        password = validate_password(password)
+        with self.session() as conn:
+            first = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 0
+            admin = 1 if (is_admin or first) else 0
+            try:
+                cur = conn.execute(
+                    "INSERT INTO users(name, password, is_admin, created_at) VALUES (?, ?, ?, ?)",
+                    (name, password, admin, datetime.now().isoformat(timespec="seconds")),
+                )
+            except sqlite3.IntegrityError:
+                raise ValueError(f"账户“{name}”已存在。")
+            return cur.lastrowid
+
+    def verify_user(self, name, password):
+        name = (name or "").strip()
+        password = (password or "").strip()
+        with self.session() as conn:
+            row = conn.execute(
+                "SELECT id, name, is_admin FROM users WHERE name=? AND password=?", (name, password)
+            ).fetchone()
+        return dict(row) if row else None
+
+    def set_user_password(self, user_id, new_password):
+        new_password = validate_password(new_password)
+        with self.session() as conn:
+            if not conn.execute("SELECT 1 FROM users WHERE id=?", (user_id,)).fetchone():
+                raise ValueError("该账户不存在。")
+            conn.execute("UPDATE users SET password=? WHERE id=?", (new_password, user_id))
+
+    def set_user_admin(self, user_id, is_admin):
+        with self.session() as conn:
+            if not conn.execute("SELECT 1 FROM users WHERE id=?", (user_id,)).fetchone():
+                raise ValueError("该账户不存在。")
+            if not is_admin:
+                admins = conn.execute("SELECT COUNT(*) FROM users WHERE is_admin=1").fetchone()[0]
+                current = conn.execute("SELECT is_admin FROM users WHERE id=?", (user_id,)).fetchone()[0]
+                if current and admins <= 1:
+                    raise ValueError("至少需要保留一个管理员账户。")
+            conn.execute("UPDATE users SET is_admin=? WHERE id=?", (1 if is_admin else 0, user_id))
+
+    def delete_user(self, user_id):
+        with self.session() as conn:
+            row = conn.execute("SELECT is_admin FROM users WHERE id=?", (user_id,)).fetchone()
+            if row is None:
+                raise ValueError("该账户不存在。")
+            if row["is_admin"]:
+                admins = conn.execute("SELECT COUNT(*) FROM users WHERE is_admin=1").fetchone()[0]
+                if admins <= 1:
+                    raise ValueError("至少需要保留一个管理员账户。")
+            conn.execute("DELETE FROM users WHERE id=?", (user_id,))
+
+    @staticmethod
+    def _item_dict(row):
+        return {
+            "code": row["code"],
+            "name": row["name"],
+            "price_cents": row["price_cents"],
+            "refund_cents": row["refund_cents"] if "refund_cents" in row.keys() else 0,
+            "default_quantity": row["default_quantity"] if "default_quantity" in row.keys() else 1,
+            "is_fixed": bool(row["is_fixed"]),
+            "enabled": bool(row["enabled"]),
+        }
+
+    def get_items(self):
+        with self.session() as conn:
+            rows = conn.execute("SELECT * FROM items ORDER BY sort_order, code").fetchall()
+        return [self._item_dict(row) for row in rows]
+
+    def add_item(self, name, price_cents, refund_cents, default_quantity=1):
+        name = name.strip()
+        if not name:
+            raise ValueError("项目名称不能为空。")
+        if len(name) > 40:
+            raise ValueError("项目名称不能超过 40 个字。")
+        price_cents = int(price_cents)
+        refund_cents = int(refund_cents)
+        default_quantity = int(default_quantity)
+        if price_cents < 0 or refund_cents < 0:
+            raise ValueError("价格和返款金额不能为负数。")
+        if default_quantity < 1 or default_quantity > 999:
+            raise ValueError("默认数量必须是 1 到 999 之间的整数。")
+        with self.session() as conn:
+            if conn.execute("SELECT 1 FROM items WHERE name=?", (name,)).fetchone():
+                raise ValueError(f"项目“{name}”已存在。")
+            row = conn.execute("SELECT COALESCE(MAX(sort_order), -1) + 1 FROM items").fetchone()
+            next_order = row[0]
+            serial = conn.execute("SELECT COUNT(*) FROM items WHERE is_fixed=0").fetchone()[0] + 1
+            code = f"custom{serial:03d}"
+            while conn.execute("SELECT 1 FROM items WHERE code=?", (code,)).fetchone():
+                serial += 1
+                code = f"custom{serial:03d}"
+            conn.execute(
+                "INSERT INTO items(code, name, price_cents, refund_cents, default_quantity, sort_order, "
+                "is_fixed, enabled) VALUES (?, ?, ?, ?, ?, ?, 0, 1)",
+                (code, name, price_cents, refund_cents, default_quantity, next_order),
+            )
+        return code
+
+    def set_item_enabled(self, code, enabled):
+        """启用 / 停用体检项目。
+
+        模板固定项目也允许停用：停用只是不再出现在登记下拉里，导出仍按固定列
+        输出（列结构不变）、历史记录也不受影响。固定项目禁的是"删除"，不是"停用"——
+        之前两样都禁，导致界面上"停用"点了没反应、"删除"又提示"请改用停用"，
+        成了走不通的死路。
+        """
+        with self.session() as conn:
+            row = conn.execute("SELECT is_fixed FROM items WHERE code=?", (code,)).fetchone()
+            if row is None:
+                raise ValueError("项目不存在。")
+            conn.execute("UPDATE items SET enabled=? WHERE code=?", (1 if enabled else 0, code))
+
+    def rename_item(self, code, name):
+        name = name.strip()
+        if not name:
+            raise ValueError("项目名称不能为空。")
+        with self.session() as conn:
+            row = conn.execute("SELECT is_fixed FROM items WHERE code=?", (code,)).fetchone()
+            if row is None:
+                raise ValueError("项目不存在。")
+            if row["is_fixed"]:
+                raise ValueError("模板固定项目名称不能修改。")
+            if conn.execute("SELECT 1 FROM items WHERE name=? AND code<>?", (name, code)).fetchone():
+                raise ValueError(f"项目“{name}”已存在。")
+            conn.execute("UPDATE items SET name=? WHERE code=?", (name, code))
+
+    def update_item(self, code, name=None, price_cents=None, refund_cents=None, default_quantity=None):
+        """编辑项目：名称仅自定义项目可改（模板固定项目名称受保护），价格字段一律可改。"""
+        fields, params = [], []
+        if name is not None:
+            name = name.strip()
+            if not name:
+                raise ValueError("项目名称不能为空。")
+            if len(name) > 40:
+                raise ValueError("项目名称不能超过 40 个字。")
+        if price_cents is not None or refund_cents is not None or default_quantity is not None:
+            if price_cents is not None and int(price_cents) < 0:
+                raise ValueError("默认单价不能为负数。")
+            if refund_cents is not None and int(refund_cents) < 0:
+                raise ValueError("每份返款不能为负数。")
+            if default_quantity is not None and not 1 <= int(default_quantity) <= 999:
+                raise ValueError("默认数量必须是 1 到 999 之间的整数。")
+        with self.session() as conn:
+            row = conn.execute("SELECT is_fixed FROM items WHERE code=?", (code,)).fetchone()
+            if row is None:
+                raise ValueError("项目不存在。")
+            if name is not None:
+                if row["is_fixed"]:
+                    raise ValueError("模板固定项目的名称不能修改，只能调整价格。")
+                if conn.execute("SELECT 1 FROM items WHERE name=? AND code<>?", (name, code)).fetchone():
+                    raise ValueError(f'项目“{name}”已存在。')
+                fields.append("name=?")
+                params.append(name)
+            if price_cents is not None:
+                fields.append("price_cents=?")
+                params.append(int(price_cents))
+            if refund_cents is not None:
+                fields.append("refund_cents=?")
+                params.append(int(refund_cents))
+            if default_quantity is not None:
+                fields.append("default_quantity=?")
+                params.append(int(default_quantity))
+            if not fields:
+                return
+            params.append(code)
+            conn.execute(f"UPDATE items SET {', '.join(fields)} WHERE code=?", params)
+
+    def item_usage(self, code):
+        """项目被历史台账引用的情况，用于判断能否物理删除。"""
+        with self.session() as conn:
+            row = conn.execute(
+                "SELECT COUNT(*) AS lines, COUNT(DISTINCT record_id) AS records "
+                "FROM record_items WHERE item_code=?", (code,),
+            ).fetchone()
+        return {"lines": row["lines"], "records": row["records"]}
+
+    def delete_item(self, code):
+        """物理删除自定义项目；已被历史台账引用或模板固定项目不允许删除。"""
+        with self.session() as conn:
+            row = conn.execute("SELECT is_fixed, name FROM items WHERE code=?", (code,)).fetchone()
+            if row is None:
+                raise ValueError("项目不存在。")
+            if row["is_fixed"]:
+                raise ValueError("模板固定项目不能删除，如不再使用请改用“停用”。")
+            used = conn.execute(
+                "SELECT COUNT(DISTINCT record_id) FROM record_items WHERE item_code=?", (code,),
+            ).fetchone()[0]
+            if used:
+                raise ValueError(
+                    f'该项目已被 {used} 条历史台账引用，不能删除（删除会导致历史数据异常）。'
+                    f'如不再使用，请改用“停用”。'
+                )
+            conn.execute("DELETE FROM items WHERE code=?", (code,))
+
+    # ---------- 套餐模板 ----------
+    # 套餐只描述"做哪些项目、各几份、什么价"，登记时展开成明细行；
+    # 历史台账不引用套餐，所以改套餐、停用、删除都不会动到旧账。
+
+    def get_packages(self, include_disabled=True):
+        """套餐列表（含明细）。套餐数量很少，一次取全，界面按需过滤。"""
+        with self.session() as conn:
+            sql = "SELECT * FROM packages"
+            if not include_disabled:
+                sql += " WHERE enabled=1"
+            sql += " ORDER BY sort_order, id"
+            rows = conn.execute(sql).fetchall()
+            lines = conn.execute(
+                "SELECT pi.*, i.name AS current_name FROM package_items pi "
+                "LEFT JOIN items i ON i.code = pi.item_code "
+                "ORDER BY pi.package_id, pi.sort_order, pi.id").fetchall()
+        grouped = {}
+        for line in lines:
+            grouped.setdefault(line["package_id"], []).append({
+                "id": line["id"],
+                "code": line["item_code"],
+                # 项目改名后套餐跟着显示新名，快照名只作兜底
+                "name": line["current_name"] or line["item_name"] or line["item_code"],
+                "quantity": line["quantity"],
+                "unit_price_cents": line["unit_price_cents"],
+                "refund_cents": line["refund_cents"],
+            })
+        return [{
+            "id": row["id"],
+            "name": row["name"],
+            "note": row["note"],
+            "enabled": bool(row["enabled"]),
+            "created_by": row["created_by"],
+            "items": grouped.get(row["id"], []),
+        } for row in rows]
+
+    def get_package(self, package_id):
+        for package in self.get_packages():
+            if package["id"] == package_id:
+                return package
+        raise ValueError("套餐不存在，可能已被删除。")
+
+    def save_package(self, name, items, note="", operator="", package_id=None):
+        """新建或整包更新。items: [{code, quantity, unit_price_cents, refund_cents}]
+
+        单价/返款传 None 表示跟随当前价格表；允许同一个项目出现多行（不同部位不同价）。
+        """
+        name = (name or "").strip()
+        if not name:
+            raise ValueError("套餐名称不能为空。")
+        if len(name) > 40:
+            raise ValueError("套餐名称不能超过 40 个字。")
+        if not items:
+            raise ValueError("套餐至少要包含一个项目。")
+        now = datetime.now().isoformat(timespec="seconds")
+        with self.session() as conn:
+            duplicate = conn.execute(
+                "SELECT id FROM packages WHERE name=? AND id<>?",
+                (name, package_id if package_id is not None else -1)).fetchone()
+            if duplicate:
+                raise ValueError(f"套餐“{name}”已存在。")
+            cleaned = []
+            for index, line in enumerate(items, start=1):
+                code = line.get("code")
+                item = conn.execute("SELECT name FROM items WHERE code=?", (code,)).fetchone()
+                if item is None:
+                    raise ValueError(f"套餐里有未知项目：{code}")
+                quantity = int(line.get("quantity") or 1)
+                if not 1 <= quantity <= 999:
+                    raise ValueError(f"「{item['name']}」的数量必须是 1 到 999 之间的整数。")
+                price = line.get("unit_price_cents")
+                refund = line.get("refund_cents")
+                if price is not None and int(price) < 0:
+                    raise ValueError(f"「{item['name']}」的单价不能为负数。")
+                if refund is not None and int(refund) < 0:
+                    raise ValueError(f"「{item['name']}」的每份返款不能为负数。")
+                cleaned.append((
+                    code, item["name"], quantity,
+                    None if price is None else int(price),
+                    None if refund is None else int(refund),
+                    index,
+                ))
+            if package_id is not None:
+                if not conn.execute("SELECT 1 FROM packages WHERE id=?", (package_id,)).fetchone():
+                    raise ValueError("套餐不存在，可能已被删除。")
+                conn.execute(
+                    "UPDATE packages SET name=?, note=?, updated_at=? WHERE id=?",
+                    (name, note or "", now, package_id))
+                conn.execute("DELETE FROM package_items WHERE package_id=?", (package_id,))
+            else:
+                cur = conn.execute(
+                    "INSERT INTO packages(name, note, enabled, sort_order, created_at, created_by, updated_at) "
+                    "VALUES (?, ?, 1, 0, ?, ?, ?)", (name, note or "", now, operator, now))
+                package_id = cur.lastrowid
+                conn.execute("UPDATE packages SET sort_order=? WHERE id=?", (package_id, package_id))
+            conn.executemany(
+                "INSERT INTO package_items(package_id, item_code, item_name, quantity, "
+                "unit_price_cents, refund_cents, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                [(package_id, code, item_name, quantity, price, refund, order)
+                 for code, item_name, quantity, price, refund, order in cleaned])
+        return package_id
+
+    def set_package_enabled(self, package_id, enabled):
+        with self.session() as conn:
+            if not conn.execute("SELECT 1 FROM packages WHERE id=?", (package_id,)).fetchone():
+                raise ValueError("套餐不存在，可能已被删除。")
+            conn.execute(
+                "UPDATE packages SET enabled=?, updated_at=? WHERE id=?",
+                (1 if enabled else 0, datetime.now().isoformat(timespec="seconds"), package_id))
+
+    def delete_package(self, package_id):
+        """物理删除套餐。历史台账不引用套餐，删除不会影响任何已记录的账。"""
+        with self.session() as conn:
+            if not conn.execute("SELECT 1 FROM packages WHERE id=?", (package_id,)).fetchone():
+                raise ValueError("套餐不存在，可能已被删除。")
+            conn.execute("DELETE FROM package_items WHERE package_id=?", (package_id,))
+            conn.execute("DELETE FROM packages WHERE id=?", (package_id,))
+
+    def get_channels(self):
+        with self.session() as conn:
+            rows = conn.execute(
+                "SELECT code, name, is_fixed, enabled FROM channels ORDER BY sort_order, code"
+            ).fetchall()
+        return [
+            {
+                "code": row["code"], "name": row["name"],
+                "is_fixed": bool(row["is_fixed"]), "enabled": bool(row["enabled"]),
+            }
+            for row in rows
+        ]
+
+    def add_channel(self, name):
+        name = name.strip()
+        if not name:
+            raise ValueError("台账类型名称不能为空。")
+        if len(name) > 20:
+            raise ValueError("台账类型名称不能超过 20 个字。")
+        if any(ch in name for ch in "[]:*?/\\"):
+            raise ValueError("台账类型名称不能包含 [ ] : * ? / \\ 等字符。")
+        with self.session() as conn:
+            if conn.execute("SELECT 1 FROM channels WHERE name=?", (name,)).fetchone():
+                raise ValueError(f"台账类型“{name}”已存在。")
+            row = conn.execute("SELECT COALESCE(MAX(sort_order), -1) + 1 FROM channels").fetchone()
+            next_order = row[0]
+            serial = conn.execute("SELECT COUNT(*) FROM channels WHERE is_fixed=0").fetchone()[0] + 1
+            code = f"channel{serial:03d}"
+            while conn.execute("SELECT 1 FROM channels WHERE code=?", (code,)).fetchone():
+                serial += 1
+                code = f"channel{serial:03d}"
+            conn.execute(
+                "INSERT INTO channels(code, name, sort_order, is_fixed, enabled) VALUES (?, ?, ?, 0, 1)",
+                (code, name, next_order),
+            )
+        return code
+
+    def set_channel_enabled(self, code, enabled):
+        with self.session() as conn:
+            if not conn.execute("SELECT 1 FROM channels WHERE code=?", (code,)).fetchone():
+                raise ValueError("台账类型不存在。")
+            conn.execute("UPDATE channels SET enabled=? WHERE code=?", (1 if enabled else 0, code))
+
+    def update_prices(self, items):
+        with self.session() as conn:
+            for item in items:
+                price = int(item["price_cents"])
+                refund = int(item["refund_cents"])
+                quantity = int(item.get("default_quantity", 1))
+                if price < 0 or refund < 0:
+                    raise ValueError("价格和返款金额不能为负数。")
+                if quantity < 1 or quantity > 999:
+                    raise ValueError("默认数量必须是 1 到 999 之间的整数。")
+                conn.execute(
+                    "UPDATE items SET price_cents=?, refund_cents=?, default_quantity=? WHERE code=?",
+                    (price, refund, quantity, item["code"]),
+                )
+
+    def reset_prices(self):
+        self.update_prices(
+            [
+                {
+                    "code": item.code,
+                    "price_cents": item.default_price_cents,
+                    "refund_cents": item.default_refund_cents,
+                    "default_quantity": 1,
+                }
+                for item in ITEM_SPECS
+            ]
+        )
+
+    @staticmethod
+    def _validate_record(record_date, channel, name, items):
+        date.fromisoformat(record_date)
+        if not channel:
+            raise ValueError("请选择有效的台账类型。")
+        if not name.strip():
+            raise ValueError("姓名不能为空。")
+        if not items:
+            raise ValueError("请至少添加一个体检项目。")
+
+    @staticmethod
+    def _check_line(code, quantity, price, refund, index, item_name=""):
+        """写库前的金额闸门，规则来自 money_guard.validate_line（与导入共用一套）。
+
+        交互录入有人在场，可疑金额一律当场拒绝、给出可执行的原因，而不是静默
+        存成"待查"——前台看见"不能保存：每份返款 120.00 大于收费单价 80.00"
+        才知道要改哪个数。批量导入走 importer 自己的路径，那边是"入库 + pending"。
+        """
+        issues, blocked = validate_line(quantity, price, refund, row_no=index,
+                                        label=item_name or code)
+        if blocked:
+            raise ValueError(issues[0].message)
+        review = suspect_issues(issues)
+        if review:
+            raise ValueError("金额异常，未保存：" + "；".join(i.message for i in review))
+
+    @staticmethod
+    def _insert_items(conn, record_id, items, created_by=""):
+        total = 0
+        signatures = set()
+        for index, line in enumerate(items, start=1):
+            code = line["code"]
+            item_row = conn.execute("SELECT name FROM items WHERE code=?", (code,)).fetchone()
+            if item_row is None:
+                raise ValueError(f"未知项目：{code}")
+            item_name = item_row["name"]
+            quantity = int(line["quantity"])
+            price = int(line.get("unit_price_cents", 0))
+            refund = int(line.get("refund_cents", 0))
+            # 同一项目允许出现多行（彩超按部位、化验按组套，单价各不相同），
+            # 只拦"代码+数量+单价+返款"完全一样的重复行，那才是误点两次。
+            signature = (code, quantity, price, refund)
+            if signature in signatures:
+                raise ValueError(f"「{item_name}」已按相同数量和价格添加过，请直接修改数量。")
+            signatures.add(signature)
+            Database._check_line(code, quantity, price, refund, index, item_name)
+            final = calculate_refund_cents(refund, quantity)
+            total += final
+            conn.execute(
+                "INSERT INTO record_items(record_id, item_code, item_name, quantity, unit_price_cents, "
+                "refund_cents, final_amount_cents, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                (record_id, code, item_name, quantity, price, refund, final,
+                 line.get("created_by") or created_by),
+            )
+        return total
+
+    @staticmethod
+    def _ensure_channel_exists(conn, channel):
+        if not conn.execute("SELECT 1 FROM channels WHERE name=?", (channel,)).fetchone():
+            raise ValueError("请选择有效的台账类型。")
+
+    def create_record(self, record_date, channel, unit, name, items, operator=""):
+        self._validate_record(record_date, channel, name, items)
+        now = datetime.now().isoformat(timespec="seconds")
+        with self.session() as conn:
+            self._ensure_channel_exists(conn, channel)
+            cur = conn.execute(
+                "INSERT INTO records(record_date, channel, unit, name, total_cents, created_at, updated_at, "
+                "created_by, updated_by) VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?)",
+                (record_date, channel, unit.strip(), name.strip(), now, now, operator, operator),
+            )
+            record_id = cur.lastrowid
+            total = self._insert_items(conn, record_id, items, created_by=operator)
+            conn.execute("UPDATE records SET total_cents=? WHERE id=?", (total, record_id))
+        return record_id
+
+    def find_similar_records(self, record_date, unit, name, exclude_id=None):
+        """同一天 + 同单位 + 同姓名的已有台账（用于录入时提示补录还是另开一条）。"""
+        unit = (unit or "").strip()
+        name = (name or "").strip()
+        if not name:
+            return []
+        with self.session() as conn:
+            rows = conn.execute(
+                "SELECT id, record_date, channel, unit, name, total_cents, created_by, updated_by, updated_at "
+                "FROM records WHERE record_date=? AND TRIM(name)=? AND TRIM(unit)=? ORDER BY id",
+                (record_date, name, unit),
+            ).fetchall()
+            result = []
+            for row in rows:
+                if exclude_id and row["id"] == exclude_id:
+                    continue
+                lines = conn.execute(
+                    "SELECT item_name, quantity, created_by FROM record_items "
+                    "WHERE record_id=? ORDER BY id", (row["id"],),
+                ).fetchall()
+                summary = "、".join(
+                    f'{line["item_name"]}×{line["quantity"]}' if line["quantity"] != 1 else line["item_name"]
+                    for line in lines
+                )
+                data = dict(row)
+                data["item_count"] = len(lines)
+                data["item_summary"] = summary or "（无项目）"
+                result.append(data)
+        return result
+
+    def append_record_items(self, record_id, new_items=(), updated_items=(), deleted_ids=(), actor=None):
+        """追加模式下保存：任何登录用户都可以往他人台账里**新增**项目行，
+        但只能改动/删除**自己录入**的明细行；他人录入的行原样保留。
+
+        new_items: [{code, quantity, unit_price_cents, refund_cents}]
+        updated_items: [{id, code, quantity, unit_price_cents, refund_cents}]
+        deleted_ids: 待删除的明细行 id（必须是本人录入的）
+        actor: 当前用户 dict；None 表示不做权限校验（导入等场景）
+        """
+        actor_name = ((actor or {}).get("name") or "").strip() if actor is not None else None
+        is_admin = bool((actor or {}).get("is_admin")) if actor is not None else False
+        if not new_items and not updated_items and not deleted_ids:
+            raise ValueError("没有需要保存的改动。")
+        now = datetime.now().isoformat(timespec="seconds")
+        with self.session() as conn:
+            if not conn.execute("SELECT 1 FROM records WHERE id=?", (record_id,)).fetchone():
+                raise ValueError("该记录不存在，可能已被删除。")
+            existing = {
+                row["id"]: dict(row) for row in conn.execute(
+                    "SELECT id, item_code, item_name, quantity, unit_price_cents, "
+                    "refund_cents, created_by FROM record_items WHERE record_id=?",
+                    (record_id,),
+                )
+            }
+            # 1. 删除本人录入的行
+            for line_id in deleted_ids:
+                row = existing.get(line_id)
+                if row is None:
+                    continue
+                if not is_admin and actor_name is not None and (row["created_by"] or "") != actor_name:
+                    owner = row["created_by"] or "他人"
+                    raise PermissionError(f"「{row['item_name']}」由 {owner} 录入，你只能删除自己追加的项目。")
+                conn.execute("DELETE FROM record_items WHERE id=?", (line_id,))
+                existing.pop(line_id, None)
+            # 2. 修改本人录入的行
+            for line in updated_items:
+                row = existing.get(line["id"])
+                if row is None:
+                    continue
+                if not is_admin and actor_name is not None and (row["created_by"] or "") != actor_name:
+                    owner = row["created_by"] or "他人"
+                    raise PermissionError(f"「{row['item_name']}」由 {owner} 录入，你只能修改自己追加的项目。")
+                item_row = conn.execute(
+                    "SELECT name FROM items WHERE code=?", (line["code"],)).fetchone()
+                if item_row is None:
+                    raise ValueError(f"未知项目：{line['code']}")
+                quantity = int(line["quantity"])
+                price = int(line.get("unit_price_cents", 0))
+                refund = int(line.get("refund_cents", 0))
+                Database._check_line(line["code"], quantity, price, refund,
+                                     line.get("id", 0), item_row["name"])
+                final = calculate_refund_cents(refund, quantity)
+                conn.execute(
+                    "UPDATE record_items SET item_code=?, item_name=?, quantity=?, unit_price_cents=?, "
+                    "refund_cents=?, final_amount_cents=? WHERE id=?",
+                    (line["code"], item_row["name"], quantity, price, refund, final, line["id"]),
+                )
+                existing[line["id"]]["item_code"] = line["code"]
+            # 3. 追加新行：同一项目允许不同价多行，只拦"数量和价格都一模一样"的重复追加
+            for line in new_items:
+                signature = (line["code"], int(line["quantity"]),
+                             int(line.get("unit_price_cents", 0)),
+                             int(line.get("refund_cents", 0)))
+                for row in existing.values():
+                    key = (row["item_code"], row["quantity"],
+                           row["unit_price_cents"], row["refund_cents"])
+                    if key == signature:
+                        owner = (row["created_by"] or "原记账人").strip() or "原记账人"
+                        raise ValueError(
+                            f'「{row["item_name"]}」已由 {owner} 按相同的数量和价格录入，'
+                            f"请直接联系 {owner} 或管理员修改数量，不要重复追加。"
+                        )
+            if new_items:
+                self._insert_items(conn, record_id, new_items, created_by=actor_name or "")
+            total = conn.execute(
+                "SELECT COALESCE(SUM(final_amount_cents), 0) FROM record_items WHERE record_id=?",
+                (record_id,),
+            ).fetchone()[0]
+            conn.execute(
+                "UPDATE records SET total_cents=?, updated_at=?, updated_by=? WHERE id=?",
+                (total, now, actor_name or "", record_id),
+            )
+        return total
+
+    def foreign_appended_counts(self):
+        """{记录 id: 他人追加的项目行数}，用于查询页提示"这条账被别人补过"。"""
+        with self.session() as conn:
+            rows = conn.execute(
+                "SELECT ri.record_id AS rid, COUNT(*) AS n FROM record_items ri "
+                "JOIN records r ON r.id = ri.record_id "
+                "WHERE ri.created_by <> '' AND ri.created_by <> r.created_by "
+                "GROUP BY ri.record_id"
+            ).fetchall()
+        return {row["rid"]: row["n"] for row in rows}
+
+    @staticmethod
+    def _assert_editable(conn, record_id, actor):
+        """在写事务内校验操作人是否有权改动该记录。
+
+        actor=None 表示不做权限校验（导入、迁移、单元测试等场景）。
+        规则：管理员可改全部；普通账户只能改自己创建（created_by）的记录；
+        created_by 为空的历史/导入数据不锁定，谁都可以改。
+        """
+        if actor is None:
+            return
+        row = conn.execute("SELECT created_by FROM records WHERE id=?", (record_id,)).fetchone()
+        if row is None:
+            raise ValueError("该记录不存在，可能已被删除。")
+        if actor.get("is_admin"):
+            return
+        owner = (row["created_by"] or "").strip()
+        if owner and owner != (actor.get("name") or "").strip():
+            raise PermissionError(f"该台账由 {owner} 录入，只有本人或管理员可以修改。")
+
+    def can_edit_record(self, record_id, actor):
+        """返回 (是否可编辑, 不可编辑时的原因)。供界面提前判断，不替代写入时的校验。"""
+        if actor is None:
+            return True, ""
+        with self.session() as conn:
+            row = conn.execute("SELECT created_by FROM records WHERE id=?", (record_id,)).fetchone()
+        return self._explain(row, actor)
+
+    @staticmethod
+    def _explain(row, actor):
+        if row is None:
+            return False, "该记录不存在，可能已被删除。"
+        if actor.get("is_admin"):
+            return True, ""
+        owner = (row["created_by"] or "").strip()
+        if not owner:
+            return True, ""
+        if owner != (actor.get("name") or "").strip():
+            return False, f"该台账由 {owner} 录入，只有本人或管理员可以修改。"
+        return True, ""
+
+    def update_record(self, record_id, record_date, channel, unit, name, items,
+                      operator="", actor=None, deleted_ids=None):
+        """修改一条台账。默认按明细行 id 增量写入。
+
+        为什么不再「先 DELETE 全表再重插」：所有者重存一次会把别人刚追加的行
+        一起删掉（v1.5 的追加权当场失效），而且行 id 全变、created_by 只能靠
+        界面回传，任何一条路径漏传就把录入归属清空了。
+
+        增量语义：
+          · items 里带 id 且该 id 属于本记录 → 按 id UPDATE（保留 created_by）
+          · items 里不带 id → 新增一行
+          · deleted_ids 里点名的行 → 删除（他人录入的行需管理员）
+          · 库里存在但既没被更新也没被点名删除的行 → 原样保留（那是别人追加的）
+
+        兼容：deleted_ids is None 且 items 完全没有 id 时，按旧的「整条替换」处理，
+        供导入脚本与早期调用方使用。
+        """
+        self._validate_record(record_date, channel, name, items)
+        now = datetime.now().isoformat(timespec="seconds")
+        incremental = deleted_ids is not None or any(line.get("id") for line in items)
+        with self.session() as conn:
+            self._ensure_channel_exists(conn, channel)
+            self._assert_editable(conn, record_id, actor)
+            if not incremental:
+                conn.execute("DELETE FROM record_items WHERE record_id=?", (record_id,))
+                total = self._insert_items(conn, record_id, items, created_by=operator)
+            else:
+                total = self._update_items_incremental(
+                    conn, record_id, items, deleted_ids or [], operator, actor)
+            conn.execute(
+                "UPDATE records SET record_date=?, channel=?, unit=?, name=?, total_cents=?, updated_at=?, "
+                "updated_by=? WHERE id=?",
+                (record_date, channel, unit.strip(), name.strip(), total, now, operator, record_id),
+            )
+            self._refresh_check_status(conn, record_id)
+
+    def _update_items_incremental(self, conn, record_id, items, deleted_ids, operator, actor):
+        existing = {
+            row["id"]: dict(row) for row in conn.execute(
+                "SELECT id, item_code, item_name, quantity, unit_price_cents, refund_cents, created_by "
+                "FROM record_items WHERE record_id=?", (record_id,))
+        }
+        signatures = set()
+        for index, line in enumerate(items, start=1):
+            code = line["code"]
+            item_row = conn.execute("SELECT name FROM items WHERE code=?", (code,)).fetchone()
+            if item_row is None:
+                raise ValueError(f"未知项目：{code}")
+            quantity = int(line["quantity"])
+            price = int(line.get("unit_price_cents", 0))
+            refund = int(line.get("refund_cents", 0))
+            signature = (code, quantity, price, refund)
+            if signature in signatures:
+                raise ValueError(f"「{item_row['name']}」已按相同数量和价格添加过，请直接修改数量。")
+            signatures.add(signature)
+            Database._check_line(code, quantity, price, refund, index, item_row["name"])
+            final = calculate_refund_cents(refund, quantity)
+            line_id = line.get("id")
+            row = existing.get(line_id) if line_id else None
+            if row is None:
+                cur = conn.execute(
+                    "INSERT INTO record_items(record_id, item_code, item_name, quantity, "
+                    "unit_price_cents, refund_cents, final_amount_cents, created_by) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                    (record_id, code, item_row["name"], quantity, price, refund, final,
+                     line.get("created_by") or operator),
+                )
+                existing[cur.lastrowid] = {
+                    "id": cur.lastrowid, "item_code": code, "item_name": item_row["name"],
+                    "quantity": quantity, "unit_price_cents": price,
+                    "refund_cents": refund, "created_by": line.get("created_by") or operator,
+                }
+                continue
+            # 内容一字未改就不写库：普通用户打开他人台账时，界面会把别人的行原样
+            # 一起提交，没必要产生无意义的 UPDATE。
+            if (row["item_code"] == code and row["quantity"] == quantity
+                    and row["unit_price_cents"] == price and row["refund_cents"] == refund):
+                continue
+            # 行级归属按原值保留：记录所有者整理自己这单账时，可以调整他人追加的
+            # 数量，但那行仍算他名下——改内容不等于抢归属（沿用 v1.5 的口径）。
+            # 谁能进这条路径已由 _assert_editable 在记录级卡过（本人或管理员）。
+            conn.execute(
+                "UPDATE record_items SET item_code=?, item_name=?, quantity=?, unit_price_cents=?, "
+                "refund_cents=?, final_amount_cents=? WHERE id=?",
+                (code, item_row["name"], quantity, price, refund, final, line_id),
+            )
+        for line_id in deleted_ids:
+            if existing.get(line_id) is None:
+                continue
+            conn.execute("DELETE FROM record_items WHERE id=?", (line_id,))
+        return conn.execute(
+            "SELECT COALESCE(SUM(final_amount_cents), 0) FROM record_items WHERE record_id=?",
+            (record_id,)).fetchone()[0]
+
+    @staticmethod
+    def _refresh_check_status(conn, record_id):
+        """按"是否还有未关闭的问题"重算记录的待查状态。
+
+        导入时挂上的 pending 不会因为记录被重新保存就自动消失——只有关联的
+        问题全部关闭，才说明人已经核过这笔钱。没有关联问题（历史数据或人工
+        新建）则维持 ok。
+        """
+        row = conn.execute("SELECT check_status FROM records WHERE id=?", (record_id,)).fetchone()
+        if row is None:
+            return
+        open_count = conn.execute(
+            "SELECT COUNT(*) FROM import_issues WHERE record_id=? AND status='open'",
+            (record_id,)).fetchone()[0]
+        target = "pending" if open_count else "ok"
+        if row["check_status"] != target:
+            conn.execute("UPDATE records SET check_status=? WHERE id=?", (target, record_id))
+
+    def delete_record(self, record_id, actor=None):
+        with self.session() as conn:
+            self._assert_editable(conn, record_id, actor)
+            conn.execute("DELETE FROM records WHERE id=?", (record_id,))
+
+    # ---------- 导入批次与问题台账 ----------
+
+    def create_import_batch(self, source_file, sheet, year, operator=""):
+        now = datetime.now().isoformat(timespec="seconds")
+        with self.session() as conn:
+            cur = conn.execute(
+                "INSERT INTO import_batches(source_file, sheet, year, operator, created_at, status) "
+                "VALUES (?, ?, ?, ?, ?, 'OPEN')",
+                (str(source_file), sheet, year, operator, now),
+            )
+            return cur.lastrowid
+
+    def finish_import_batch(self, batch_id, **stats):
+        allowed = ("rows_total", "rows_accepted", "rows_pending", "rows_rejected",
+                   "accepted_cents", "pending_cents", "rejected_cents",
+                   "control_cents", "diff_cents", "status")
+        sets, params = [], []
+        for key in allowed:
+            if key in stats:
+                sets.append(f"{key}=?")
+                params.append(stats[key])
+        if not sets:
+            return
+        params.append(batch_id)
+        with self.session() as conn:
+            conn.execute(f"UPDATE import_batches SET {', '.join(sets)} WHERE id=?", params)
+
+    def add_import_issues(self, batch_id, issues):
+        """issues: [{row_no, severity, code, title, message, amount_cents, raw, record_id?}]
+
+        record_id 有值时表示"这条问题已经入账到某条记录"，关掉它是把记录转回 ok
+        的唯一凭据；为空表示该行根本没进库（合计行、空行等）。
+        """
+        if not issues:
+            return 0
+        now = datetime.now().isoformat(timespec="seconds")
+        with self.session() as conn:
+            conn.executemany(
+                "INSERT INTO import_issues(batch_id, record_id, sheet, row_no, severity, code, title, "
+                "message, amount_cents, raw_json, status, created_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?)",
+                [(batch_id, it.get("record_id"), it.get("sheet", ""), it.get("row_no", 0),
+                  it.get("severity", "REVIEW"), it.get("code", ""), it.get("title", ""),
+                  it.get("message", ""), int(it.get("amount_cents", 0)),
+                  json.dumps(it.get("raw", {}), ensure_ascii=False), now) for it in issues],
+            )
+        return len(issues)
+
+    def get_import_batches(self, limit=50):
+        with self.session() as conn:
+            rows = conn.execute(
+                "SELECT * FROM import_batches ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
+        return [dict(row) for row in rows]
+
+    def get_import_issues(self, batch_id=None, status="open", sheet=""):
+        sql = ["SELECT * FROM import_issues WHERE 1=1"]
+        params = []
+        if batch_id is not None:
+            sql.append("AND batch_id=?")
+            params.append(batch_id)
+        if status:
+            sql.append("AND status=?")
+            params.append(status)
+        if sheet:
+            sql.append("AND sheet=?")
+            params.append(sheet)
+        sql.append("ORDER BY sheet, row_no, id")
+        with self.session() as conn:
+            rows = conn.execute(" ".join(sql), params).fetchall()
+        return [dict(row) for row in rows]
+
+    def resolve_import_issue(self, issue_id, resolution, operator=""):
+        """关闭一条问题；若它是该记录最后一条未关闭的问题，记录转回 ok。"""
+        now = datetime.now().isoformat(timespec="seconds")
+        with self.session() as conn:
+            row = conn.execute(
+                "SELECT record_id FROM import_issues WHERE id=?", (issue_id,)).fetchone()
+            if row is None:
+                raise ValueError("该问题不存在，可能已被删除。")
+            conn.execute(
+                "UPDATE import_issues SET status='resolved', resolution=?, resolved_at=?, "
+                "resolved_by=? WHERE id=?",
+                (resolution, now, operator, issue_id))
+            if row["record_id"]:
+                self._refresh_check_status(conn, row["record_id"])
+
+    def get_pending_records(self, start_date="", end_date="", channel=""):
+        """待查记录清单：钱已经入账，但金额可疑、还没人核对过。
+
+        这是 check_status='pending' 的唯一出口：界面把它列出来，人确认后调用
+        confirm_records_checked 转 ok，否则自检会一直提示"有 N 笔待查"。
+        """
+        clause, params = self._range_conditions(start_date, end_date, channel)
+        clause = (f"{clause} AND r.check_status='pending'" if clause
+                  else "WHERE r.check_status='pending'")
+        sql = (
+            "SELECT r.id, r.record_date, r.channel, r.unit, r.name, r.total_cents, "
+            "r.import_batch_id, r.created_by, "
+            "(SELECT COUNT(*) FROM import_issues i WHERE i.record_id=r.id AND i.status='open') "
+            "AS open_issues, "
+            "(SELECT GROUP_CONCAT(i.title, '、') FROM import_issues i "
+            " WHERE i.record_id=r.id AND i.status='open') AS issue_titles "
+            f"FROM records r {clause} ORDER BY r.record_date, r.id"
+        )
+        with self.session() as conn:
+            rows = conn.execute(sql, params).fetchall()
+        return [dict(row) for row in rows]
+
+    def confirm_records_checked(self, record_ids, operator="", note="人工核对确认"):
+        """把若干条待查记录标记为已核对：关闭其关联问题，记录转 ok。
+
+        没有关联问题的历史 pending 记录（升级前导入、无法反推行号）也能通过
+        这里直接转正——否则它们会永远挂在待查里。
+        """
+        ids = [int(i) for i in record_ids if i]
+        if not ids:
+            return 0
+        now = datetime.now().isoformat(timespec="seconds")
+        placeholders = ",".join("?" * len(ids))
+        with self.session() as conn:
+            conn.execute(
+                f"UPDATE import_issues SET status='resolved', resolution=?, resolved_at=?, "
+                f"resolved_by=? WHERE status='open' AND record_id IN ({placeholders})",
+                [note, now, operator, *ids])
+            conn.execute(
+                f"UPDATE records SET check_status='ok' WHERE id IN ({placeholders})", ids)
+        return len(ids)
+
+    def batch_summary(self, batch_id):
+        """批次的三个金额池：已采纳 / 待查 / 剔除，以及库内实存。"""
+        with self.session() as conn:
+            batch = conn.execute("SELECT * FROM import_batches WHERE id=?", (batch_id,)).fetchone()
+            stored, pending = conn.execute(
+                "SELECT COALESCE(SUM(total_cents), 0), "
+                "COALESCE(SUM(CASE WHEN check_status='pending' THEN total_cents ELSE 0 END), 0) "
+                "FROM records WHERE import_batch_id=?", (batch_id,)).fetchone()
+            open_issues = conn.execute(
+                "SELECT COUNT(*) FROM import_issues WHERE batch_id=? AND status='open'",
+                (batch_id,)).fetchone()[0]
+        return {"batch": dict(batch) if batch else {},
+                "stored_cents": stored, "pending_cents": pending,
+                "open_issues": open_issues}
+
+    def get_record(self, record_id):
+        with self.session() as conn:
+            row = conn.execute("SELECT * FROM records WHERE id=?", (record_id,)).fetchone()
+            if row is None:
+                raise ValueError("该记录不存在。")
+            lines = conn.execute(
+                "SELECT * FROM record_items WHERE record_id=? ORDER BY id", (record_id,)
+            ).fetchall()
+        result = dict(row)
+        result["items"] = [dict(line) for line in lines]
+        return result
+
+    def get_records_with_items(self, keyword="", channel="", start_date="", end_date=""):
+        """一次性取回过滤后的记录及其全部明细（单连接单查询）。
+
+        导出大数据量时用这个代替逐条 get_record，避免每条记录各开一次连接。
+        """
+        sql = [
+            "SELECT r.id AS rid, r.record_date, r.channel, r.unit, r.name, r.total_cents,",
+            "ri.id AS line_id, ri.item_code, ri.item_name, ri.quantity, ri.unit_price_cents,",
+            "ri.refund_cents, ri.final_amount_cents",
+            "FROM records r JOIN record_items ri ON ri.record_id = r.id",
+        ]
+        conditions, params = [], []
+        if keyword.strip():
+            conditions.append("(r.unit LIKE ? OR r.name LIKE ?)")
+            term = f"%{keyword.strip()}%"
+            params.extend((term, term))
+        if channel:
+            conditions.append("r.channel=?")
+            params.append(channel)
+        if start_date:
+            conditions.append("r.record_date>=?")
+            params.append(start_date)
+        if end_date:
+            conditions.append("r.record_date<=?")
+            params.append(end_date)
+        if conditions:
+            sql.append("WHERE " + " AND ".join(conditions))
+        sql.append("ORDER BY r.record_date, r.id, ri.id")
+        grouped = {}
+        order = []
+        with self.session() as conn:
+            for row in conn.execute(" ".join(sql), params):
+                rid = row["rid"]
+                if rid not in grouped:
+                    grouped[rid] = {
+                        "id": rid,
+                        "record_date": row["record_date"],
+                        "channel": row["channel"],
+                        "unit": row["unit"],
+                        "name": row["name"],
+                        "total_cents": row["total_cents"],
+                        "items": [],
+                    }
+                    order.append(rid)
+                grouped[rid]["items"].append({
+                    "id": row["line_id"],
+                    "record_id": rid,
+                    "item_code": row["item_code"],
+                    "item_name": row["item_name"],
+                    "quantity": row["quantity"],
+                    "unit_price_cents": row["unit_price_cents"],
+                    "refund_cents": row["refund_cents"],
+                    "final_amount_cents": row["final_amount_cents"],
+                })
+        return [grouped[rid] for rid in order]
+
+    def list_records(self, keyword="", channel="", start_date="", end_date=""):
+        sql = [
+            "SELECT r.*, COUNT(ri.id) AS item_count FROM records r",
+            "LEFT JOIN record_items ri ON ri.record_id=r.id",
+        ]
+        conditions, params = [], []
+        if keyword.strip():
+            conditions.append("(r.unit LIKE ? OR r.name LIKE ?)")
+            term = f"%{keyword.strip()}%"
+            params.extend((term, term))
+        if channel:
+            conditions.append("r.channel=?")
+            params.append(channel)
+        if start_date:
+            conditions.append("r.record_date>=?")
+            params.append(start_date)
+        if end_date:
+            conditions.append("r.record_date<=?")
+            params.append(end_date)
+        if conditions:
+            sql.append("WHERE " + " AND ".join(conditions))
+        sql.append("GROUP BY r.id ORDER BY r.record_date DESC, r.id DESC")
+        with self.session() as conn:
+            rows = conn.execute(" ".join(sql), params).fetchall()
+        return [dict(row) for row in rows]
+
+    def get_unit_candidates(self, limit=500):
+        """历史录入过的单位名，按出现次数降序，供输入框自动补全。
+
+        结果会直接喂给补全框，所以先剔除非单位内容（套餐名、卡号、
+        日期、体检项目名）——否则等于把脏数据推荐给录入人。
+        清洗规则见 units.reject_reason，只排除不改写。
+        """
+        with self.session() as conn:
+            rows = conn.execute(
+                "SELECT TRIM(unit) AS unit, COUNT(*) AS times FROM records "
+                "WHERE unit IS NOT NULL AND TRIM(unit) <> '' "
+                "GROUP BY TRIM(unit)"
+            ).fetchall()
+        return clean_candidates([(row["unit"], row["times"]) for row in rows],
+                                limit=limit)
+
+    # ---------- 统计 ----------
+
+    @staticmethod
+    def _range_conditions(start_date, end_date, channel):
+        conditions, params = [], []
+        if start_date:
+            conditions.append("r.record_date >= ?")
+            params.append(start_date)
+        if end_date:
+            conditions.append("r.record_date <= ?")
+            params.append(end_date)
+        if channel:
+            conditions.append("r.channel = ?")
+            params.append(channel)
+        clause = ("WHERE " + " AND ".join(conditions)) if conditions else ""
+        return clause, params
+
+    def stats_by_item(self, start_date="", end_date="", channel=""):
+        """按项目汇总：笔数、数量合计、收费合计、返款（折后）合计。"""
+        clause, params = self._range_conditions(start_date, end_date, channel)
+        sql = (
+            "SELECT ri.item_code, ri.item_name, COUNT(*) AS record_count, "
+            "COALESCE(SUM(ri.quantity), 0) AS total_quantity, "
+            "COALESCE(SUM(ri.unit_price_cents * ri.quantity), 0) AS total_price_cents, "
+            "COALESCE(SUM(ri.final_amount_cents), 0) AS total_refund_cents "
+            "FROM record_items ri JOIN records r ON r.id = ri.record_id "
+            f"{clause} GROUP BY ri.item_code, ri.item_name "
+            "ORDER BY total_refund_cents DESC, ri.item_name"
+        )
+        with self.session() as conn:
+            rows = conn.execute(sql, params).fetchall()
+        return [dict(row) for row in rows]
+
+    def stats_by_month(self, start_date="", end_date="", channel=""):
+        """按月份汇总：笔数、收费合计、返款合计。"""
+        clause, params = self._range_conditions(start_date, end_date, channel)
+        sql = (
+            "SELECT strftime('%Y-%m', r.record_date) AS month, COUNT(DISTINCT r.id) AS record_count, "
+            "COALESCE(SUM(ri.quantity), 0) AS total_quantity, "
+            "COALESCE(SUM(ri.unit_price_cents * ri.quantity), 0) AS total_price_cents, "
+            "COALESCE(SUM(ri.final_amount_cents), 0) AS total_refund_cents "
+            "FROM record_items ri JOIN records r ON r.id = ri.record_id "
+            f"{clause} GROUP BY month ORDER BY month"
+        )
+        with self.session() as conn:
+            rows = conn.execute(sql, params).fetchall()
+        return [dict(row) for row in rows]
+
+    def stats_item_details(self, item_code, start_date="", end_date="", channel=""):
+        """某个项目在指定时间范围内的明细记录。"""
+        clause, params = self._range_conditions(start_date, end_date, channel)
+        if clause:
+            clause += " AND ri.item_code = ?"
+        else:
+            clause = "WHERE ri.item_code = ?"
+        params.append(item_code)
+        sql = (
+            "SELECT r.id AS record_id, r.record_date, r.channel, r.unit, r.name AS person_name, "
+            "ri.quantity, ri.unit_price_cents, ri.refund_cents, ri.final_amount_cents "
+            "FROM record_items ri JOIN records r ON r.id = ri.record_id "
+            f"{clause} ORDER BY r.record_date DESC, r.id DESC"
+        )
+        with self.session() as conn:
+            rows = conn.execute(sql, params).fetchall()
+        return [dict(row) for row in rows]
+
+    def stats_totals(self, start_date="", end_date="", channel=""):
+        clause, params = self._range_conditions(start_date, end_date, channel)
+        sql = (
+            "SELECT COUNT(DISTINCT r.id) AS record_count, COALESCE(SUM(ri.quantity), 0) AS total_quantity, "
+            "COALESCE(SUM(ri.unit_price_cents * ri.quantity), 0) AS total_price_cents, "
+            "COALESCE(SUM(ri.final_amount_cents), 0) AS total_refund_cents "
+            "FROM record_items ri JOIN records r ON r.id = ri.record_id " + clause
+        )
+        with self.session() as conn:
+            row = conn.execute(sql, params).fetchone()
+        return dict(row) if row else {"record_count": 0, "total_quantity": 0,
+                                      "total_price_cents": 0, "total_refund_cents": 0}
+
+    def backup(self, destination):
+        destination = Path(destination)
+        if destination.resolve() == self.path.resolve():
+            raise ValueError("备份文件不能与当前数据库是同一个文件，请换个名字或位置。")
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        source = self.connect()
+        try:
+            target = sqlite3.connect(destination)
+            try:
+                source.backup(target)
+            finally:
+                target.close()
+        finally:
+            source.close()

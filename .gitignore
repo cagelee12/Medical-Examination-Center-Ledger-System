@@ -1,0 +1,31 @@
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# ---- 虚拟环境与构建产物 ----
+.venv/
+build/
+dist/
+dist_*/
+*.spec.bak
+
+# ---- 运行时数据：绝不入库 ----
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+logs/
+
+# ---- 转换/导出的中间表格（可由台账重新生成）----
+*.xlsx
+*.xls
+
+# ---- 编辑器与系统 ----
+.idea/
+.vscode/
+Thumbs.db
+Desktop.ini

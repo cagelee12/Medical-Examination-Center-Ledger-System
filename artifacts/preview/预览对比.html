@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<title>UI 风格与多分辨率预览对比</title>
+<style>
+:root { color-scheme: light; }
+body { font-family: "Microsoft YaHei", sans-serif; background:#F5F6F8; color:#1A2233; margin:0; padding:28px 32px 60px; }
+h1 { font-size:22px; margin:0 0 6px; }
+.sub { color:#5B6472; font-size:13px; margin-bottom:20px; }
+.note { background:#FFF8E6; border:1px solid #F2D488; border-radius:8px; padding:12px 16px; font-size:13px; line-height:1.8; margin-bottom:28px; }
+.note b { color:#8A5A00; }
+section.res { background:#FFF; border:1px solid #E3E7EE; border-radius:10px; padding:18px 20px 22px; margin-bottom:26px; }
+section.res > h2 { font-size:16px; margin:0 0 2px; }
+section.res > p.meta { color:#5B6472; font-size:12px; margin:0 0 14px; }
+.badge-warn { display:inline-block; background:#FEE4E2; color:#B42318; border-radius:10px; padding:1px 8px; font-size:11px; font-weight:600; margin-left:8px; }
+.page-block { margin-bottom:18px; }
+.page-block > h3 { font-size:13px; color:#33415C; margin:0 0 8px; font-weight:600; }
+.pair { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+figure { margin:0; background:#FBFCFE; border:1px solid #E3E7EE; border-radius:8px; overflow:hidden; }
+figcaption { font-size:12px; color:#5B6472; padding:6px 10px; border-bottom:1px solid #EDF0F5; background:#F7F9FC; }
+img { display:block; width:100%; height:auto; }
+@media (max-width:1100px){ .pair { grid-template-columns:1fr; } }
+.page-block summary { cursor:pointer; font-size:12px; color:#5B6472; padding:6px 0; } .page-block summary:hover { color:#1A2233; }
+</style></head><body>
+<h1>UI 风格与多分辨率预览对比</h1>
+<div class="sub">离屏渲染 · 方案D（已落地定版）vs 方案B（留档）· 4 档分辨率</div>
+<div class="note">
+<b>方案D 已落地定版（2026-11-02，最终版）。</b>app.py 全局样式替换为紫罗兰数据看板风（主色 #7C5CFC、
+底色 #F4F5FB、卡片 14px 圆角 + 淡紫投影 blur24/dy5/alpha42），产品投影参数同步调整；
+58 项自动化测试全部通过（含方案D 令牌与投影参数校验）。<br>
+主区为「方案B（留档）vs 方案D（落地）」；改造前/方案C/方案A 收进折叠区。<br>
+适配：1366×768 完整可见（合计/立即保存/状态栏不被截断）；1080p@100%/125%、2K@150% 无截断。
+</div>
+
+<section class="res"><h2>1366×768 @100%<span class="badge-warn">触发最小尺寸 1160×760，实际渲染 1350×760</span></h2><p class="meta">老款台式机 / 低分显示器</p>
+<div class="page-block"><h3>整窗（含标题区 / 页签 / 状态栏）</h3><div class="pair">
+<figure><figcaption>方案B · 柔和医疗蓝绿（留档）</figcaption><img src="planB/1366x768-100/window.png" alt="方案B · 柔和医疗蓝绿（留档）" loading="lazy"></figure>
+<figure><figcaption>方案D · 紫罗兰数据看板风（已落地定版）</figcaption><img src="live/1366x768-100/window.png" alt="方案D · 紫罗兰数据看板风（已落地定版）" loading="lazy"></figure>
+</div></div>
+<div class="page-block"><h3>台账登记</h3><div class="pair">
+<figure><figcaption>方案B · 柔和医疗蓝绿（留档） · 台账登记</figcaption><img src="planB/1366x768-100/entry.png" alt="方案B · 柔和医疗蓝绿（留档） · 台账登记" loading="lazy"></figure>
+<figure><figcaption>方案D · 紫罗兰数据看板风（已落地定版） · 台账登记</figcaption><img src="live/1366x768-100/entry.png" alt="方案D · 紫罗兰数据看板风（已落地定版） · 台账登记" loading="lazy"></figure>
+</div></div>
+<div class="page-block"><h3>记录查询</h3><div class="pair">
+<figure><figcaption>方案B · 柔和医疗蓝绿（留档） · 记录查询</figcaption><img src="planB/1366x768-100/query.png" alt="方案B · 柔和医疗蓝绿（留档） · 记录查询" loading="lazy"></figure>
+<figure><figcaption>方案D · 紫罗兰数据看板风（已落地定版） · 记录查询</figcaption><img src="live/1366x768-100/query.png" alt="方案D · 紫罗兰数据看板风（已落地定版） · 记录查询" loading="lazy"></figure>
+</div></div>
+<div class="page-block"><h3>统计</h3><div class="pair">
+<figure><figcaption>方案B · 柔和医疗蓝绿（留档） · 统计</figcaption><img src="planB/1366x768-100/stats.png" alt="方案B · 柔和医疗蓝绿（留档） · 统计" loading="lazy"></figure>
+<figure><figcaption>方案D · 紫罗兰数据看板风（已落地定版） · 统计</figcaption><img src="live/1366x768-100/stats.png" alt="方案D · 紫罗兰数据看板风（已落地定版） · 统计" loading="lazy"></figure>
+</div></div>
+<div class="page-block"><h3>价格与项目设置</h3><div class="pair">
+<figure><figcaption>方案B · 柔和医疗蓝绿（留档） · 价格与项目设置</figcaption><img src="planB/1366x768-100/price.png" alt="方案B · 柔和医疗蓝绿（留档） · 价格与项目设置" loading="lazy"></figure>
+<figure><figcaption>方案D · 紫罗兰数据看板风（已落地定版） · 价格与项目设置</figcaption><img src="live/1366x768-100/price.png" alt="方案D · 紫罗兰数据看板风（已落地定版） · 价格与项目设置" loading="lazy"></figure>
+</div></div>
+<details class="page-block"><summary>方案C 与「现状样式」对比（点开）</summary>
+<div class="page-block"><h3>台账登记</h3><div class="pair">
+<figure><figcaption>现状样式 · 台账登记</figcaption><img src="current/1366x768-100/entry.png" alt="现状样式 · 台账登记" loading="lazy"></figure>
+<figure><figcaption>方案C · 玻璃拟态 · 台账登记</figcaption><img src="planC/1366x768-100/entry.png" alt="方案C · 玻璃拟态 · 台账登记" loading="lazy"></figure>
+</div></div>
+<div class="page-block"><h3>记录查询</h3><div class="pair">
+<figure><figcaption>现状样式 · 记录查询</figcaption><img src="current/1366x768-100/query.png" alt="现状样式 · 记录查询" loading="lazy"></figure>
+<figure><figcaption>方案C · 玻璃拟态 · 记录查询</figcaption><img src="planC/1366x768-100/query.png" alt="方案C · 玻璃拟态 · 记录查询" loading="lazy"></figure>
+</div></div>
+<div class="page-block"><h3>统计</h3><div class="pair">
+<figure><figcaption>现状样式 · 统计</figcaption><img src="current/1366x768-100/stats.png" alt="现状样式 · 统计" loading="lazy"></figure>
+<figure><figcaption>方案C · 玻璃拟态 · 统计</figcaption><img src="planC/1366x768-100/stats.png" alt="方案C · 玻璃拟态 · 统计" loading="lazy"></figure>
+</div></div>
+<div class="page-block"><h3>价格与项目设置</h3><div class="pair">
+<figure><figcaption>现状样式 · 价格与项目设置</figcaption><img src="current/1366x768-100/price.png" alt="现状样式 · 价格与项目设置" loading="lazy"></figure>
+<figure><figcaption>方案C · 玻璃拟态 · 价格与项目设置</figcaption><img src="planC/1366x768-100/price.png" alt="方案C · 玻璃拟态 · 价格与项目设置" loading="lazy"></figure>
+</div></div>
+</details>
+<details class="page-block"><summary>方案A · Linear 冷静极简（已否决，点开留档对比）</summary>
+<div class="page-block"><h3>台账登记</h3><div class="pair">
+<figure><figcaption>现状样式 · 台账登记</figcaption><img src="current/1366x768-100/entry.png" alt="现状样式 · 台账登记" loading="lazy"></figure>
+<figure><figcaption>方案A（已否决） · 台账登记</figcaption><img src="planA/1366x768-100/entry.png" alt="方案A（已否决） · 台账登记" loading="lazy"></figure>
+</div></div>
+<div class="page-block"><h3>记录查询</h3><div class="pair">
+<figure><figcaption>现状样式 · 记录查询</figcaption><img src="current/1366x768-100/query.png" alt="现状样式 · 记录查询" loading="lazy"></figure>
+<figure><figcaption>方案A（已否决） · 记录查询</figcaption><img src="planA/1366x768-100/query.png" alt="方案A（已否决） · 记录查询" loading="lazy"></figure>
+</div></div>
+<div class="page-block"><h3>统计</h3><div class="pair">
+<figure><figcaption>现状样式 · 统计</figcaption><img src="current/1366x768-100/stats.png" alt="现状样式 · 统计" loading="lazy"></figure>
+<figure><figcaption>方案A（已否决） · 统计</figcaption><img src="planA/1366x768-100/stats.png" alt="方案A（已否决） · 统计" loading="lazy"></figure>
+</div></div>
+<div class="page-block"><h3>价格与项目设置</h3><div class="pair">
+<figure><figcaption>现状样式 · 价格与项目设置</figcaption><img src="current/1366x768-100/price.png" alt="现状样式 · 价格与项目设置" loading="lazy"></figure>
+<figure><figcaption>方案A（已否决） · 价格与项目设置</figcaption><img src="planA/1366x768-100/price.png" alt="方案A（已否决） · 价格与项目设置" loading="lazy"></figure>
+</div></div>
+</details>
+</section>
+<section class="res"><h2>1920×1080 @100%</h2><p class="meta">当前主力 1080p（你指定的目标档）</p>
+<div class="page-block"><h3>整窗（含标题区 / 页签 / 状态栏）</h3><div class="pair">
+<figure><figcaption>方案B · 柔和医疗蓝绿（留档）</figcaption><img src="planB/1920x1080-100/window.png" alt="方案B · 柔和医疗蓝绿（留档）" loading="lazy"></figure>
+<figure><figcaption>方案D · 紫罗兰数据看板风（已落地定版）</figcaption><img src="live/1920x1080-100/window.png" alt="方案D · 紫罗兰数据看板风（已落地定版）" loading="lazy"></figure>
+</div></div>
+<div class="page-block"><h3>台账登记</h3><div class="pair">
+<figure><figcaption>方案B · 柔和医疗蓝绿（留档） · 台账登记</figcaption><img src="planB/1920x1080-100/entry.png" alt="方案B · 柔和医疗蓝绿（留档） · 台账登记" loading="lazy"></figure>
+<figure><figcaption>方案D · 紫罗兰数据看板风（已落地定版） · 台账登记</figcaption><img src="live/1920x1080-100/entry.png" alt="方案D · 紫罗兰数据看板风（已落地定版） · 台账登记" loading="lazy"></figure>
+</div></div>
+<div class="page-block"><h3>记录查询</h3><div class="pair">
+<figure><figcaption>方案B · 柔和医疗蓝绿（留档） · 记录查询</figcaption><img src="planB/1920x1080-100/query.png" alt="方案B · 柔和医疗蓝绿（留档） · 记录查询" loading="lazy"></figure>
+<figure><figcaption>方案D · 紫罗兰数据看板风（已落地定版） · 记录查询</figcaption><img src="live/1920x1080-100/query.png" alt="方案D · 紫罗兰数据看板风（已落地定版） · 记录查询" loading="lazy"></figure>
+</div></div>
+<div class="page-block"><h3>统计</h3><div class="pair">
+<figure><figcaption>方案B · 柔和医疗蓝绿（留档） · 统计</figcaption><img src="planB/1920x1080-100/stats.png" alt="方案B · 柔和医疗蓝绿（留档） · 统计" loading="lazy"></figure>
+<figure><figcaption>方案D · 紫罗兰数据看板风（已落地定版） · 统计</figcaption><img src="live/1920x1080-100/stats.png" alt="方案D · 紫罗兰数据看板风（已落地定版） · 统计" loading="lazy"></figure>
+</div></div>
+<div class="page-block"><h3>价格与项目设置</h3><div class="pair">
+<figure><figcaption>方案B · 柔和医疗蓝绿（留档） · 价格与项目设置</figcaption><img src="planB/1920x1080-100/price.png" alt="方案B · 柔和医疗蓝绿（留档） · 价格与项目设置" loading="lazy"></figure>
+<figure><figcaption>方案D · 紫罗兰数据看板风（已落地定版） · 价格与项目设置</figcaption><img src="live/1920x1080-100/price.png" alt="方案D · 紫罗兰数据看板风（已落地定版） · 价格与项目设置" loading="lazy"></figure>
+</div></div>
+<details class="page-block"><summary>方案C 与「现状样式」对比（点开）</summary>
+<div class="page-block"><h3>台账登记</h3><div class="pair">
+<figure><figcaption>现状样式 · 台账登记</figcaption><img src="current/1920x1080-100/entry.png" alt="现状样式 · 台账登记" loading="lazy"></figure>
+<figure><figcaption>方案C · 玻璃拟态 · 台账登记</figcaption><img src="planC/1920x1080-100/entry.png" alt="方案C · 玻璃拟态 · 台账登记" loading="lazy"></figure>
+</div></div>
+<div class="page-block"><h3>记录查询</h3><div class="pair">
+<figure><figcaption>现状样式 · 记录查询</figcaption><img src="current/1920x1080-100/query.png" alt="现状样式 · 记录查询" loading="lazy"></figure>
+<figure><figcaption>方案C · 玻璃拟态 · 记录查询</figcaption><img src="planC/1920x1080-100/query.png" alt="方案C · 玻璃拟态 · 记录查询" loading="lazy"></figure>
+</div></div>
+<div class="page-block"><h3>统计</h3><div class="pair">
+<figure><figcaption>现状样式 · 统计</figcaption><img src="current/1920x1080-100/stats.png" alt="现状样式 · 统计" loading="lazy"></figure>
+<figure><figcaption>方案C · 玻璃拟态 · 统计</figcaption><img src="planC/1920x1080-100/stats.png" alt="方案C · 玻璃拟态 · 统计" loading="lazy"></figure>
+</div></div>
+<div class="page-block"><h3>价格与项目设置</h3><div class="pair">
+<figure><figcaption>现状样式 · 价格与项目设置</figcaption><img src="current/1920x1080-100/price.png" alt="现状样式 · 价格与项目设置" loading="lazy"></figure>
+<figure><figcaption>方案C · 玻璃拟态 · 价格与项目设置</figcaption><img src="planC/1920x1080-100/price.png" alt="方案C · 玻璃拟态 · 价格与项目设置" loading="lazy"></figure>
+</div></div>
+</details>
+<details class="page-block"><summary>方案A · Linear 冷静极简（已否决，点开留档对比）</summary>
+<div class="page-block"><h3>台账登记</h3><div class="pair">
+<figure><figcaption>现状样式 · 台账登记</figcaption><img src="current/1920x1080-100/entry.png" alt="现状样式 · 台账登记" loading="lazy"></figure>
+<figure><figcaption>方案A（已否决） · 台账登记</figcaption><img src="planA/1920x1080-100/entry.png" alt="方案A（已否决） · 台账登记" loading="lazy"></figure>
+</div></div>
+<div class="page-block"><h3>记录查询</h3><div class="pair">
+<figure><figcaption>现状样式 · 记录查询</figcaption><img src="current/1920x1080-100/query.png" alt="现状样式 · 记录查询" loading="lazy"></figure>
+<figure><figcaption>方案A（已否决） · 记录查询</figcaption><img src="planA/1920x1080-100/query.png" alt="方案A（已否决） · 记录查询" loading="lazy"></figure>
+</div></div>
+<div class="page-block"><h3>统计</h3><div class="pair">
+<figure><figcaption>现状样式 · 统计</figcaption><img src="current/1920x1080-100/stats.png" alt="现状样式 · 统计" loading="lazy"></figure>
+<figure><figcaption>方案A（已否决） · 统计</figcaption><img src="planA/1920x1080-100/stats.png" alt="方案A（已否决） · 统计" loading="lazy"></figure>
+</div></div>
+<div class="page-block"><h3>价格与项目设置</h3><div class="pair">
+<figure><figcaption>现状样式 · 价格与项目设置</figcaption><img src="current/1920x1080-100/price.png" alt="现状样式 · 价格与项目设置" loading="lazy"></figure>
+<figure><figcaption>方案A（已否决） · 价格与项目设置</figcaption><img src="planA/1920x1080-100/price.png" alt="方案A（已否决） · 价格与项目设置" loading="lazy"></figure>
+</div></div>
+</details>
+</section>
+<section class="res"><h2>1920×1080 @125%</h2><p class="meta">Windows 常见推荐缩放，逻辑分辨率 1536×864</p>
+<div class="page-block"><h3>整窗（含标题区 / 页签 / 状态栏）</h3><div class="pair">
+<figure><figcaption>方案B · 柔和医疗蓝绿（留档）</figcaption><img src="planB/1920x1080-125/window.png" alt="方案B · 柔和医疗蓝绿（留档）" loading="lazy"></figure>
+<figure><figcaption>方案D · 紫罗兰数据看板风（已落地定版）</figcaption><img src="live/1920x1080-125/window.png" alt="方案D · 紫罗兰数据看板风（已落地定版）" loading="lazy"></figure>
+</div></div>
+<div class="page-block"><h3>台账登记</h3><div class="pair">
+<figure><figcaption>方案B · 柔和医疗蓝绿（留档） · 台账登记</figcaption><img src="planB/1920x1080-125/entry.png" alt="方案B · 柔和医疗蓝绿（留档） · 台账登记" loading="lazy"></figure>
+<figure><figcaption>方案D · 紫罗兰数据看板风（已落地定版） · 台账登记</figcaption><img src="live/1920x1080-125/entry.png" alt="方案D · 紫罗兰数据看板风（已落地定版） · 台账登记" loading="lazy"></figure>
+</div></div>
+<div class="page-block"><h3>记录查询</h3><div class="pair">
+<figure><figcaption>方案B · 柔和医疗蓝绿（留档） · 记录查询</figcaption><img src="planB/1920x1080-125/query.png" alt="方案B · 柔和医疗蓝绿（留档） · 记录查询" loading="lazy"></figure>
+<figure><figcaption>方案D · 紫罗兰数据看板风（已落地定版） · 记录查询</figcaption><img src="live/1920x1080-125/query.png" alt="方案D · 紫罗兰数据看板风（已落地定版） · 记录查询" loading="lazy"></figure>
+</div></div>
+<div class="page-block"><h3>统计</h3><div class="pair">
+<figure><figcaption>方案B · 柔和医疗蓝绿（留档） · 统计</figcaption><img src="planB/1920x1080-125/stats.png" alt="方案B · 柔和医疗蓝绿（留档） · 统计" loading="lazy"></figure>
+<figure><figcaption>方案D · 紫罗兰数据看板风（已落地定版） · 统计</figcaption><img src="live/1920x1080-125/stats.png" alt="方案D · 紫罗兰数据看板风（已落地定版） · 统计" loading="lazy"></figure>
+</div></div>
+<div class="page-block"><h3>价格与项目设置</h3><div class="pair">
+<figure><figcaption>方案B · 柔和医疗蓝绿（留档） · 价格与项目设置</figcaption><img src="planB/1920x1080-125/price.png" alt="方案B · 柔和医疗蓝绿（留档） · 价格与项目设置" loading="lazy"></figure>
+<figure><figcaption>方案D · 紫罗兰数据看板风（已落地定版） · 价格与项目设置</figcaption><img src="live/1920x1080-125/price.png" alt="方案D · 紫罗兰数据看板风（已落地定版） · 价格与项目设置" loading="lazy"></figure>
+</div></div>
+<details class="page-block"><summary>方案C 与「现状样式」对比（点开）</summary>
+<div class="page-block"><h3>台账登记</h3><div class="pair">
+<figure><figcaption>现状样式 · 台账登记</figcaption><img src="current/1920x1080-125/entry.png" alt="现状样式 · 台账登记" loading="lazy"></figure>
+<figure><figcaption>方案C · 玻璃拟态 · 台账登记</figcaption><img src="planC/1920x1080-125/entry.png" alt="方案C · 玻璃拟态 · 台账登记" loading="lazy"></figure>
+</div></div>
+<div class="page-block"><h3>记录查询</h3><div class="pair">
+<figure><figcaption>现状样式 · 记录查询</figcaption><img src="current/1920x1080-125/query.png" alt="现状样式 · 记录查询" loading="lazy"></figure>
+<figure><figcaption>方案C · 玻璃拟态 · 记录查询</figcaption><img src="planC/1920x1080-125/query.png" alt="方案C · 玻璃拟态 · 记录查询" loading="lazy"></figure>
+</div></div>
+<div class="page-block"><h3>统计</h3><div class="pair">
+<figure><figcaption>现状样式 · 统计</figcaption><img src="current/1920x1080-125/stats.png" alt="现状样式 · 统计" loading="lazy"></figure>
+<figure><figcaption>方案C · 玻璃拟态 · 统计</figcaption><img src="planC/1920x1080-125/stats.png" alt="方案C · 玻璃拟态 · 统计" loading="lazy"></figure>
+</div></div>
+<div class="page-block"><h3>价格与项目设置</h3><div class="pair">
+<figure><figcaption>现状样式 · 价格与项目设置</figcaption><img src="current/1920x1080-125/price.png" alt="现状样式 · 价格与项目设置" loading="lazy"></figure>
+<figure><figcaption>方案C · 玻璃拟态 · 价格与项目设置</figcaption><img src="planC/1920x1080-125/price.png" alt="方案C · 玻璃拟态 · 价格与项目设置" loading="lazy"></figure>
+</div></div>
+</details>
+<details class="page-block"><summary>方案A · Linear 冷静极简（已否决，点开留档对比）</summary>
+<div class="page-block"><h3>台账登记</h3><div class="pair">
+<figure><figcaption>现状样式 · 台账登记</figcaption><img src="current/1920x1080-125/entry.png" alt="现状样式 · 台账登记" loading="lazy"></figure>
+<figure><figcaption>方案A（已否决） · 台账登记</figcaption><img src="planA/1920x1080-125/entry.png" alt="方案A（已否决） · 台账登记" loading="lazy"></figure>
+</div></div>
+<div class="page-block"><h3>记录查询</h3><div class="pair">
+<figure><figcaption>现状样式 · 记录查询</figcaption><img src="current/1920x1080-125/query.png" alt="现状样式 · 记录查询" loading="lazy"></figure>
+<figure><figcaption>方案A（已否决） · 记录查询</figcaption><img src="planA/1920x1080-125/query.png" alt="方案A（已否决） · 记录查询" loading="lazy"></figure>
+</div></div>
+<div class="page-block"><h3>统计</h3><div class="pair">
+<figure><figcaption>现状样式 · 统计</figcaption><img src="current/1920x1080-125/stats.png" alt="现状样式 · 统计" loading="lazy"></figure>
+<figure><figcaption>方案A（已否决） · 统计</figcaption><img src="planA/1920x1080-125/stats.png" alt="方案A（已否决） · 统计" loading="lazy"></figure>
+</div></div>
+<div class="page-block"><h3>价格与项目设置</h3><div class="pair">
+<figure><figcaption>现状样式 · 价格与项目设置</figcaption><img src="current/1920x1080-125/price.png" alt="现状样式 · 价格与项目设置" loading="lazy"></figure>
+<figure><figcaption>方案A（已否决） · 价格与项目设置</figcaption><img src="planA/1920x1080-125/price.png" alt="方案A（已否决） · 价格与项目设置" loading="lazy"></figure>
+</div></div>
+</details>
+</section>
+<section class="res"><h2>2560×1440 @150%</h2><p class="meta">2K 27 寸主流配置，逻辑分辨率 1707×960</p>
+<div class="page-block"><h3>整窗（含标题区 / 页签 / 状态栏）</h3><div class="pair">
+<figure><figcaption>方案B · 柔和医疗蓝绿（留档）</figcaption><img src="planB/2560x1440-150/window.png" alt="方案B · 柔和医疗蓝绿（留档）" loading="lazy"></figure>
+<figure><figcaption>方案D · 紫罗兰数据看板风（已落地定版）</figcaption><img src="live/2560x1440-150/window.png" alt="方案D · 紫罗兰数据看板风（已落地定版）" loading="lazy"></figure>
+</div></div>
+<div class="page-block"><h3>台账登记</h3><div class="pair">
+<figure><figcaption>方案B · 柔和医疗蓝绿（留档） · 台账登记</figcaption><img src="planB/2560x1440-150/entry.png" alt="方案B · 柔和医疗蓝绿（留档） · 台账登记" loading="lazy"></figure>
+<figure><figcaption>方案D · 紫罗兰数据看板风（已落地定版） · 台账登记</figcaption><img src="live/2560x1440-150/entry.png" alt="方案D · 紫罗兰数据看板风（已落地定版） · 台账登记" loading="lazy"></figure>
+</div></div>
+<div class="page-block"><h3>记录查询</h3><div class="pair">
+<figure><figcaption>方案B · 柔和医疗蓝绿（留档） · 记录查询</figcaption><img src="planB/2560x1440-150/query.png" alt="方案B · 柔和医疗蓝绿（留档） · 记录查询" loading="lazy"></figure>
+<figure><figcaption>方案D · 紫罗兰数据看板风（已落地定版） · 记录查询</figcaption><img src="live/2560x1440-150/query.png" alt="方案D · 紫罗兰数据看板风（已落地定版） · 记录查询" loading="lazy"></figure>
+</div></div>
+<div class="page-block"><h3>统计</h3><div class="pair">
+<figure><figcaption>方案B · 柔和医疗蓝绿（留档） · 统计</figcaption><img src="planB/2560x1440-150/stats.png" alt="方案B · 柔和医疗蓝绿（留档） · 统计" loading="lazy"></figure>
+<figure><figcaption>方案D · 紫罗兰数据看板风（已落地定版） · 统计</figcaption><img src="live/2560x1440-150/stats.png" alt="方案D · 紫罗兰数据看板风（已落地定版） · 统计" loading="lazy"></figure>
+</div></div>
+<div class="page-block"><h3>价格与项目设置</h3><div class="pair">
+<figure><figcaption>方案B · 柔和医疗蓝绿（留档） · 价格与项目设置</figcaption><img src="planB/2560x1440-150/price.png" alt="方案B · 柔和医疗蓝绿（留档） · 价格与项目设置" loading="lazy"></figure>
+<figure><figcaption>方案D · 紫罗兰数据看板风（已落地定版） · 价格与项目设置</figcaption><img src="live/2560x1440-150/price.png" alt="方案D · 紫罗兰数据看板风（已落地定版） · 价格与项目设置" loading="lazy"></figure>
+</div></div>
+<details class="page-block"><summary>方案C 与「现状样式」对比（点开）</summary>
+<div class="page-block"><h3>台账登记</h3><div class="pair">
+<figure><figcaption>现状样式 · 台账登记</figcaption><img src="current/2560x1440-150/entry.png" alt="现状样式 · 台账登记" loading="lazy"></figure>
+<figure><figcaption>方案C · 玻璃拟态 · 台账登记</figcaption><img src="planC/2560x1440-150/entry.png" alt="方案C · 玻璃拟态 · 台账登记" loading="lazy"></figure>
+</div></div>
+<div class="page-block"><h3>记录查询</h3><div class="pair">
+<figure><figcaption>现状样式 · 记录查询</figcaption><img src="current/2560x1440-150/query.png" alt="现状样式 · 记录查询" loading="lazy"></figure>
+<figure><figcaption>方案C · 玻璃拟态 · 记录查询</figcaption><img src="planC/2560x1440-150/query.png" alt="方案C · 玻璃拟态 · 记录查询" loading="lazy"></figure>
+</div></div>
+<div class="page-block"><h3>统计</h3><div class="pair">
+<figure><figcaption>现状样式 · 统计</figcaption><img src="current/2560x1440-150/stats.png" alt="现状样式 · 统计" loading="lazy"></figure>
+<figure><figcaption>方案C · 玻璃拟态 · 统计</figcaption><img src="planC/2560x1440-150/stats.png" alt="方案C · 玻璃拟态 · 统计" loading="lazy"></figure>
+</div></div>
+<div class="page-block"><h3>价格与项目设置</h3><div class="pair">
+<figure><figcaption>现状样式 · 价格与项目设置</figcaption><img src="current/2560x1440-150/price.png" alt="现状样式 · 价格与项目设置" loading="lazy"></figure>
+<figure><figcaption>方案C · 玻璃拟态 · 价格与项目设置</figcaption><img src="planC/2560x1440-150/price.png" alt="方案C · 玻璃拟态 · 价格与项目设置" loading="lazy"></figure>
+</div></div>
+</details>
+<details class="page-block"><summary>方案A · Linear 冷静极简（已否决，点开留档对比）</summary>
+<div class="page-block"><h3>台账登记</h3><div class="pair">
+<figure><figcaption>现状样式 · 台账登记</figcaption><img src="current/2560x1440-150/entry.png" alt="现状样式 · 台账登记" loading="lazy"></figure>
+<figure><figcaption>方案A（已否决） · 台账登记</figcaption><img src="planA/2560x1440-150/entry.png" alt="方案A（已否决） · 台账登记" loading="lazy"></figure>
+</div></div>
+<div class="page-block"><h3>记录查询</h3><div class="pair">
+<figure><figcaption>现状样式 · 记录查询</figcaption><img src="current/2560x1440-150/query.png" alt="现状样式 · 记录查询" loading="lazy"></figure>
+<figure><figcaption>方案A（已否决） · 记录查询</figcaption><img src="planA/2560x1440-150/query.png" alt="方案A（已否决） · 记录查询" loading="lazy"></figure>
+</div></div>
+<div class="page-block"><h3>统计</h3><div class="pair">
+<figure><figcaption>现状样式 · 统计</figcaption><img src="current/2560x1440-150/stats.png" alt="现状样式 · 统计" loading="lazy"></figure>
+<figure><figcaption>方案A（已否决） · 统计</figcaption><img src="planA/2560x1440-150/stats.png" alt="方案A（已否决） · 统计" loading="lazy"></figure>
+</div></div>
+<div class="page-block"><h3>价格与项目设置</h3><div class="pair">
+<figure><figcaption>现状样式 · 价格与项目设置</figcaption><img src="current/2560x1440-150/price.png" alt="现状样式 · 价格与项目设置" loading="lazy"></figure>
+<figure><figcaption>方案A（已否决） · 价格与项目设置</figcaption><img src="planA/2560x1440-150/price.png" alt="方案A（已否决） · 价格与项目设置" loading="lazy"></figure>
+</div></div>
+</details>
+</section>
+</body></html>

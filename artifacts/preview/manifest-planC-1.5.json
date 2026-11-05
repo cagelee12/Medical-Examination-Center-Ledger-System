@@ -1,0 +1,18 @@
+[
+  {
+    "style": "planC",
+    "config": "2560x1440-150",
+    "label": "2560×1440 @150%（2K 27 寸）",
+    "scale": "1.5",
+    "requested": [
+      1691,
+      885
+    ],
+    "actual": [
+      1691,
+      885
+    ],
+    "clamped": false,
+    "render_s": 1.808
+  }
+]

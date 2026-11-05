@@ -1,0 +1,32 @@
+[
+  {
+    "style": "planB",
+    "config": "1366x768-100",
+    "label": "1366×768 @100%（老款台式机）",
+    "scale": "1",
+    "requested": [
+      1350,
+      693
+    ],
+    "actual": [
+      1350,
+      760
+    ],
+    "clamped": true
+  },
+  {
+    "style": "planB",
+    "config": "1920x1080-100",
+    "label": "1920×1080 @100%（当前主力 1080p）",
+    "scale": "1",
+    "requested": [
+      1904,
+      1005
+    ],
+    "actual": [
+      1904,
+      1005
+    ],
+    "clamped": false
+  }
+]

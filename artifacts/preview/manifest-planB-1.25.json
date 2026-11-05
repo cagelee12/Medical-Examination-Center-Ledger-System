@@ -1,0 +1,17 @@
+[
+  {
+    "style": "planB",
+    "config": "1920x1080-125",
+    "label": "1920×1080 @125%（Win 常见推荐缩放）",
+    "scale": "1.25",
+    "requested": [
+      1520,
+      789
+    ],
+    "actual": [
+      1520,
+      789
+    ],
+    "clamped": false
+  }
+]

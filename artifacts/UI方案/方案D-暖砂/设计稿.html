@@ -1,0 +1,906 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>体检中心台账系统 · UI 设计稿（方案 D 暖砂账册）</title>
+<style>
+:root{
+  --ink-900:#43302A; --ink-800:#4E3A32; --ink-700:#5C453B;
+  --pri-700:#7A4632; --pri-600:#96573D; --pri-500:#B07355; --pri-300:#DCB9A6;
+  --pri-100:#F0DCD1; --pri-050:#F9EFE9;
+  --amber-700:#8A5A12; --amber-600:#A56B15; --amber-050:#FBF2E2;
+  --red-600:#B3261E; --red-050:#FBEDEA;
+  --green-600:#2F6B4F; --green-050:#E9F4EE;
+  --blue-600:#3D6288; --blue-050:#EDF2F8;
+  --violet-600:#6B5480; --violet-050:#F3EFF7;
+  --paper:#FBF6F2; --surface:#FFFFFF;
+  --line:#EDE2D9; --line-2:#F5EDE7; --line-strong:#DCC9BC;
+  --t1:#2B1F1A; --t2:#5E4C43; --t3:#7E6B60;
+  --r-card:14px; --r-ctl:9px;
+  --sh-card:0 1px 2px rgba(67,48,42,.05), 0 12px 26px -22px rgba(67,48,42,.45);
+  --font-ui:"Microsoft YaHei","PingFang SC","Hiragino Sans GB",sans-serif;
+  --font-num:"Bahnschrift","DIN Alternate","Consolas","Microsoft YaHei",monospace;
+}
+*{box-sizing:border-box; -webkit-font-smoothing:antialiased;}
+body{margin:0; background:#F2EAE3; font-family:var(--font-ui); color:var(--t1);}
+.devtoolbar{position:sticky; top:0; z-index:99; display:flex; align-items:center; gap:16px;
+  padding:10px 22px; background:#3A2A24; color:#DCCFC7; font-size:13px; flex-wrap:wrap;}
+.devtoolbar .dt-brand{font-weight:700; color:#fff; letter-spacing:.4px;}
+.devtoolbar .dt-tag{font-size:11.5px; color:#A8968C; border:1px solid #57443B; border-radius:20px; padding:2px 9px;}
+.devtoolbar a{color:#C9B5AA; text-decoration:none; padding:4px 10px; border-radius:7px; font-size:12.5px;}
+.devtoolbar a:hover{background:#4A362E; color:#fff;}
+.devtoolbar .spacer{flex:1;}
+.frame{padding:26px 26px 10px;}
+.frame-head{max-width:1440px; margin:0 auto 12px; display:flex; align-items:baseline; gap:12px;}
+.frame-head h3{margin:0; font-size:15px; color:#4A362E;}
+.frame-head p{margin:0; font-size:12.5px; color:#6B584D;}
+.scaler{position:relative; max-width:1440px; margin:0 auto; overflow:hidden;}
+.canvas{width:1440px; height:900px; transform-origin:top left; background:var(--paper);
+  display:flex; flex-direction:column; overflow:hidden; border-radius:10px;
+  box-shadow:0 2px 6px rgba(67,48,42,.10), 0 24px 60px -30px rgba(67,48,42,.55);}
+.ic{width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.6;
+  stroke-linecap:round; stroke-linejoin:round; flex:none;}
+.ic.sm{width:15px; height:15px;}
+
+/* ---------- 应用外壳 ---------- */
+.topbar{height:66px; flex:none; background:#fff; border-bottom:1px solid var(--line);
+  display:flex; align-items:center; gap:13px; padding:0 24px;}
+.logo{width:40px; height:40px; border-radius:11px; background:var(--ink-900); color:#fff;
+  display:flex; align-items:center; justify-content:center; font-size:17px; font-weight:700; letter-spacing:1px;}
+.brand h1{margin:0; font-size:16.5px; font-weight:700; letter-spacing:.3px; color:var(--ink-900);}
+.brand p{margin:2px 0 0; font-size:11.5px; color:var(--t3); letter-spacing:.6px;}
+.topbar .spacer{flex:1;}
+.date-pill{font-size:12.5px; color:var(--t2); padding:6px 11px; border:1px solid var(--line); border-radius:8px; background:#FDFAF7;}
+.user-pill{display:flex; align-items:center; gap:9px; padding:5px 12px 5px 6px; border:1px solid var(--line);
+  border-radius:24px; background:#FDFAF7; font-size:13px;}
+.user-pill i{width:27px; height:27px; border-radius:50%; background:var(--pri-050); color:var(--pri-700);
+  display:flex; align-items:center; justify-content:center; font-style:normal; font-weight:700; font-size:12.5px;}
+.user-pill em{font-style:normal; font-size:11.5px; color:var(--t3); padding-left:2px;}
+.body{flex:1; display:flex; min-height:0;}
+.sidebar{width:216px; flex:none; background:var(--ink-900); padding:14px 12px 12px;
+  display:flex; flex-direction:column;}
+.nav{display:flex; flex-direction:column; gap:3px;}
+.nav-item{display:flex; align-items:center; gap:11px; height:42px; padding:0 12px; border-radius:9px;
+  color:#B39C92; font-size:14px; font-weight:600; position:relative;}
+.nav-item.on{background:rgba(201,154,142,.17); color:#fff;}
+.nav-item.on::before{content:""; position:absolute; left:0; top:10px; bottom:10px; width:3px;
+  border-radius:2px; background:#C99A8E;}
+.nav-item .badge-n{margin-left:auto; font-family:var(--font-num); font-size:11px; color:#9C8880;
+  background:rgba(255,255,255,.07); padding:1px 6px; border-radius:20px;}
+.side-sep{height:1px; background:rgba(255,255,255,.07); margin:12px 10px;}
+.side-note{margin:0 10px; font-size:11.5px; line-height:1.7; color:#B29C90;}
+.side-foot{margin-top:auto; padding:10px 12px; border-radius:9px; background:rgba(255,255,255,.04);
+  font-size:11.5px; color:#97837A; display:flex; align-items:center; gap:7px;}
+.dot{width:6px; height:6px; border-radius:50%; background:#C99A8E; flex:none;}
+.content{flex:1; min-width:0; padding:16px 22px 14px; display:flex; flex-direction:column; gap:13px;}
+.statusbar{height:28px; flex:none; background:#FDFAF7; border-top:1px solid var(--line);
+  display:flex; align-items:center; gap:18px; padding:0 24px; font-size:11.5px; color:var(--t3);}
+.statusbar .spacer{flex:1;}
+
+/* ---------- 通用 ---------- */
+.pagehead{display:flex; align-items:flex-end; gap:12px;}
+.pagehead h2{margin:0; font-size:20px; font-weight:700; letter-spacing:.3px; color:var(--ink-900);}
+.pagehead .sub{font-size:12.5px; color:var(--t2); padding-bottom:3px;}
+.pagehead .right{margin-left:auto; display:flex; align-items:center; gap:9px;}
+.card{background:var(--surface); border:1px solid var(--line); border-radius:var(--r-card);
+  box-shadow:var(--sh-card); overflow:hidden;}
+.card-head{display:flex; align-items:center; gap:10px; padding:13px 16px; border-bottom:1px solid var(--line-2);}
+.card-head h4{margin:0; font-size:14.5px; font-weight:700; color:var(--ink-900);}
+.card-head .hint{font-size:12px; color:var(--t3);}
+.card-head .spacer{flex:1;}
+.card-body{padding:14px 16px;}
+.btn{height:35px; padding:0 13px; border-radius:var(--r-ctl); border:1px solid var(--line-strong);
+  background:#fff; color:#3A2B24; font-size:13.5px; font-family:inherit; font-weight:600;
+  display:inline-flex; align-items:center; justify-content:center; gap:6px; cursor:pointer; white-space:nowrap;}
+.btn:hover{background:#FBF6F3; border-color:#D6C2B5;}
+.btn-primary{background:var(--pri-600); border-color:var(--pri-600); color:#fff;}
+.btn-primary:hover{background:var(--pri-700); border-color:var(--pri-700);}
+.btn-ghost{background:transparent; border-color:transparent; color:var(--pri-700); padding:0 9px;}
+.btn-ghost:hover{background:var(--pri-050);}
+.btn-danger{color:var(--red-600); border-color:#E9CEC8;}
+.btn-danger:hover{background:var(--red-050);}
+.btn-sm{height:27px; padding:0 9px; font-size:12.5px; border-radius:7px;}
+.btn-on{background:var(--pri-050); border-color:var(--pri-300); color:var(--pri-700);}
+.field{display:flex; flex-direction:column; gap:6px; min-width:0;}
+.field > label{font-size:12px; color:var(--t2); font-weight:600; letter-spacing:.2px;}
+.input{height:35px; border:1px solid var(--line-strong); border-radius:var(--r-ctl); background:#fff;
+  padding:0 11px; font-size:13.5px; color:var(--t1); display:flex; align-items:center; gap:8px; min-width:0;
+  white-space:nowrap; overflow:hidden;}
+.input.ph{color:#A6928A;}
+.input.focus{border-color:var(--pri-600); box-shadow:0 0 0 3px rgba(150,87,61,.13);}
+.input .caret{width:1px; height:15px; background:var(--pri-600);}
+.input .suffix{margin-left:auto; font-size:12px; color:var(--t3);}
+.select::after{content:""; width:0; height:0; margin-left:auto; border-left:4px solid transparent;
+  border-right:4px solid transparent; border-top:5px solid #97837A;}
+.chip{display:inline-flex; align-items:center; gap:5px; height:22px; padding:0 9px; border-radius:20px;
+  font-size:11.5px; font-weight:600; letter-spacing:.2px; white-space:nowrap;}
+.chip.pri{background:var(--pri-050); color:var(--pri-700); border:1px solid #EBD5C8;}
+.chip.amber{background:var(--amber-050); color:var(--amber-700); border:1px solid #F0DFC2;}
+.chip.blue{background:var(--blue-050); color:var(--blue-600); border:1px solid #D8E2EE;}
+.chip.violet{background:var(--violet-050); color:var(--violet-600); border:1px solid #DFDAEF;}
+.chip.gray{background:#F7F1EC; color:#6B564C; border:1px solid #EDE2D9;}
+.chip.green{background:var(--green-050); color:var(--green-600); border:1px solid #CFE5D9;}
+.chip.red{background:var(--red-050); color:var(--red-600); border:1px solid #F0D5D1;}
+.chip.solid{background:var(--ink-900); color:#fff; border-color:var(--ink-900);}
+.tbl{width:100%; border-collapse:collapse; font-size:13.5px;}
+.tbl th{background:#FAF4EF; color:var(--t2); font-size:12px; font-weight:700; letter-spacing:.3px;
+  text-align:left; padding:0 12px; height:36px; border-bottom:1px solid var(--line); white-space:nowrap;}
+.tbl th.r, .tbl td.r{text-align:right;}
+.tbl td{padding:0 12px; height:34px; border-bottom:1px solid #F6EEE8; color:var(--t1); white-space:nowrap;}
+.tbl tbody tr:last-child td{border-bottom:0;}
+.tbl tbody tr.alt{background:#FDFAF7;}
+.tbl tbody tr.sel{background:#FBF0EA;}
+.num{font-family:var(--font-num); font-variant-numeric:tabular-nums; letter-spacing:.4px;}
+.money{color:var(--ink-900); font-weight:600;}
+.refund{color:var(--pri-700);}
+.muted{color:var(--t3);}
+.mini{font-size:12px;}
+
+/* ---------- 设计系统页 ---------- */
+.spec{flex:1; overflow:hidden; display:grid; grid-template-columns:1.15fr 1fr; gap:13px;}
+.spec-col{display:flex; flex-direction:column; gap:10px; min-width:0;}
+.swatches{display:grid; grid-template-columns:repeat(2,1fr); gap:9px;}
+.sw{display:flex; align-items:center; gap:10px;}
+.sw i{width:30px; height:30px; border-radius:8px; flex:none; border:1px solid rgba(67,48,42,.09);}
+.sw b{display:block; font-size:12.5px; font-weight:700; color:var(--t1);}
+.sw span{display:block; font-size:11px; color:var(--t3); font-family:var(--font-num); letter-spacing:.3px;}
+.type-row{display:flex; align-items:baseline; gap:12px; padding:4px 0; border-bottom:1px dashed var(--line-2);}
+.type-row:last-child{border-bottom:0;}
+.type-row .t{width:96px; font-size:11px; color:var(--t3); flex:none; font-family:var(--font-num);}
+.principle{display:flex; gap:10px;}
+.principle b{display:block; font-size:12.5px; color:var(--ink-900); margin-bottom:2px;}
+.principle p{margin:0; font-size:11.5px; line-height:1.65; color:var(--t2);}
+.pnum{width:22px; height:22px; border-radius:6px; background:var(--pri-050); color:var(--pri-700);
+  font-family:var(--font-num); font-size:12px; font-weight:700; display:flex; align-items:center;
+  justify-content:center; flex:none;}
+.spec .card-head{padding:11px 16px;}
+
+/* ---------- 登录 ---------- */
+.login-bg{flex:1; display:flex; align-items:center; justify-content:center; position:relative;}
+.login-card{width:880px; height:498px; background:#fff; border-radius:18px; overflow:hidden;
+  display:flex; box-shadow:0 2px 8px rgba(67,48,42,.10), 0 40px 80px -40px rgba(67,48,42,.6);}
+.login-left{width:356px; background:var(--ink-900); color:#fff; padding:38px 34px; display:flex; flex-direction:column;}
+.login-left .lg{width:52px; height:52px; border-radius:14px; background:rgba(201,154,142,.20);
+  border:1px solid rgba(201,154,142,.38); display:flex; align-items:center; justify-content:center;
+  color:#E8C4B2; font-size:20px; font-weight:700;}
+.login-left h1{margin:26px 0 6px; font-size:24px; letter-spacing:1px; line-height:1.45;}
+.login-left h1 small{display:block; font-size:15px; font-weight:600; color:#C4AA9E; letter-spacing:4px; margin-top:6px;}
+.login-left .pts{margin-top:26px; display:flex; flex-direction:column; gap:13px;}
+.pt{display:flex; gap:9px; font-size:12.5px; color:#C4AFA5; line-height:1.6;}
+.pt svg{color:#C99A8E; margin-top:2px;}
+.login-left .lf{margin-top:auto; font-size:11px; color:#B8A49A; letter-spacing:.4px;}
+.login-right{flex:1; padding:52px 52px 40px; display:flex; flex-direction:column;}
+.login-right h2{margin:0; font-size:22px; letter-spacing:.5px; color:var(--ink-900);}
+.login-right .lead{margin:8px 0 30px; font-size:13px; color:var(--t2);}
+.login-right .field{margin-bottom:16px;}
+.login-right .input{height:44px; font-size:15px; border-radius:10px;}
+.pw{letter-spacing:5px; font-family:var(--font-num);}
+.login-btn{height:46px; width:100%; border-radius:10px; font-size:15px; margin-top:8px;}
+.login-tip{margin-top:auto; font-size:11.5px; color:var(--t3); display:flex; align-items:center; gap:6px;}
+.login-note{font-size:11.5px; color:var(--t3); line-height:1.7; background:#FCF7F3;
+  border:1px dashed var(--line); border-radius:9px; padding:10px 12px; margin-top:14px;}
+
+/* ---------- 登记页 ---------- */
+.entry-grid{display:grid; grid-template-columns:repeat(4,1fr); gap:0 14px;}
+.picker{display:grid; grid-template-columns:1fr 84px 122px 132px 122px auto; gap:10px; align-items:end;}
+.picker .field > label{font-size:11.5px;}
+.act-row{display:flex; align-items:center; gap:8px;}
+.act-row .divider{width:1px; height:22px; background:var(--line); margin:0 4px;}
+.act-row .pull{margin-left:auto;}
+.comp-wrap{position:relative;}
+.completer{position:absolute; left:0; top:41px; width:322px; background:#fff; border:1px solid var(--line-strong);
+  border-radius:10px; box-shadow:0 14px 34px -14px rgba(67,48,42,.45); padding:5px; z-index:5;}
+.comp-item{display:flex; align-items:center; gap:8px; height:31px; padding:0 9px; border-radius:7px; font-size:13px;}
+.comp-item.on{background:var(--pri-050);}
+.comp-item em{margin-left:auto; font-style:normal; font-size:11.5px; color:var(--t3); font-family:var(--font-num);}
+.hit{color:var(--pri-600); font-weight:700;}
+.totals{display:flex; align-items:center; gap:16px; padding:11px 16px; border-top:1px solid var(--line);
+  background:#FDFAF7; margin-top:auto;}
+.tbl-lg td{height:40px;}
+.totals .lbl{font-size:12px; color:var(--t2);}
+.totals .amt{font-family:var(--font-num); font-variant-numeric:tabular-nums; font-size:24px; font-weight:700;
+  color:var(--ink-900); letter-spacing:.5px;}
+.totals .amber-note{font-size:11.5px; color:var(--amber-700); background:var(--amber-050);
+  border:1px solid #F0DFC2; border-radius:7px; padding:4px 9px;}
+
+/* ---------- 统计 ---------- */
+.kpis{display:grid; grid-template-columns:repeat(4,1fr); gap:13px;}
+.kpi{background:#fff; border:1px solid var(--line); border-radius:var(--r-card); padding:14px 16px;
+  box-shadow:var(--sh-card);}
+.kpi .k{font-size:12px; color:var(--t2); letter-spacing:.3px;}
+.kpi .v{font-family:var(--font-num); font-variant-numeric:tabular-nums; font-size:26px; font-weight:700;
+  color:var(--ink-900); letter-spacing:.6px; margin-top:7px; line-height:1.15;}
+.kpi .f{font-size:11.5px; color:var(--t3); margin-top:5px;}
+.kpi.dark{background:var(--ink-900); border-color:var(--ink-900);}
+.kpi.dark .k{color:#C4AA9E;}
+.kpi.dark .v{color:#E8C4B2;}
+.kpi.dark .f{color:#B29C90;}
+.bar{height:6px; border-radius:3px; background:#F5EDE7; overflow:hidden; width:64px; display:inline-block;
+  vertical-align:middle;}
+.bar i{display:block; height:100%; background:var(--pri-500); border-radius:3px;}
+.two-col{display:grid; grid-template-columns:1.35fr 1fr; gap:13px; min-height:0;}
+
+/* ---------- 价格页 ---------- */
+.price-cols{display:grid; grid-template-columns:1fr 1fr; gap:13px;}
+.price-cols .tbl td{height:32px;}
+.op{display:flex; gap:6px;}
+
+/* ===== 方案 D · 暖砂账册：柔化覆写 ===== */
+:root{
+  --r-card:16px; --r-ctl:10px;
+  --font-serif:"Source Han Serif SC","Source Han Serif","Songti SC","STSong","SimSun",serif;
+}
+body{ background:#F2EAE3; }
+.card{ border-color:#F3E9E2;
+  box-shadow:0 2px 4px rgba(67,48,42,.04), 0 20px 40px -30px rgba(67,48,42,.55); }
+.card-head{ padding:14px 18px; }
+.card-body{ padding:16px 18px; }
+.pagehead h2{ font-family:var(--font-serif); font-size:21px; letter-spacing:1.4px; }
+.tbl th{ background:transparent; border-bottom:1.5px solid #E7D6C9; color:#7C675A; }
+.tbl td{ height:36px; }
+.tbl-lg td{ height:42px; }
+.kpi{ padding:16px 18px; }
+.kpi .v{ font-family:var(--font-serif); font-size:27px; letter-spacing:.4px; }
+.totals .amt{ font-family:var(--font-serif); font-size:26px; letter-spacing:.4px; }
+.totals{ background:#FDF9F6; }
+.statusbar{ background:#FDFAF7; }
+.login-card{ border-radius:22px; }
+.login-left h1{ font-family:var(--font-serif); font-size:25px; letter-spacing:2.2px; }
+.login-right h2{ font-family:var(--font-serif); font-size:23px; letter-spacing:1px; }
+#s0 .type-row .num{ font-family:var(--font-serif); letter-spacing:.6px; }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="i-entry" viewBox="0 0 20 20"><path d="M4 16.5h3.2L16.7 7a1.9 1.9 0 0 0-2.7-2.7L4.5 13.8v2.7z"/><path d="M12.6 5.6l1.8 1.8"/></symbol>
+  <symbol id="i-query" viewBox="0 0 20 20"><circle cx="9" cy="9" r="5.4"/><path d="M13.2 13.2L17 17"/></symbol>
+  <symbol id="i-stats" viewBox="0 0 20 20"><path d="M3.5 16.5h13"/><path d="M6 16.5v-5M10 16.5V7M14 16.5v-7.5"/></symbol>
+  <symbol id="i-price" viewBox="0 0 20 20"><path d="M9.8 3.5h4.6A1.6 1.6 0 0 1 16 5.1v4.6L9 16.7 3.3 11z"/><circle cx="12.6" cy="6.9" r="1.1"/></symbol>
+  <symbol id="i-data" viewBox="0 0 20 20"><ellipse cx="10" cy="5" rx="6" ry="2.4"/><path d="M4 5v10c0 1.3 2.7 2.4 6 2.4s6-1.1 6-2.4V5"/><path d="M4 10c0 1.3 2.7 2.4 6 2.4s6-1.1 6-2.4"/></symbol>
+  <symbol id="i-full" viewBox="0 0 20 20"><path d="M7.3 3.6H3.6v3.7M12.7 3.6h3.7v3.7M7.3 16.4H3.6v-3.7M12.7 16.4h3.7v-3.7"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 20 20"><path d="M10 4.4v11.2M4.4 10h11.2"/></symbol>
+  <symbol id="i-xls" viewBox="0 0 20 20"><rect x="3.6" y="2.6" width="12.8" height="14.8" rx="2"/><path d="M7.2 8.2l5.6 5.6M12.8 8.2l-5.6 5.6"/></symbol>
+  <symbol id="i-check" viewBox="0 0 20 20"><path d="M4.2 10.6l4 4 7.6-8.4"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 20 20"><circle cx="10" cy="10" r="6.4"/><path d="M10 6.4V10l2.6 1.6"/></symbol>
+  <symbol id="i-user" viewBox="0 0 20 20"><circle cx="10" cy="7.2" r="3.1"/><path d="M4.2 17c0-3.1 2.6-5.2 5.8-5.2s5.8 2.1 5.8 5.2"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 20 20"><path d="M10 2.8l6 2.4v5c0 3.6-2.5 6.2-6 7.1-3.5-.9-6-3.5-6-7.1v-5z"/><path d="M7.4 10l1.9 1.9 3.4-3.7"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 20 20"><path d="M10 3.4l7 12.4H3z"/><path d="M10 8.2v3.3"/><path d="M10 13.6h.01"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 20 20"><path d="M8 5l5 5-5 5"/></symbol>
+</defs></svg>
+
+<div class="devtoolbar">
+  <span class="dt-brand">体检中心台账 · UI 设计稿 · 暖砂账册</span>
+  <span class="dt-tag">方案 D 暖砂账册</span>
+  <span class="dt-tag">静态稿 · 未改动源代码</span>
+  <span class="spacer"></span>
+  <a href="#s0">设计规范</a>
+  <a href="#s1">登录</a>
+  <a href="#s2">台账登记</a>
+  <a href="#s3">记录查询</a>
+  <a href="#s4">统计</a>
+  <a href="#s5">价格与项目</a>
+</div>
+
+<!-- ===================== 0 设计规范 ===================== -->
+<section class="frame" id="s0">
+  <div class="frame-head"><h3>设计规范</h3><p>色板 · 字阶 · 组件状态，后面 5 张界面都由此展开</p></div>
+  <div class="scaler"><div class="canvas">
+    <div class="topbar">
+      <div class="logo">医</div>
+      <div class="brand"><h1>健康管理中心 · 台账系统</h1><p>设计规范 · DESIGN TOKENS</p></div>
+      <div class="spacer"></div>
+      <span class="date-pill">2026年11月4日 周三</span>
+      <span class="user-pill"><i>张</i>张双彩<em>记账员</em></span>
+    </div>
+    <div class="body">
+      <aside class="sidebar">
+        <div class="nav">
+          <div class="nav-item"><svg class="ic"><use href="#i-entry"/></svg>台账登记</div>
+          <div class="nav-item"><svg class="ic"><use href="#i-query"/></svg>记录查询</div>
+          <div class="nav-item"><svg class="ic"><use href="#i-stats"/></svg>统计</div>
+          <div class="nav-item"><svg class="ic"><use href="#i-price"/></svg>价格与项目设置</div>
+          <div class="nav-item"><svg class="ic"><use href="#i-data"/></svg>数据管理</div>
+        </div>
+        <div class="side-sep"></div>
+        <p class="side-note">左侧为深咖底色，选中项用干枯玫瑰竖条标记，不靠背景块抢视线。</p>
+        <div class="side-foot"><span class="dot"></span>本地数据库 · 已连接</div>
+      </aside>
+      <div class="content">
+        <div class="pagehead">
+          <h2>设计规范</h2>
+          <span class="sub">暖砂账册 · 暖米 + 陶褐</span>
+          <div class="right"><span class="chip pri">v1.9.5 定稿方向</span></div>
+        </div>
+        <div class="spec">
+          <div class="spec-col">
+            <div class="card">
+              <div class="card-head"><h4>色彩</h4><span class="hint">两套语义：医疗洁净 + 财务稳重</span></div>
+              <div class="card-body">
+                <div class="swatches">
+                  <div class="sw"><i style="background:#43302A"></i><div><b>深咖 Ink 900</b><span>#43302A 侧栏 / 强数字</span></div></div>
+                  <div class="sw"><i style="background:#96573D"></i><div><b>主色 Clay 600</b><span>#96573D 主按钮 / 焦点</span></div></div>
+                  <div class="sw"><i style="background:#B07355"></i><div><b>亮陶 Clay 500</b><span>#B07355 图表 / 强调</span></div></div>
+                  <div class="sw"><i style="background:#F9EFE9"></i><div><b>暖砂 Sand 050</b><span>#F9EFE9 选中行 / 标签</span></div></div>
+                  <div class="sw"><i style="background:#A56B15"></i><div><b>待查 Amber</b><span>#A56B15 待核 / 提醒</span></div></div>
+                  <div class="sw"><i style="background:#2F6B4F"></i><div><b>核对 Green</b><span>#2F6B4F 一致 / 正常</span></div></div>
+                  <div class="sw"><i style="background:#B3261E"></i><div><b>拒收 Red</b><span>#B3261E 校验失败</span></div></div>
+                  <div class="sw"><i style="background:#FBF6F2"></i><div><b>纸底 Paper</b><span>#FBF6F2 页面背景</span></div></div>
+                </div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><h4>字阶与数字</h4><span class="hint">金额一律等宽对齐，能竖着扫</span></div>
+              <div class="card-body" style="padding-top:6px">
+                <div class="type-row"><span class="t">20 / 700</span><span style="font-size:20px;font-weight:700;color:#43302A">台账登记</span><span class="mini muted">页面标题</span></div>
+                <div class="type-row"><span class="t">14.5 / 700</span><span style="font-size:14.5px;font-weight:700">体检项目明细</span><span class="mini muted">卡片标题</span></div>
+                <div class="type-row"><span class="t">13.5 / 400</span><span style="font-size:13.5px">郑州工业技师学院 · 王建国</span><span class="mini muted">正文与表格</span></div>
+                <div class="type-row"><span class="t">12 / 600</span><span style="font-size:12px;font-weight:600;color:#5E4C43">日期 · 台账类型 · 单位 · 姓名</span><span class="mini muted">字段标签</span></div>
+                <div class="type-row"><span class="t">24 / 700</span><span class="num" style="font-size:24px;font-weight:700;color:#43302A">¥151.81</span><span class="mini muted">合计金额 衬线</span></div>
+                <div class="type-row"><span class="t">11.5 / 400</span><span style="font-size:11.5px;color:#7E6B60">数据保存位置：C:\Users\…\ledger.db</span><span class="mini muted">辅助说明</span></div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><h4>间距与圆角</h4><span class="hint">4 的倍数，界面不靠感觉对齐</span></div>
+              <div class="card-body">
+                <div style="display:flex;align-items:flex-end;gap:14px;padding-bottom:12px;border-bottom:1px dashed var(--line-2)">
+                  <div style="text-align:center"><div style="width:4px;height:4px;background:#96573D;margin:0 auto 5px"></div><span class="mini muted num">4</span></div>
+                  <div style="text-align:center"><div style="width:8px;height:8px;background:#96573D;margin:0 auto 5px"></div><span class="mini muted num">8</span></div>
+                  <div style="text-align:center"><div style="width:12px;height:12px;background:#96573D;margin:0 auto 5px"></div><span class="mini muted num">12</span></div>
+                  <div style="text-align:center"><div style="width:16px;height:16px;background:#96573D;margin:0 auto 5px"></div><span class="mini muted num">16</span></div>
+                  <div style="text-align:center"><div style="width:24px;height:24px;background:#96573D;margin:0 auto 5px"></div><span class="mini muted num">24</span></div>
+                  <span class="mini muted" style="padding-bottom:18px">控件内 8 / 卡片内 16 / 卡片间 13 / 页面边 22</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:12px;padding-top:12px">
+                  <div style="width:52px;height:36px;border:1px solid #DCC9BC;border-radius:16px;background:#fff"></div>
+                  <div style="width:52px;height:36px;border:1px solid #DCC9BC;border-radius:10px;background:#fff"></div>
+                  <div style="width:52px;height:26px;border:1px solid #DCC9BC;border-radius:20px;background:#fff"></div>
+                  <span class="mini muted">卡片 16 / 控件 10 / 标签 20</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="spec-col">
+            <div class="card">
+              <div class="card-head"><h4>组件</h4><span class="hint">按钮 / 输入 / 标签 / 表头</span></div>
+              <div class="card-body">
+                <div style="display:flex;gap:9px;align-items:center;flex-wrap:wrap">
+                  <button class="btn btn-primary"><svg class="ic sm"><use href="#i-plus"/></svg>添加项目</button>
+                  <button class="btn">更新选中行</button>
+                  <button class="btn btn-danger">移除选中行</button>
+                  <button class="btn btn-ghost"><svg class="ic sm"><use href="#i-full"/></svg>全屏查看</button>
+                </div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px">
+                  <div class="field"><label>默认态</label><div class="input">351.00<span class="suffix">元</span></div></div>
+                  <div class="field"><label>聚焦态</label><div class="input focus">351.00<span class="caret" style="margin-left:-4px"></span><span class="suffix">元</span></div></div>
+                  <div class="field"><label>错误态（返款 &gt; 单价）</label><div class="input" style="border-color:#B3261E;background:#FEF8F6">88.00<span class="suffix" style="color:#B3261E">元/份</span></div></div>
+                  <div class="field"><label>占位态</label><div class="input ph">请输入单位名称</div></div>
+                </div>
+                <div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:11px">
+                  <span class="chip pri">单位刷卡</span><span class="chip amber">钱条</span><span class="chip blue">禾连</span>
+                  <span class="chip violet">采越健康</span><span class="chip gray">下午前台</span>
+                  <span class="chip green"><svg class="ic sm" style="width:12px;height:12px"><use href="#i-check"/></svg>已核对</span>
+                  <span class="chip red">返款超单价</span>
+                </div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><h4>单位自动补全</h4><span class="hint">汉字与拼音首字母都能命中</span></div>
+              <div class="card-body">
+                <div class="field">
+                  <label>单位</label>
+                  <div class="input focus">郑州<span class="caret"></span></div>
+                  <div class="completer" style="position:static;width:100%;margin-top:6px;box-shadow:none;">
+                    <div class="comp-item on"><span><b class="hit">郑州</b>工业技师学院</span><em>zzgyjsxy</em></div>
+                    <div class="comp-item"><span><b class="hit">郑州</b>煤矿机械厂</span><em>zzmkjxc</em></div>
+                  </div>
+                </div>
+                <p class="mini muted" style="margin:9px 0 0;line-height:1.65">输入 zzgy 或 郑州 都能筛到；代号、卡号、人数会被排除。</p>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><h4>四条取舍</h4><span class="hint">为什么这么改</span></div>
+              <div class="card-body" style="display:grid;grid-template-columns:1fr 1fr;gap:11px 16px">
+                <div class="principle"><span class="pnum">1</span><div><b>陶褐只做指示</b><p>主按钮、选中态、返款金额才用陶褐，大面积留纸白。</p></div></div>
+                <div class="principle"><span class="pnum">2</span><div><b>金额等宽右对齐</b><p>tabular-nums 让一列数字能竖着比大小。</p></div></div>
+                <div class="principle"><span class="pnum">3</span><div><b>描边代替光晕</b><p>1px 描边分层，整屏不发紫、投影下不脏。</p></div></div>
+                <div class="principle"><span class="pnum">4</span><div><b>状态用含义色</b><p>待查琥珀、一致绿、拒收红，品牌褐只表示"能点"。</p></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="statusbar"><span>数据保存位置：C:\Users\admin\AppData\Local\体检中心台账\ledger.db</span><span class="spacer"></span><span>设计稿 · 非运行界面</span></div>
+  </div></div>
+</section>
+
+<!-- ===================== 1 登录 ===================== -->
+<section class="frame" id="s1">
+  <div class="frame-head"><h3>01 · 登录</h3><p>左侧品牌区压住视线，右侧只留两个输入框，减少首次使用的犹豫</p></div>
+  <div class="scaler"><div class="canvas">
+    <div class="login-bg">
+      <div class="login-card">
+        <div class="login-left">
+          <div class="lg">医</div>
+          <h1>健康管理中心<small>台 账 系 统</small></h1>
+          <div class="pts">
+            <div class="pt"><svg class="ic sm"><use href="#i-check"/></svg><span>每笔台账记到人，谁能改、谁改过一清二楚</span></div>
+            <div class="pt"><svg class="ic sm"><use href="#i-check"/></svg><span>数量 × 每份返款自动算，返款超单价当场拦下</span></div>
+            <div class="pt"><svg class="ic sm"><use href="#i-check"/></svg><span>按项目、按月一键对账，随时导出 Excel</span></div>
+          </div>
+          <div class="lf">本地存储 · 数据不出内网 · v1.9.5</div>
+        </div>
+        <div class="login-right">
+          <h2>欢迎回来</h2>
+          <p class="lead">请使用院里分配的账户登录</p>
+          <div class="field">
+            <label>账户名</label>
+            <div class="input focus"><svg class="ic sm" style="color:#7E6B60"><use href="#i-user"/></svg>李刻勤<span class="caret"></span></div>
+          </div>
+          <div class="field">
+            <label>密码</label>
+            <div class="input pw">••••••••<span class="suffix" style="letter-spacing:0">4–12 位数字</span></div>
+          </div>
+          <button class="btn btn-primary login-btn">登 录</button>
+          <div class="login-note">账户名为 3–10 个汉字，密码为 4–12 位数字。忘记密码请联系管理员重置，不可自助找回。</div>
+          <div class="login-tip"><svg class="ic sm"><use href="#i-shield"/></svg>登录信息仅保存在本机数据库，不上传网络</div>
+        </div>
+      </div>
+    </div>
+    <div class="statusbar"><span>健康管理中心 · 前台台账</span><span class="spacer"></span><span>© 2026 体检中心</span></div>
+  </div></div>
+</section>
+
+<!-- ===================== 2 台账登记 ===================== -->
+<section class="frame" id="s2">
+  <div class="frame-head"><h3>02 · 台账登记</h3><p>信息区一行四个字段；明细区「选项目 → 填数量 → 看折后」一条横线走完，合计与保存固定在卡片底部</p></div>
+  <div class="scaler"><div class="canvas">
+    <div class="topbar">
+      <div class="logo">医</div>
+      <div class="brand"><h1>健康管理中心 · 台账系统</h1><p>登记 · 查询 · 对账 · 导出</p></div>
+      <div class="spacer"></div>
+      <span class="date-pill">2026年11月5日 周四</span>
+      <span class="user-pill"><i>张</i>张双彩<em>记账员</em></span>
+    </div>
+    <div class="body">
+      <aside class="sidebar">
+        <div class="nav">
+          <div class="nav-item on"><svg class="ic"><use href="#i-entry"/></svg>台账登记</div>
+          <div class="nav-item"><svg class="ic"><use href="#i-query"/></svg>记录查询</div>
+          <div class="nav-item"><svg class="ic"><use href="#i-stats"/></svg>统计</div>
+          <div class="nav-item"><svg class="ic"><use href="#i-price"/></svg>价格与项目设置</div>
+          <div class="nav-item"><svg class="ic"><use href="#i-data"/></svg>数据管理</div>
+        </div>
+        <div class="side-sep"></div>
+        <p class="side-note">当前账户<br>张双彩 · 可编辑本人台账<br>他人记录进入追加模式</p>
+        <div class="side-foot"><span class="dot"></span>自动保存已开启</div>
+      </aside>
+      <div class="content">
+        <div class="pagehead">
+          <h2>台账登记</h2>
+          <span class="sub">新增记录 · 保存后自动编号</span>
+          <div class="right">
+            <span class="chip gray"><svg class="ic sm" style="width:12px;height:12px"><use href="#i-clock"/></svg>上次保存 14:26</span>
+            <span class="chip pri">今天已记 4 笔</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-body entry-grid">
+            <div class="field"><label>日期</label><div class="input select">2026-11-05<span style="margin-left:auto;color:#7E6B60;font-size:12px">今天</span></div></div>
+            <div class="field"><label>台账类型</label><div class="input select">单位刷卡</div></div>
+            <div class="field"><label>单位</label><div class="input focus">郑州工业技师学院<span class="suffix" style="font-size:11px">自动补全已开</span></div></div>
+            <div class="field"><label>姓名</label><div class="input">王建国</div></div>
+          </div>
+        </div>
+
+        <div class="card" style="flex:1; display:flex; flex-direction:column; min-height:0;">
+          <div class="card-head">
+            <h4>体检项目明细</h4>
+            <span class="hint">默认价取自「价格与项目设置」，本页可针对本单临时调整</span>
+            <div class="spacer"></div>
+            <span class="chip pri">已录入 8 项</span>
+          </div>
+          <div class="card-body" style="padding-bottom:10px">
+            <div class="picker">
+              <div class="field"><label>项目</label><div class="input select">彩超</div></div>
+              <div class="field"><label>数量</label><div class="input" style="justify-content:space-between"><span class="num">1</span><span style="color:#7E6B60;font-size:10px;line-height:1.05">▲<br>▼</span></div></div>
+              <div class="field"><label>单价</label><div class="input num" style="justify-content:flex-end">351.00<span class="suffix">元</span></div></div>
+              <div class="field"><label>每份返款</label><div class="input num focus" style="justify-content:flex-end">35.10<span class="suffix">元/份</span></div></div>
+              <div class="field"><label>折后金额</label><div class="input num" style="justify-content:flex-end">35.10<span class="suffix">元</span></div></div>
+              <button class="btn btn-primary"><svg class="ic sm"><use href="#i-plus"/></svg>添加项目</button>
+            </div>
+            <div class="act-row" style="margin-top:11px">
+              <button class="btn btn-sm">更新选中行</button>
+              <button class="btn btn-sm btn-danger">移除选中行</button>
+              <span class="divider"></span>
+              <span class="mini muted">套餐模板</span>
+              <div class="input select" style="height:29px;font-size:12.5px;width:212px">健康证（普检+胸片+化验）</div>
+              <button class="btn btn-sm">套用</button>
+              <span class="divider"></span>
+              <div class="input ph" style="height:29px;font-size:12.5px;width:186px"><svg class="ic sm" style="color:#A6928A"><use href="#i-query"/></svg>检索项目</div>
+              <span class="chip amber pull"><svg class="ic sm" style="width:12px;height:12px"><use href="#i-warn"/></svg>返款 88.00 &gt; 单价 47.00</span>
+            </div>
+          </div>
+          <table class="tbl">
+            <thead><tr>
+              <th style="width:26%">项目</th><th class="r" style="width:10%">数量</th><th class="r" style="width:17%">单价</th>
+              <th class="r" style="width:18%">每份返款</th><th class="r" style="width:17%">折后金额</th><th style="width:12%">录入人</th>
+            </tr></thead>
+            <tbody>
+              <tr><td>普检</td><td class="r num">1</td><td class="r num muted">0.00</td><td class="r num refund">0.00</td><td class="r num money">0.00</td><td><span class="chip gray">张双彩</span></td></tr>
+              <tr class="alt"><td>化验</td><td class="r num">1</td><td class="r num">113.00</td><td class="r num refund">33.90</td><td class="r num money">33.90</td><td><span class="chip gray">张双彩</span></td></tr>
+              <tr class="sel"><td>彩超</td><td class="r num">1</td><td class="r num">351.00</td><td class="r num refund">35.10</td><td class="r num money">35.10</td><td><span class="chip gray">张双彩</span></td></tr>
+              <tr class="alt"><td>心电图</td><td class="r num">1</td><td class="r num">25.00</td><td class="r num refund">2.00</td><td class="r num money">2.00</td><td><span class="chip gray">张双彩</span></td></tr>
+              <tr><td>CT 4楼</td><td class="r num">1</td><td class="r num">213.00</td><td class="r num refund">22.00</td><td class="r num money">22.00</td><td><span class="chip gray">张双彩</span></td></tr>
+              <tr class="alt"><td>动脉</td><td class="r num">1</td><td class="r num">109.00</td><td class="r num refund">10.90</td><td class="r num money">10.90</td><td><span class="chip gray">张双彩</span></td></tr>
+              <tr><td>骨密度</td><td class="r num">1</td><td class="r num">99.00</td><td class="r num refund">9.90</td><td class="r num money">9.90</td><td><span class="chip gray">张双彩</span></td></tr>
+              <tr class="alt"><td>13碳（消1）</td><td class="r num">1</td><td class="r num">126.72</td><td class="r num refund">38.01</td><td class="r num money">38.01</td><td><span class="chip gray">张双彩</span></td></tr>
+            </tbody>
+          </table>
+          <div class="totals">
+            <span class="lbl">本单返款合计</span>
+            <span class="amt">¥151.81</span>
+            <span class="mini muted">8 项明细 · 应收参考 ¥1,036.72</span>
+            <span class="chip green"><svg class="ic sm" style="width:12px;height:12px"><use href="#i-check"/></svg>金额自洽</span>
+            <div style="margin-left:auto;display:flex;gap:9px">
+              <button class="btn">清空 / 新建</button>
+              <button class="btn btn-primary">立即保存</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="statusbar">
+      <span>数据保存位置：C:\Users\admin\AppData\Local\体检中心台账\ledger.db</span>
+      <span class="spacer"></span>
+      <span>自动保存：已开启（停止输入 0.5 秒后写入）</span>
+    </div>
+  </div></div>
+</section>
+
+<!-- ===================== 3 记录查询 ===================== -->
+<section class="frame" id="s3">
+  <div class="frame-head"><h3>03 · 记录查询</h3><p>筛选条件独立成条，结果区独占剩余高度；台账类型配色区分，一眼分清五个来源</p></div>
+  <div class="scaler"><div class="canvas">
+    <div class="topbar">
+      <div class="logo">医</div>
+      <div class="brand"><h1>健康管理中心 · 台账系统</h1><p>登记 · 查询 · 对账 · 导出</p></div>
+      <div class="spacer"></div>
+      <span class="date-pill">2026年11月5日 周四</span>
+      <span class="user-pill"><i>张</i>张双彩<em>记账员</em></span>
+    </div>
+    <div class="body">
+      <aside class="sidebar">
+        <div class="nav">
+          <div class="nav-item"><svg class="ic"><use href="#i-entry"/></svg>台账登记</div>
+          <div class="nav-item on"><svg class="ic"><use href="#i-query"/></svg>记录查询</div>
+          <div class="nav-item"><svg class="ic"><use href="#i-stats"/></svg>统计</div>
+          <div class="nav-item"><svg class="ic"><use href="#i-price"/></svg>价格与项目设置</div>
+          <div class="nav-item"><svg class="ic"><use href="#i-data"/></svg>数据管理</div>
+        </div>
+        <div class="side-sep"></div>
+        <p class="side-note">双击任意一行可打开该笔台账<br>修改后金额会重新校验</p>
+        <div class="side-foot"><span class="dot"></span>本地数据库 · 已连接</div>
+      </aside>
+      <div class="content">
+        <div class="pagehead">
+          <h2>记录查询</h2>
+          <span class="sub">按日期、关键词、台账类型查找，可直接导出 Excel</span>
+          <div class="right"><span class="chip gray">共 15 条 · 本月 9 条</span></div>
+        </div>
+
+        <div class="card">
+          <div class="card-body" style="display:flex;align-items:flex-end;gap:12px">
+            <div class="field" style="width:150px"><label>开始日期</label><div class="input select">2026-11-05</div></div>
+            <div class="field" style="width:150px"><label>结束日期</label><div class="input select">2026-11-07</div></div>
+            <div class="field" style="width:250px"><label>关键词</label><div class="input ph"><svg class="ic sm" style="color:#A6928A"><use href="#i-query"/></svg>单位 / 姓名 / 项目</div></div>
+            <div class="field" style="width:150px"><label>台账类型</label><div class="input select">全部</div></div>
+            <button class="btn btn-primary">查询</button>
+            <button class="btn">重置</button>
+            <div style="margin-left:auto;display:flex;gap:9px">
+              <button class="btn"><svg class="ic sm"><use href="#i-xls"/></svg>导出 Excel</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" style="flex:1; display:flex; flex-direction:column; min-height:0">
+          <div class="card-head">
+            <h4>查询结果</h4>
+            <span class="hint">2026-11-05 至 2026-11-07 · 9 条</span>
+            <div class="spacer"></div>
+            <button class="btn btn-sm btn-on"><svg class="ic sm"><use href="#i-full"/></svg>全屏查看</button>
+          </div>
+          <div style="flex:1; min-height:0; overflow:hidden">
+            <table class="tbl tbl-lg">
+              <thead><tr>
+                <th style="width:56px">编号</th><th style="width:104px">日期</th><th style="width:96px">台账类型</th>
+                <th>单位</th><th style="width:88px">姓名</th><th class="r" style="width:74px">项目数</th>
+                <th class="r" style="width:104px">返款合计</th><th style="width:88px">记账人</th><th style="width:130px">最近修改</th>
+              </tr></thead>
+              <tbody>
+                <tr><td class="num muted">#32</td><td class="num">2026-11-05</td><td><span class="chip pri">单位刷卡</span></td><td>郑州工业技师学院</td><td>王建国</td><td class="r num">8</td><td class="r num money">¥151.81</td><td>张双彩</td><td class="num muted">11-05 14:26</td></tr>
+                <tr class="alt"><td class="num muted">#33</td><td class="num">2026-11-05</td><td><span class="chip amber">钱条</span></td><td>健康证*食品*80</td><td>李秀兰</td><td class="r num">3</td><td class="r num money">¥35.90</td><td>张双彩</td><td class="num muted">11-05 14:31</td></tr>
+                <tr><td class="num muted">#34</td><td class="num">2026-11-05</td><td><span class="chip gray">下午前台</span></td><td>自选</td><td>张伟</td><td class="r num">2</td><td class="r num money">¥180.90</td><td>张双彩</td><td class="num muted">11-05 15:02</td></tr>
+                <tr class="alt"><td class="num muted">#35</td><td class="num">2026-11-05</td><td><span class="chip gray">下午前台</span></td><td>自选</td><td>赵敏</td><td class="r num">2</td><td class="r num money">¥105.30</td><td>张双彩</td><td class="num muted">11-05 15:18</td></tr>
+                <tr><td class="num muted">#36</td><td class="num">2026-11-05</td><td><span class="chip amber">钱条</span></td><td>顺丰72</td><td>孙立</td><td class="r num">1</td><td class="r num money">¥0.00</td><td>张双彩</td><td class="num muted">11-05 15:40</td></tr>
+                <tr class="alt"><td class="num muted">#37</td><td class="num">2026-11-05</td><td><span class="chip blue">禾连</span></td><td>禾连测试单位</td><td>郑小燕改</td><td class="r num">1</td><td class="r num money">¥33.90</td><td>张双彩</td><td class="num muted">11-05 16:03</td></tr>
+                <tr><td class="num muted">#38</td><td class="num">2026-11-06</td><td><span class="chip pri">单位刷卡</span></td><td>健康证*食品*80</td><td>陈国庆</td><td class="r num">3</td><td class="r num money">¥38.90</td><td>张双彩</td><td class="num muted">11-06 09:12</td></tr>
+                <tr class="alt"><td class="num muted">#39</td><td class="num">2026-11-06</td><td><span class="chip amber">钱条</span></td><td>顺丰72</td><td>何静</td><td class="r num">2</td><td class="r num money">¥33.90</td><td>张双彩</td><td class="num muted">11-06 10:35</td></tr>
+                <tr><td class="num muted">#40</td><td class="num">2026-11-07</td><td><span class="chip pri">单位刷卡</span></td><td>郑州工业技师学院</td><td>刘海涛</td><td class="r num">2</td><td class="r num money">¥35.90</td><td>李刻勤</td><td class="num muted">11-07 08:50</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="totals" style="background:#FFFFFF">
+            <span class="lbl">当前筛选</span>
+            <span class="amt" style="font-size:20px">¥616.51</span>
+            <span class="mini muted">9 条记录 · 24 行明细 · 项目原价合计 ¥3,588.72</span>
+            <div style="margin-left:auto;display:flex;gap:9px">
+              <span class="chip gray">双击行可编辑</span>
+              <span class="chip pri">数据一致</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="statusbar">
+      <span>数据保存位置：C:\Users\admin\AppData\Local\体检中心台账\ledger.db</span>
+      <span class="spacer"></span>
+      <span>选中一行后按 Delete 可删除（仅限本人台账）</span>
+    </div>
+  </div></div>
+</section>
+
+<!-- ===================== 4 统计 ===================== -->
+<section class="frame" id="s4">
+  <div class="frame-head"><h3>04 · 统计</h3><p>四个数字先给结论，下面三张表回答"钱从哪来"；返款合计用深色卡片做唯一视觉锚点</p></div>
+  <div class="scaler"><div class="canvas">
+    <div class="topbar">
+      <div class="logo">医</div>
+      <div class="brand"><h1>健康管理中心 · 台账系统</h1><p>登记 · 查询 · 对账 · 导出</p></div>
+      <div class="spacer"></div>
+      <span class="date-pill">2026年11月5日 周四</span>
+      <span class="user-pill"><i>张</i>张双彩<em>记账员</em></span>
+    </div>
+    <div class="body">
+      <aside class="sidebar">
+        <div class="nav">
+          <div class="nav-item"><svg class="ic"><use href="#i-entry"/></svg>台账登记</div>
+          <div class="nav-item"><svg class="ic"><use href="#i-query"/></svg>记录查询</div>
+          <div class="nav-item on"><svg class="ic"><use href="#i-stats"/></svg>统计</div>
+          <div class="nav-item"><svg class="ic"><use href="#i-price"/></svg>价格与项目设置</div>
+          <div class="nav-item"><svg class="ic"><use href="#i-data"/></svg>数据管理</div>
+        </div>
+        <div class="side-sep"></div>
+        <p class="side-note">「账目自检」会核对<br>明细、记录、汇总三层金额</p>
+        <div class="side-foot"><span class="dot"></span>上次自检：全部一致</div>
+      </aside>
+      <div class="content">
+        <div class="pagehead">
+          <h2>统计</h2>
+          <span class="sub">按项目 / 按月 / 按明细三层汇总</span>
+          <div class="right">
+            <span class="chip green"><svg class="ic sm" style="width:12px;height:12px"><use href="#i-check"/></svg>账目自检一致</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-body" style="display:flex;align-items:flex-end;gap:12px;padding:12px 16px">
+            <div class="field" style="width:150px"><label>开始日期</label><div class="input select">2026-11-05</div></div>
+            <div class="field" style="width:150px"><label>结束日期</label><div class="input select">2026-11-07</div></div>
+            <div class="field" style="width:150px"><label>台账类型</label><div class="input select">全部</div></div>
+            <div style="display:flex;gap:6px;padding-bottom:2px">
+              <button class="btn btn-sm btn-on">本月</button>
+              <button class="btn btn-sm">上月</button>
+              <button class="btn btn-sm">近 30 天</button>
+              <button class="btn btn-sm">本季</button>
+            </div>
+            <div style="margin-left:auto;display:flex;gap:9px">
+              <button class="btn"><svg class="ic sm"><use href="#i-shield"/></svg>账目自检</button>
+              <button class="btn"><svg class="ic sm"><use href="#i-xls"/></svg>导出统计</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="kpis">
+          <div class="kpi"><div class="k">记录笔数</div><div class="v">9</div><div class="f">明细 24 行 · 覆盖 5 种台账类型</div></div>
+          <div class="kpi"><div class="k">项目原价合计</div><div class="v">3,588.72</div><div class="f">按收费单价 × 数量计算</div></div>
+          <div class="kpi"><div class="k">人均返款</div><div class="v">68.50</div><div class="f">返款合计 ÷ 记录笔数</div></div>
+          <div class="kpi dark"><div class="k">返款合计</div><div class="v">¥616.51</div><div class="f">占原价 17.2%</div></div>
+        </div>
+
+        <div class="two-col" style="flex:1;min-height:0">
+          <div class="card" style="display:flex;flex-direction:column;min-height:0">
+            <div class="card-head"><h4>各项目汇总</h4><span class="hint">按返款降序</span><div class="spacer"></div>
+              <button class="btn btn-sm btn-on"><svg class="ic sm"><use href="#i-full"/></svg>全屏</button></div>
+            <div style="flex:1;min-height:0;overflow:hidden">
+              <table class="tbl">
+                <thead><tr><th>项目</th><th class="r">笔数</th><th class="r">数量</th><th class="r">原价合计</th><th class="r">返款合计</th><th style="width:92px">占比</th></tr></thead>
+                <tbody>
+                  <tr><td>彩超</td><td class="r num">5</td><td class="r num">6</td><td class="r num">2,241.00</td><td class="r num refund">321.30</td><td><span class="bar"><i style="width:100%"></i></span> <span class="num mini muted">52%</span></td></tr>
+                  <tr class="alt"><td>化验</td><td class="r num">6</td><td class="r num">6</td><td class="r num">678.00</td><td class="r num refund">203.40</td><td><span class="bar"><i style="width:63%"></i></span> <span class="num mini muted">33%</span></td></tr>
+                  <tr><td>13碳（消1）</td><td class="r num">1</td><td class="r num">1</td><td class="r num">126.72</td><td class="r num refund">38.01</td><td><span class="bar"><i style="width:12%"></i></span> <span class="num mini muted">6%</span></td></tr>
+                  <tr class="alt"><td>CT 4楼</td><td class="r num">1</td><td class="r num">1</td><td class="r num">213.00</td><td class="r num refund">22.00</td><td><span class="bar"><i style="width:7%"></i></span> <span class="num mini muted">4%</span></td></tr>
+                  <tr><td>动脉</td><td class="r num">1</td><td class="r num">1</td><td class="r num">109.00</td><td class="r num refund">10.90</td><td><span class="bar"><i style="width:3%"></i></span> <span class="num mini muted">2%</span></td></tr>
+                  <tr class="alt"><td>骨密度</td><td class="r num">1</td><td class="r num">1</td><td class="r num">99.00</td><td class="r num refund">9.90</td><td><span class="bar"><i style="width:3%"></i></span> <span class="num mini muted">2%</span></td></tr>
+                  <tr><td>心电图</td><td class="r num">3</td><td class="r num">3</td><td class="r num">75.00</td><td class="r num refund">6.00</td><td><span class="bar"><i style="width:2%"></i></span> <span class="num mini muted">1%</span></td></tr>
+                  <tr class="alt"><td>胸片</td><td class="r num">1</td><td class="r num">1</td><td class="r num">47.00</td><td class="r num refund">5.00</td><td><span class="bar"><i style="width:2%"></i></span> <span class="num mini muted">1%</span></td></tr>
+                  <tr><td class="muted">普检</td><td class="r num">5</td><td class="r num">10</td><td class="r num muted">0.00</td><td class="r num refund">0.00</td><td><span class="mini muted">人数列，不计价</span></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:13px;min-height:0">
+            <div class="card" style="flex:none">
+              <div class="card-head"><h4>按月汇总</h4><div class="spacer"></div>
+                <button class="btn btn-sm btn-on"><svg class="ic sm"><use href="#i-full"/></svg>全屏</button></div>
+              <table class="tbl">
+                <thead><tr><th>月份</th><th class="r">笔数</th><th class="r">原价合计</th><th class="r">返款合计</th></tr></thead>
+                <tbody>
+                  <tr><td class="num">2026-11</td><td class="r num">9</td><td class="r num">3,588.72</td><td class="r num refund">616.51</td></tr>
+                  <tr class="alt"><td class="num">2026-10</td><td class="r num">0</td><td class="r num muted">0.00</td><td class="r num muted">0.00</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="card" style="flex:1;display:flex;flex-direction:column;min-height:0">
+              <div class="card-head"><h4>项目明细</h4><span class="hint">逐行可核对</span><div class="spacer"></div>
+                <button class="btn btn-sm btn-on"><svg class="ic sm"><use href="#i-full"/></svg>全屏</button></div>
+              <div style="flex:1;min-height:0;overflow:hidden">
+                <table class="tbl">
+                  <thead><tr><th>台账</th><th>类型</th><th>记账人</th><th>项目</th><th class="r">金额</th></tr></thead>
+                  <tbody>
+                    <tr><td>王建国</td><td><span class="chip pri">刷卡</span></td><td>张双彩</td><td class="mini">彩超、化验、13碳…</td><td class="r num money">151.81</td></tr>
+                    <tr class="alt"><td>张伟</td><td><span class="chip gray">前台</span></td><td>张双彩</td><td class="mini">彩超×2</td><td class="r num money">180.90</td></tr>
+                    <tr><td>赵敏</td><td><span class="chip gray">前台</span></td><td>张双彩</td><td class="mini">彩超、化验</td><td class="r num money">105.30</td></tr>
+                    <tr class="alt"><td>李秀兰</td><td><span class="chip amber">钱条</span></td><td>张双彩</td><td class="mini">普检、化验、心电图</td><td class="r num money">35.90</td></tr>
+                    <tr><td>陈国庆</td><td><span class="chip pri">刷卡</span></td><td>张双彩</td><td class="mini">普检、胸片、化验</td><td class="r num money">38.90</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="statusbar">
+      <span>统计口径：折后金额 = 每份返款 × 数量；合计与明细逐笔对平</span>
+      <span class="spacer"></span>
+      <span>最后自检 14:40 · 五口径全部一致</span>
+    </div>
+  </div></div>
+</section>
+
+<!-- ===================== 5 价格与项目 ===================== -->
+<section class="frame" id="s5">
+  <div class="frame-head"><h3>05 · 价格与项目设置</h3><p>上排两张小表管"记账口径"，下排大表管"价格"；搜索框与全屏按钮统一贴卡片右上</p></div>
+  <div class="scaler"><div class="canvas">
+    <div class="topbar">
+      <div class="logo">医</div>
+      <div class="brand"><h1>健康管理中心 · 台账系统</h1><p>登记 · 查询 · 对账 · 导出</p></div>
+      <div class="spacer"></div>
+      <span class="date-pill">2026年11月5日 周四</span>
+      <span class="user-pill"><i>张</i>张双彩<em>管理员</em></span>
+    </div>
+    <div class="body">
+      <aside class="sidebar">
+        <div class="nav">
+          <div class="nav-item"><svg class="ic"><use href="#i-entry"/></svg>台账登记</div>
+          <div class="nav-item"><svg class="ic"><use href="#i-query"/></svg>记录查询</div>
+          <div class="nav-item"><svg class="ic"><use href="#i-stats"/></svg>统计</div>
+          <div class="nav-item on"><svg class="ic"><use href="#i-price"/></svg>价格与项目设置</div>
+          <div class="nav-item"><svg class="ic"><use href="#i-data"/></svg>数据管理</div>
+        </div>
+        <div class="side-sep"></div>
+        <p class="side-note">改价不影响历史记录<br>旧账按当时的价保存</p>
+        <div class="side-foot"><span class="dot"></span>26 个项目 · 5 种台账</div>
+      </aside>
+      <div class="content">
+        <div class="pagehead">
+          <h2>价格与项目设置</h2>
+          <span class="sub">默认单价与每份返款 · 套餐模板 · 台账类型</span>
+          <div class="right"><span class="chip gray">改动即时生效，不追溯旧账</span></div>
+        </div>
+
+        <div class="price-cols">
+          <div class="card">
+            <div class="card-head">
+              <h4>台账类型</h4><span class="hint">固定 5 类</span>
+              <div class="spacer"></div>
+              <div class="input ph" style="height:28px;font-size:12px;width:132px"><svg class="ic sm" style="color:#A6928A"><use href="#i-query"/></svg>搜索…</div>
+              <button class="btn btn-sm btn-on"><svg class="ic sm" style="width:13px;height:13px"><use href="#i-full"/></svg></button>
+              <button class="btn btn-sm"><svg class="ic sm" style="width:13px;height:13px"><use href="#i-plus"/></svg>新增</button>
+            </div>
+            <table class="tbl">
+              <thead><tr><th>名称</th><th>属性</th><th>状态</th><th style="width:112px">操作</th></tr></thead>
+              <tbody>
+                <tr><td>单位刷卡</td><td class="mini muted">固定</td><td><span class="chip green">启用</span></td><td class="op"><button class="btn btn-sm btn-ghost">编辑</button></td></tr>
+                <tr class="alt"><td>钱条</td><td class="mini muted">固定</td><td><span class="chip green">启用</span></td><td class="op"><button class="btn btn-sm btn-ghost">编辑</button></td></tr>
+                <tr><td>禾连</td><td class="mini muted">固定</td><td><span class="chip green">启用</span></td><td class="op"><button class="btn btn-sm btn-ghost">编辑</button></td></tr>
+                <tr class="alt"><td>采越健康</td><td class="mini muted">固定</td><td><span class="chip green">启用</span></td><td class="op"><button class="btn btn-sm btn-ghost">编辑</button></td></tr>
+                <tr><td>下午前台</td><td class="mini muted">固定</td><td><span class="chip green">启用</span></td><td class="op"><button class="btn btn-sm btn-ghost">编辑</button></td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h4>套餐模板</h4><span class="hint">一键展开固定组合</span>
+              <div class="spacer"></div>
+              <div class="input ph" style="height:28px;font-size:12px;width:176px"><svg class="ic sm" style="color:#A6928A"><use href="#i-query"/></svg>搜索套餐或项目</div>
+              <button class="btn btn-sm btn-on"><svg class="ic sm" style="width:13px;height:13px"><use href="#i-full"/></svg></button>
+              <button class="btn btn-sm"><svg class="ic sm" style="width:13px;height:13px"><use href="#i-plus"/></svg>新增</button>
+            </div>
+            <table class="tbl">
+              <thead><tr><th style="width:38%">套餐名称</th><th>包含项目</th><th style="width:64px">状态</th><th style="width:126px">操作</th></tr></thead>
+              <tbody>
+                <tr><td>健康证（普检+胸片+化验）</td><td class="mini">普检 ×1、胸片 ×1、化验 ×1</td><td><span class="chip green">启用</span></td><td class="op"><button class="btn btn-sm btn-ghost">编辑</button><button class="btn btn-sm btn-ghost" style="color:#B3261E">删除</button></td></tr>
+                <tr class="alt"><td>彩超两个部位</td><td class="mini">彩超 ×2</td><td><span class="chip green">启用</span></td><td class="op"><button class="btn btn-sm btn-ghost">编辑</button><button class="btn btn-sm btn-ghost" style="color:#B3261E">删除</button></td></tr>
+                <tr><td>入职套餐</td><td class="mini">彩超 ×1、化验 ×1、心电图 ×1</td><td><span class="chip gray">已停用</span></td><td class="op"><button class="btn btn-sm btn-ghost">编辑</button><button class="btn btn-sm btn-ghost" style="color:#B3261E">删除</button></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card" style="flex:1;display:flex;flex-direction:column;min-height:0">
+          <div class="card-head">
+            <h4>体检项目与默认价格</h4>
+            <span class="hint">按 2026 年 10 月台账统计口径 · 26 项 + 自定义</span>
+            <div class="spacer"></div>
+            <div class="input ph" style="height:28px;font-size:12px;width:160px"><svg class="ic sm" style="color:#A6928A"><use href="#i-query"/></svg>搜索项目</div>
+            <button class="btn btn-sm btn-on"><svg class="ic sm" style="width:13px;height:13px"><use href="#i-full"/></svg>全屏查看</button>
+            <button class="btn btn-sm"><svg class="ic sm" style="width:13px;height:13px"><use href="#i-plus"/></svg>新增项目</button>
+          </div>
+          <div style="flex:1;min-height:0;overflow:hidden">
+            <table class="tbl">
+              <thead><tr>
+                <th style="width:26%">项目</th><th class="r" style="width:16%">默认单价</th><th class="r" style="width:18%">每份返款</th>
+                <th class="r" style="width:12%">返款率</th><th style="width:100px">状态</th><th style="width:190px">操作</th>
+              </tr></thead>
+              <tbody>
+                <tr><td>彩超</td><td class="r num">351.00</td><td class="r num refund">35.10</td><td class="r num muted">10%</td><td><span class="chip green">启用</span></td><td class="op"><button class="btn btn-sm btn-ghost">编辑</button><button class="btn btn-sm btn-ghost">停用</button><button class="btn btn-sm btn-ghost muted">删除</button></td></tr>
+                <tr class="alt"><td>化验</td><td class="r num">113.00</td><td class="r num refund">33.90</td><td class="r num muted">30%</td><td><span class="chip green">启用</span></td><td class="op"><button class="btn btn-sm btn-ghost">编辑</button><button class="btn btn-sm btn-ghost">停用</button><button class="btn btn-sm btn-ghost muted">删除</button></td></tr>
+                <tr><td>心电图</td><td class="r num">25.00</td><td class="r num refund">2.00</td><td class="r num muted">8%</td><td><span class="chip green">启用</span></td><td class="op"><button class="btn btn-sm btn-ghost">编辑</button><button class="btn btn-sm btn-ghost">停用</button><button class="btn btn-sm btn-ghost muted">删除</button></td></tr>
+                <tr class="alt"><td>13碳（消1）</td><td class="r num">126.72</td><td class="r num refund">38.01</td><td class="r num muted">30%</td><td><span class="chip green">启用</span></td><td class="op"><button class="btn btn-sm btn-ghost">编辑</button><button class="btn btn-sm btn-ghost">停用</button><button class="btn btn-sm btn-ghost muted">删除</button></td></tr>
+                <tr><td>CT 4楼</td><td class="r num">213.00</td><td class="r num refund">22.00</td><td class="r num muted">10%</td><td><span class="chip green">启用</span></td><td class="op"><button class="btn btn-sm btn-ghost">编辑</button><button class="btn btn-sm btn-ghost">停用</button><button class="btn btn-sm btn-ghost muted">删除</button></td></tr>
+                <tr class="alt"><td>多普勒</td><td class="r num">100.00</td><td class="r num refund">40.00</td><td class="r num muted">40%</td><td><span class="chip green">启用</span></td><td class="op"><button class="btn btn-sm btn-ghost">编辑</button><button class="btn btn-sm btn-ghost">停用</button><button class="btn btn-sm btn-ghost muted">删除</button></td></tr>
+                <tr><td>眼底检查</td><td class="r num">26.00</td><td class="r num refund">0.00</td><td class="r muted mini">本院自有</td><td><span class="chip green">启用</span></td><td class="op"><button class="btn btn-sm btn-ghost">编辑</button><button class="btn btn-sm btn-ghost">停用</button><button class="btn btn-sm btn-ghost muted">删除</button></td></tr>
+                <tr class="alt"><td>普检</td><td class="r num muted">—</td><td class="r num muted">—</td><td class="r muted mini">人数列</td><td><span class="chip green">启用</span></td><td class="op"><button class="btn btn-sm btn-ghost">编辑</button><button class="btn btn-sm btn-ghost">停用</button><button class="btn btn-sm btn-ghost muted">删除</button></td></tr>
+                <tr><td class="muted">肺功能</td><td class="r num muted">85.00</td><td class="r num muted">25.50</td><td class="r num muted">30%</td><td><span class="chip gray">已停用</span></td><td class="op"><button class="btn btn-sm btn-ghost">编辑</button><button class="btn btn-sm btn-ghost" style="color:#96573D">启用</button><button class="btn btn-sm btn-ghost" style="color:#B3261E">删除</button></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="totals" style="background:#FFFFFF;padding:9px 16px">
+            <span class="mini muted">提示：返款为 0 表示该科室为本院自有设备，属正常业务，不是漏填。</span>
+            <div style="margin-left:auto;display:flex;gap:8px">
+              <span class="chip gray">26 项 · 启用 24 · 停用 2</span>
+              <span class="chip pri">改价不追溯旧账</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="statusbar">
+      <span>价格改动仅影响新登记的台账；历史记录保留当时的单价与返款</span>
+      <span class="spacer"></span>
+      <span>最后改价：李刻勤 · 11-04 17:00</span>
+    </div>
+  </div></div>
+</section>
+
+<script>
+function fit(){
+  document.querySelectorAll('.scaler').forEach(function(box){
+    var canvas = box.querySelector('.canvas');
+    var k = Math.min(1, (box.clientWidth - 2) / 1440);
+    canvas.style.transform = 'scale(' + k + ')';
+    box.style.height = (900 * k) + 'px';
+  });
+}
+window.addEventListener('resize', fit);
+document.addEventListener('DOMContentLoaded', fit);
+fit();
+</script>
+</body>
+</html>

@@ -1,0 +1,123 @@
+import sys
+from pathlib import Path
+
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QFont, QFontDatabase, QGuiApplication, QIcon
+from PySide6.QtWidgets import QApplication, QDialog
+
+from ledger.accounts import LoginDialog
+from ledger.database import Database
+from ledger.main_window import MainWindow
+
+
+def resource_path(relative):
+    """兼容源码运行与 PyInstaller 打包后的资源路径。"""
+    base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
+    return base / relative
+
+
+# 主题：方案B · 藏蓝账簿（2026-11-04 定稿）
+# 设计取向：冷纸白底 + 白色圆角卡片 + 深藏蓝侧栏 + 铜金单一强调 + 深藏蓝大数字。
+# 铜金只出现在侧栏选中态；其余一律中性，状态色（待查/一致/拒收）与品牌色分离。
+STYLE = """
+QWidget { font-family: "Microsoft YaHei", "微软雅黑"; font-size: 14px; color: #0F1B2B; }
+QMainWindow, QStackedWidget, QWidget#centralwidget { background: #F3F6FA; }
+QLabel { background: transparent; }
+QLabel#appTitle { font-size: 26px; font-weight: 700; color: #0F1B2B; }
+QLabel#subtitle { color: #46586E; font-size: 13px; }
+QLabel#devNote { color: #5E6C80; font-size: 12px; }
+QLabel#badge { background: #EDF3F9; color: #1B4368; border: 1px solid #CFE0EF; border-radius: 14px; padding: 6px 12px; font-weight: 600; }
+QLabel#sectionTitle { font-size: 17px; font-weight: 700; color: #0F1B2B; }
+QLabel#amountPreview { color: #1B4368; font-weight: 700; min-width: 240px; }
+QLabel#totalAmount { font-size: 23px; font-weight: 700; color: #16283F; }
+QLabel#summaryLabel { font-size: 15px; font-weight: 600; color: #46586E; }
+QLabel#autosaveLabel { color: #1B4368; font-weight: 700; padding-left: 16px; }
+QFrame#card { background: #FFFFFF; border: 1px solid #E1E7EF; border-radius: 14px; }
+/* 左侧纵向栏目菜单：整块深藏蓝，选中项用半透明铜金底 + 左侧铜金竖条 */
+QFrame#navCard { background: #16283F; border: 1px solid #16283F; border-radius: 14px; }
+/* ---- 登录页：左右分栏卡片，左侧深藏蓝品牌区 + 右侧登录表单 ---- */
+QDialog { background: #F3F6FA; }
+QFrame#loginCard { background: #FFFFFF; border-radius: 16px; }
+QFrame#loginBrand { background: #16283F; border-top-left-radius: 16px; border-bottom-left-radius: 16px; }
+QLabel#loginBrandLogo { background: rgba(185, 142, 78, 51); color: #E8C89A; border: 1px solid #B98E4E; border-radius: 11px; font-size: 19px; font-weight: 700; }
+QLabel#loginBrandTitle { color: #FFFFFF; font-size: 23px; font-weight: 700; }
+QLabel#loginBrandSub { color: #B98E4E; font-size: 13px; font-weight: 700; }
+QLabel#loginBrandPoint { color: #B7C8DC; font-size: 13px; }
+QLabel#loginBrandFoot { color: #7E94AE; font-size: 12px; }
+QLabel#loginWelcome { color: #0F1B2B; font-size: 22px; font-weight: 700; }
+QLabel#loginWelcomeSub { color: #5E6C80; font-size: 13px; }
+QLabel#loginFieldLabel { color: #46586E; font-size: 13px; font-weight: 600; }
+QLabel#loginHintBox { background: #F6F8FB; border: 1px solid #E1E7EF; border-radius: 8px; padding: 10px 12px; color: #5E6C80; font-size: 12px; }
+QLabel#loginFootNote { color: #5E6C80; font-size: 12px; }
+QPushButton#loginButton { background: #26578B; color: #FFFFFF; border: 0; border-radius: 8px; padding: 11px 0; min-height: 24px; font-size: 15px; font-weight: 700; }
+QPushButton#loginButton:hover { background: #1B4368; }
+QPushButton#loginButton:pressed { background: #16283F; }
+QPushButton#loginQuietButton { background: transparent; border: 0; color: #5E6C80; font-size: 13px; padding: 4px 6px; }
+QPushButton#loginQuietButton:hover { color: #1B4368; }
+QPushButton#navButton { text-align: left; padding: 10px 16px; border: 0; border-radius: 10px; background: transparent; color: #B7C8DC; font-weight: 600; }
+QPushButton#navButton:hover { background: rgba(255, 255, 255, 18); color: #FFFFFF; }
+QPushButton#navButton:checked { background: rgba(185, 142, 78, 51); color: #FFFFFF; border-left: 3px solid #B98E4E; }
+/* 表格右上角「全屏查看」：轻量按钮，不与主操作按钮抢层级 */
+QPushButton#fullscreenButton { padding: 5px 12px; min-height: 20px; font-size: 13px; color: #1B4368; border: 1px solid #CFE0EF; background: #F8FBFD; }
+QPushButton#fullscreenButton:hover { background: #EDF3F9; border-color: #9ABAD6; }
+QDialog#fullscreenDialog { background: #F3F6FA; }
+QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; border: 0; }
+QScrollArea#pageScroll > QWidget > QWidget { background: transparent; }
+QLineEdit, QComboBox, QDateEdit, QSpinBox, QDoubleSpinBox { background: #FFFFFF; border: 1px solid #C8D2E0; border-radius: 8px; padding: 6px 10px; min-height: 22px; selection-background-color: #26578B; }
+QLineEdit:focus, QComboBox:focus, QDateEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus { border: 1px solid #26578B; }
+QPushButton { background: #FFFFFF; border: 1px solid #C8D2E0; border-radius: 8px; padding: 8px 16px; min-height: 22px; font-weight: 600; color: #22344B; }
+QPushButton:hover { background: #F6F9FD; border-color: #B9C6D6; }
+QPushButton#primaryButton { background: #26578B; color: #FFFFFF; border: 1px solid #26578B; }
+QPushButton#primaryButton:hover { background: #1B4368; }
+QPushButton#dangerButton { color: #A32A22; border-color: #E4C8C4; }
+QPushButton#dangerButton:hover { background: #FBEDEB; }
+QTableWidget { background: #FFFFFF; alternate-background-color: #FBFCFE; border: 1px solid #E1E7EF; border-radius: 10px; gridline-color: #EDF1F6; selection-background-color: #EEF4FA; selection-color: #0F1B2B; }
+QHeaderView::section { background: #F6F8FB; color: #46586E; border: 0; border-right: 1px solid #EDF1F6; border-bottom: 1px solid #E1E7EF; padding: 9px 6px; font-weight: 700; }
+QTableCornerButton::section { background: #F6F8FB; border: 0; }
+QStatusBar { background: #FAFCFE; color: #46586E; }
+QScrollBar:vertical { background: #F3F6FA; width: 11px; margin: 0; }
+QScrollBar::handle:vertical { background: #C8D2E0; border-radius: 5px; min-height: 25px; }
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
+"""
+
+
+def configure_font(app):
+    for path in (Path("C:/Windows/Fonts/msyh.ttc"), Path("C:/Windows/Fonts/simhei.ttf")):
+        if path.exists():
+            font_id = QFontDatabase.addApplicationFont(str(path))
+            families = QFontDatabase.applicationFontFamilies(font_id)
+            if families:
+                app.setFont(QFont(families[0], 10))
+                return
+    app.setFont(QFont("Microsoft YaHei", 10))
+
+
+def main():
+    # 必须在 QApplication 构造前设置，构造之后再设不生效
+    QGuiApplication.setHighDpiScaleFactorRoundingPolicy(
+        Qt.HighDpiScaleFactorRoundingPolicy.PassThrough)
+    app = QApplication(sys.argv)
+    app.setApplicationName("体检中心台账")
+    app.setStyle("Fusion")
+    configure_font(app)
+    app.setStyleSheet(STYLE)
+    icon_path = resource_path("assets/icon.png")
+    if icon_path.exists():
+        app.setWindowIcon(QIcon(str(icon_path)))
+    db = Database()
+    login = LoginDialog(db)
+    if login.exec() != QDialog.Accepted or not login.user:
+        return  # 未登录直接退出
+    window = MainWindow(db, login.user)
+    # 矮屏（如 1366×768、1080p@125% 缩放）直接最大化，换取可用高度
+    screen = app.primaryScreen()
+    available = screen.availableGeometry() if screen else None
+    if available and available.height() <= 820:
+        window.showMaximized()
+    else:
+        window.show()
+    sys.exit(app.exec())
+
+
+if __name__ == "__main__":
+    main()
