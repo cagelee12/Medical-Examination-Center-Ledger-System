@@ -1,0 +1,64 @@
+<Slide style={{ width: 1280, height: 720, background: '#F3F6FA', padding: 60, position: 'relative' }}>
+    <Box style={{ display: 'flex', flexDirection: 'row', width: 1160, height: 600 }}>
+        <Box style={{
+            width: 320, height: 600, background: '#16283F', borderRadius: 12,
+            display: 'flex', flexDirection: 'column', padding: '40px 28px',
+        }}>
+            <Text style={{ fontSize: 13, color: '#B98E4E', fontWeight: 'bold', letterSpacing: 2 }}>03　查账</Text>
+            <Box style={{ height: 18 }} />
+            <Text style={{ fontSize: 34, color: '#FFFFFF', fontWeight: 'bold', lineHeight: 1.35 }}>
+                月底对账
+            </Text>
+            <Text style={{ fontSize: 34, color: '#FFFFFF', fontWeight: 'bold', lineHeight: 1.35 }}>
+                看这三个数
+            </Text>
+            <Box style={{ height: 20 }} />
+            <Box style={{ width: 48, height: 3, background: '#B98E4E', borderRadius: 2 }} />
+            <Box style={{ height: 24 }} />
+            <Text style={{ fontSize: 16, color: '#B7C8DC', lineHeight: 1.7 }}>
+                统计页把同样的账按三种口径各算一遍，互相能对上，才说明账没记错。
+            </Text>
+        </Box>
+
+        <Box style={{ width: 40 }} />
+
+        <Box style={{ width: 800, display: 'flex', flexDirection: 'column' }}>
+            <Box style={{ width: 520, height: 292, borderRadius: 10, overflow: 'hidden', border: '1px solid #D8E2EE' }}>
+                <Image src="assets/stats.png" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+            </Box>
+
+            <Box style={{ height: 26 }} />
+
+            {[
+                { k: '按项目', v: '哪个项目做得多、返款给了多少，一眼看出结构' },
+                { k: '按月', v: '这个月和上月的差在哪，环比是否正常' },
+                { k: '按区间', v: '自定起止日期，与财务给的数字对齐' },
+            ].map((item) => (
+                <Box key={item.k} style={{
+                    display: 'flex', flexDirection: 'row', alignItems: 'flex-start',
+                    paddingTop: 12, paddingBottom: 12, borderTop: '1px solid #D8E2EE',
+                }}>
+                    <Text style={{ width: 110, fontSize: 18, color: '#16283F', fontWeight: 'bold' }}>{item.k}</Text>
+                    <Text style={{ width: 690, fontSize: 17, color: '#46586E', lineHeight: 1.55 }}>{item.v}</Text>
+                </Box>
+            ))}
+
+            <Box style={{ height: 16 }} />
+            <Box style={{
+                background: '#EDF3F9', borderRadius: 8, padding: '14px 18px',
+                borderLeft: '3px solid #B98E4E',
+            }}>
+                <Text style={{ fontSize: 17, color: '#16283F', lineHeight: 1.55 }}>
+                    「账目自检」按钮会当场把这三种口径算一遍：<Text style={{ fontSize: 17, color: '#16283F', fontWeight: 'bold' }}>全部一致才算对平</Text>，不一致会指出是哪条记录。
+                </Text>
+            </Box>
+        </Box>
+    </Box>
+
+    <Box style={{ position: 'absolute', left: 60, bottom: 34 }}>
+        <Text style={{ fontSize: 14, color: '#7E94AE' }}>体检中心台账 · 使用手册</Text>
+    </Box>
+    <Box style={{ position: 'absolute', right: 60, bottom: 34 }}>
+        <Text style={{ fontSize: 14, color: '#7E94AE' }}>12</Text>
+    </Box>
+</Slide>

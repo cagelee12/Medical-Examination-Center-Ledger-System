@@ -3,7 +3,7 @@
         position: 'absolute', right: 40, top: 60, fontSize: 300, fontWeight: 'bold',
         color: 'rgba(255,255,255,0.08)', lineHeight: 1,
     }}>
-        01
+        02
     </Text>
 
     <Box style={{ position: 'absolute', left: 0, top: 300, width: 8, height: 120, background: '#B98E4E' }} />

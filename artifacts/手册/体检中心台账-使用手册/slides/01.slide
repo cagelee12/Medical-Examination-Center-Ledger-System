@@ -29,7 +29,7 @@
 
     <Box style={{ position: 'absolute', left: 76, bottom: 72 }}>
         <Text style={{ fontSize: 14, color: '#7E94AE', letterSpacing: 1 }}>
-            v1.10.0　·　2026 年 11 月　·　院内使用
+            v1.11.1　·　2026 年 11 月　·　院内使用
         </Text>
     </Box>
 </Slide>

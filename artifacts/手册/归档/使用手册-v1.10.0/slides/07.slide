@@ -1,0 +1,57 @@
+<Slide style={{ width: 1280, height: 720, background: '#F3F6FA', padding: 60, position: 'relative' }}>
+    <Box style={{ display: 'flex', flexDirection: 'column', width: 1160 }}>
+        <Text style={{ fontSize: 14, color: '#46586E' }}>02　记账</Text>
+        <Box style={{ height: 8 }} />
+        <Text style={{ fontSize: 34, color: '#0F1B2B', fontWeight: 'bold' }}>一条台账，三步录完</Text>
+        <Box style={{ height: 14 }} />
+        <Box style={{ width: '100%', height: 1, background: '#D8E2EE' }} />
+        <Box style={{ height: 46 }} />
+
+        <Box style={{ display: 'flex', flexDirection: 'row', alignItems: 'flex-start', width: 1160 }}>
+            {[
+                { no: '01', title: '选类型与对象', desc: '先点台账类型（刷卡、钱条、禾连等），再填单位和客户姓名' },
+                { no: '02', title: '选项目、填数量', desc: '项目下拉可搜关键字；单价与每份返款按价格表自动带出' },
+                { no: '03', title: '核对金额、保存', desc: '看一眼折后金额，姓名与项目齐全后自动保存，不用点按钮' },
+            ].map((item, i) => (
+                <Box key={item.no} style={{ display: 'flex', flexDirection: 'row', width: 386 }}>
+                    <Box style={{ width: 340, display: 'flex', flexDirection: 'column' }}>
+                        <Box style={{
+                            width: 52, height: 52, borderRadius: 26, background: '#26578B',
+                            display: 'flex', alignItems: 'center', justifyContent: 'center',
+                        }}>
+                            <Text style={{ fontSize: 20, color: '#FFFFFF', fontWeight: 'bold' }}>{item.no}</Text>
+                        </Box>
+                        <Box style={{ height: 18 }} />
+                        <Text style={{ fontSize: 22, color: '#0F1B2B', fontWeight: 'bold' }}>{item.title}</Text>
+                        <Box style={{ height: 12 }} />
+                        <Text style={{ fontSize: 17, color: '#46586E', lineHeight: 1.6 }}>{item.desc}</Text>
+                    </Box>
+                    {i < 2 ? (
+                        <Box style={{ width: 46, paddingTop: 12, display: 'flex', alignItems: 'center' }}>
+                            <Text style={{ fontSize: 26, color: '#B98E4E' }}>→</Text>
+                        </Box>
+                    ) : null}
+                </Box>
+            ))}
+        </Box>
+
+        <Box style={{ height: 40 }} />
+        <Box style={{ width: '100%', height: 1, background: '#D8E2EE' }} />
+        <Box style={{ height: 26 }} />
+
+        <Box style={{ display: 'flex', flexDirection: 'row', alignItems: 'flex-start' }}>
+            <Text style={{ width: 140, fontSize: 18, color: '#B98E4E', fontWeight: 'bold' }}>会先问你</Text>
+            <Text style={{ width: 1000, fontSize: 18, color: '#16283F', lineHeight: 1.65 }}>
+                同一客户、同一天、同一单位已经有台账时，软件会弹窗让你选：补录到原来那条、还是另开一条。
+                <Text style={{ fontSize: 18, color: '#46586E' }}>选「取消」不会写入任何数据。</Text>
+            </Text>
+        </Box>
+    </Box>
+
+    <Box style={{ position: 'absolute', left: 60, bottom: 34 }}>
+        <Text style={{ fontSize: 14, color: '#7E94AE' }}>体检中心台账 · 使用手册</Text>
+    </Box>
+    <Box style={{ position: 'absolute', right: 60, bottom: 34 }}>
+        <Text style={{ fontSize: 14, color: '#7E94AE' }}>07</Text>
+    </Box>
+</Slide>

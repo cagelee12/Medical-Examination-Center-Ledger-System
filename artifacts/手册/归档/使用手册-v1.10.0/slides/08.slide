@@ -1,0 +1,62 @@
+<Slide style={{ width: 1280, height: 720, background: '#F3F6FA', padding: 60, position: 'relative' }}>
+    <Box style={{ display: 'flex', flexDirection: 'column', width: 1160 }}>
+        <Text style={{ fontSize: 14, color: '#46586E' }}>02　记账</Text>
+        <Box style={{ height: 8 }} />
+        <Text style={{ fontSize: 34, color: '#0F1B2B', fontWeight: 'bold' }}>「折后价」不是收费，是给科室的返款</Text>
+        <Box style={{ height: 14 }} />
+        <Box style={{ width: '100%', height: 1, background: '#D8E2EE' }} />
+        <Box style={{ height: 34 }} />
+
+        <Box style={{
+            width: '100%', height: 176, background: '#16283F', borderRadius: 12,
+            display: 'flex', flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+        }}>
+            <Text style={{ fontSize: 30, color: '#B7C8DC', marginRight: 28 }}>折后价</Text>
+            <Text style={{ fontSize: 30, color: '#B98E4E' }}>=</Text>
+            <Text style={{ fontSize: 54, color: '#FFFFFF', fontWeight: 'bold', marginLeft: 24 }}>
+                每份返款
+            </Text>
+            <Text style={{ fontSize: 44, color: '#B98E4E', marginLeft: 20, marginRight: 20 }}>×</Text>
+            <Text style={{ fontSize: 54, color: '#FFFFFF', fontWeight: 'bold' }}>数量</Text>
+        </Box>
+
+        <Box style={{ height: 30 }} />
+
+        <Box style={{ display: 'flex', flexDirection: 'row', width: 1160 }}>
+            {[
+                { k: '数量', v: '这次做了几份（部位/次数），只能是 1 以上的整数' },
+                { k: '单价', v: '向客户收的钱，写在价格表里，登记页可临时改' },
+                { k: '每份返款', v: '每一份给科室的钱，与单价是两个独立字段' },
+            ].map((item, i) => (
+                <Box key={item.k} style={{
+                    width: 386, paddingLeft: i === 0 ? 0 : 24,
+                    borderLeft: i === 0 ? '0px' : '1px solid #D8E2EE',
+                    display: 'flex', flexDirection: 'column',
+                }}>
+                    <Text style={{ fontSize: 20, color: '#16283F', fontWeight: 'bold' }}>{item.k}</Text>
+                    <Box style={{ height: 10 }} />
+                    <Text style={{ fontSize: 17, color: '#46586E', lineHeight: 1.6 }}>{item.v}</Text>
+                </Box>
+            ))}
+        </Box>
+
+        <Box style={{ height: 28 }} />
+
+        <Box style={{
+            width: '100%', background: '#EDF3F9', borderRadius: 8, padding: '16px 20px',
+            borderLeft: '3px solid #B98E4E',
+        }}>
+            <Text style={{ fontSize: 17, color: '#16283F', lineHeight: 1.6 }}>
+                改任何一个数，另外两个跟着算。若「每份返款 × 数量」除不尽，软件按实际金额入账，
+                并用琥珀色标出差了多少钱——<Text style={{ fontSize: 17, color: '#16283F', fontWeight: 'bold' }}>屏幕上显示多少，库里就存多少</Text>。
+            </Text>
+        </Box>
+    </Box>
+
+    <Box style={{ position: 'absolute', left: 60, bottom: 34 }}>
+        <Text style={{ fontSize: 14, color: '#7E94AE' }}>体检中心台账 · 使用手册</Text>
+    </Box>
+    <Box style={{ position: 'absolute', right: 60, bottom: 34 }}>
+        <Text style={{ fontSize: 14, color: '#7E94AE' }}>08</Text>
+    </Box>
+</Slide>
