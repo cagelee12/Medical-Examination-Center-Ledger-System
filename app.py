@@ -3,9 +3,11 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QFont, QFontDatabase, QGuiApplication, QIcon
-from PySide6.QtWidgets import QApplication, QDialog
+from PySide6.QtWidgets import QApplication, QDialog, QMessageBox
 
+from ledger import backup, diagnostics, single_instance
 from ledger.accounts import LoginDialog
+from ledger.constants import APP_VERSION
 from ledger.database import Database
 from ledger.main_window import MainWindow
 
@@ -101,13 +103,40 @@ def main():
     app.setStyle("Fusion")
     configure_font(app)
     app.setStyleSheet(STYLE)
+
+    # 日志与异常兜底要尽早装上：登录框之前的崩溃同样需要留痕
+    diagnostics.setup_logging(APP_VERSION)
+    diagnostics.install_excepthook()
+    diagnostics.install_qt_message_handler()
+
+    # 单实例：读-改-写模型下双开会导致"删了又回来"，一个锁文件就能避免。
+    # 返回值必须持有到程序结束，对象被回收即释放锁。
+    instance_lock = single_instance.acquire()
+    if instance_lock is None:
+        diagnostics.log_event("已有实例在运行（pid=%s），本次启动退出",
+                              single_instance.holder_pid())
+        QMessageBox.information(
+            None, "程序已经在运行",
+            "体检中心台账已经开着一个窗口了。\n\n"
+            "同时开两个窗口会互相覆盖数据（一边删的记录，另一边保存时会带回来）。\n"
+            "请在任务栏找到已打开的那个窗口，或先关闭它再重新启动。")
+        return
+
     icon_path = resource_path("assets/icon.png")
     if icon_path.exists():
         app.setWindowIcon(QIcon(str(icon_path)))
     db = Database()
+    diagnostics.log_event("数据库 %s", db.path)
+    # 启动快照：保证"昨天以前的数据"至少有一份可回退的备份
+    backup.startup_backup(db.path)
+
     login = LoginDialog(db)
     if login.exec() != QDialog.Accepted or not login.user:
+        diagnostics.log_event("未登录退出")
+        backup.exit_backup(db.path)
         return  # 未登录直接退出
+    diagnostics.log_event("登录成功 账户=%s 管理员=%s",
+                          login.user["name"], bool(login.user.get("is_admin")))
     window = MainWindow(db, login.user)
     # 矮屏（如 1366×768、1080p@125% 缩放）直接最大化，换取可用高度
     screen = app.primaryScreen()
@@ -116,7 +145,11 @@ def main():
         window.showMaximized()
     else:
         window.show()
-    sys.exit(app.exec())
+    exit_code = app.exec()
+    # 退出前补一份：覆盖"本次开机后新录入/修改"的数据
+    backup.exit_backup(db.path)
+    diagnostics.log_event("正常退出 code=%s", exit_code)
+    sys.exit(exit_code)
 
 
 if __name__ == "__main__":

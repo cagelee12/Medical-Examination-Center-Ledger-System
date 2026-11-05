@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
 )
 
 from .accounts import AccountManagerDialog, LoginDialog
+from .backup import backup_directory, latest_backup
 from .books import check_books
 from .constants import APP_NAME, APP_VERSION, CHANNELS
 from .database import Database, calculate_refund_cents
@@ -1482,12 +1483,24 @@ class MainWindow(QMainWindow):
         row = QHBoxLayout()
         open_button = QPushButton("打开数据目录")
         open_button.clicked.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.db.path.parent))))
+        backup_folder = backup_directory(self.db.path)
+        auto_button = QPushButton("打开备份目录")
+        auto_button.clicked.connect(
+            lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(backup_folder))))
         backup_button = primary_button("备份数据库")
         backup_button.clicked.connect(self.backup_database)
         row.addWidget(open_button)
+        row.addWidget(auto_button)
         row.addWidget(backup_button)
         row.addStretch()
         data_layout.addLayout(row)
+
+        # 自动备份的状态要能看见：用户知道"最坏能回到哪天"，才敢放心录。
+        self.auto_backup_label = QLabel()
+        self.auto_backup_label.setObjectName("devNote")
+        self.auto_backup_label.setWordWrap(True)
+        data_layout.addWidget(self.auto_backup_label)
+        self._refresh_backup_hint()
         data_row.addLayout(data_layout, 1)
         # 开发者署名（右侧空白处，低调灰字）
         sign_box = QVBoxLayout()
@@ -3181,6 +3194,21 @@ class MainWindow(QMainWindow):
             },
         )
 
+    def _refresh_backup_hint(self):
+        """刷新自动备份提示：最近一次备份时间 + 目录。没有备份时如实说"没有"。"""
+        if not hasattr(self, "auto_backup_label"):
+            return
+        newest = latest_backup(self.db.path)
+        folder = backup_directory(self.db.path)
+        if newest is None:
+            text = f"自动备份：尚无备份（每次启动/退出各做一次）；目录：{folder}"
+        else:
+            stamp = datetime.fromtimestamp(newest.stat().st_mtime).strftime("%Y-%m-%d %H:%M")
+            total = len(list(folder.glob("ledger-*.db")))
+            text = (f"自动备份：最近一次 {stamp}（共 {total} 份，保留最近 30 份）；"
+                    f"目录：{folder}")
+        self.auto_backup_label.setText(text)
+
     def backup_database(self):
         path, _ = QFileDialog.getSaveFileName(
             self, "备份数据库", f"体检台账备份_{date.today():%Y%m%d}.db", "SQLite 数据库 (*.db)"
@@ -3188,6 +3216,7 @@ class MainWindow(QMainWindow):
         if path:
             try:
                 self.db.backup(path)
+                self._refresh_backup_hint()
                 QMessageBox.information(self, "备份完成", f"数据库已备份到：\n{path}")
             except (OSError, sqlite3.Error, ValueError) as exc:
                 QMessageBox.warning(self, "备份失败", str(exc))
