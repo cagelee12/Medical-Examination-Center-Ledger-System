@@ -180,6 +180,86 @@ class BackupTests(unittest.TestCase):
         self.assertIsNone(result)
         self.assertEqual(list(self.backup_dir.glob("ledger-*.db")), [])
 
+    def test_failed_backup_leaves_no_partial_file(self):
+        """写盘中途失败：不能留下半截文件，更不能让它顶掉当天的备份。
+
+        这是真实故障形态——sqlite3.connect 会先建空文件，backup() 再中途抛错。
+        残留文件名字合法、时间最新，会让 has_backup_for 误判为"今天备份过了"，
+        结果启动和退出双双跳过，当天等于完全没有备份。
+        """
+        real_connect = sqlite3.connect
+
+        class FailingSource:
+            def __init__(self, conn):
+                self._conn = conn
+
+            def backup(self, *args, **kwargs):
+                raise sqlite3.OperationalError("disk I/O error（模拟写盘中断）")
+
+            def close(self):
+                self._conn.close()
+
+        def fake_connect(path, *args, **kwargs):
+            conn = real_connect(path, *args, **kwargs)
+            return FailingSource(conn) if str(path) == str(self.db_path) else conn
+
+        with mock.patch("ledger.backup.sqlite3.connect", side_effect=fake_connect):
+            result = backup.create_backup(self.db_path)
+
+        self.assertIsNone(result)
+        self.assertEqual(list(self.backup_dir.glob("ledger-*.db")), [], "半截文件必须删除")
+        self.assertFalse(backup.has_backup_for(self.db_path), "失败的备份不能算今天已备份")
+
+        # 关键：后续启动备份必须能正常补上，而不是被那个坏文件挡掉
+        fresh = backup.startup_backup(self.db_path)
+        self.assertIsNotNone(fresh, "当天必须还能补出有效备份")
+        self.assertTrue(backup.is_intact(fresh))
+
+    def test_zero_byte_backup_is_ignored(self):
+        """0 字节文件（历史遗留）不算备份，也不会挡住新备份。"""
+        self.backup_dir.mkdir(parents=True, exist_ok=True)
+        junk = self.backup_dir / f"ledger-{date.today():%Y%m%d}-000001.db"
+        junk.write_bytes(b"")
+
+        self.assertIsNone(backup.latest_backup(self.db_path), "0 字节不能当最新备份")
+        self.assertFalse(backup.has_backup_for(self.db_path))
+
+        fresh = backup.startup_backup(self.db_path)
+        self.assertIsNotNone(fresh)
+        self.assertTrue(backup.is_intact(fresh))
+        self.assertFalse(junk.exists(), "空文件应在下次备份时被清掉")
+
+    def test_corrupt_backup_is_quarantined(self):
+        """内容损坏但大小非 0 的备份：改名留档，不再参与判定。"""
+        self.backup_dir.mkdir(parents=True, exist_ok=True)
+        junk = self.backup_dir / "ledger-20260101-000000.db"
+        junk.write_bytes(b"this is not a sqlite database" * 100)
+
+        self.assertFalse(backup.is_intact(junk))
+        self.assertFalse(backup.has_backup_for(self.db_path, day=date(2026, 1, 1)))
+        self.assertFalse(junk.exists(), "坏备份应改名")
+        self.assertTrue((self.backup_dir / "ledger-20260101-000000.db.bad").exists())
+        self.assertIsNone(backup.latest_backup(self.db_path))
+
+    def test_exit_backup_replaces_corrupt_latest(self):
+        """最新一份是坏的时，退出备份不能因为"已有备份"而跳过。"""
+        self.backup_dir.mkdir(parents=True, exist_ok=True)
+        junk = self.backup_dir / f"ledger-{date.today():%Y%m%d}-000002.db"
+        junk.write_bytes(b"broken" * 200)
+
+        fresh = backup.exit_backup(self.db_path)
+        self.assertIsNotNone(fresh, "坏备份存在时仍必须补一份")
+        self.assertTrue(backup.is_intact(fresh))
+
+    def test_intact_requires_readable_database(self):
+        self.backup_dir.mkdir(parents=True, exist_ok=True)
+        good = backup.create_backup(self.db_path)
+        self.assertTrue(backup.is_intact(good))
+        self.assertFalse(backup.is_intact(self.backup_dir / "不存在.db"))
+        empty = self.backup_dir / "empty.db"
+        empty.write_bytes(b"")
+        self.assertFalse(backup.is_intact(empty))
+
 
 class SingleInstanceTests(unittest.TestCase):
     def setUp(self):

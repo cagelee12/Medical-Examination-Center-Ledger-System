@@ -44,7 +44,7 @@ from PySide6.QtWidgets import (
 )
 
 from .accounts import AccountManagerDialog, LoginDialog
-from .backup import backup_directory, latest_backup
+from .backup import backup_directory, latest_backup, list_backups
 from .books import check_books
 from .constants import APP_NAME, APP_VERSION, CHANNELS
 from .database import Database, calculate_refund_cents
@@ -3233,7 +3233,7 @@ class MainWindow(QMainWindow):
             text = f"自动备份：尚无备份（每次启动/退出各做一次）；目录：{folder}"
         else:
             stamp = datetime.fromtimestamp(newest.stat().st_mtime).strftime("%Y-%m-%d %H:%M")
-            total = len(list(folder.glob("ledger-*.db")))
+            total = len(list_backups(self.db.path))   # 与备份模块同一口径，空文件不算
             text = (f"自动备份：最近一次 {stamp}（共 {total} 份，保留最近 30 份）；"
                     f"目录：{folder}")
         self.auto_backup_label.setText(text)
