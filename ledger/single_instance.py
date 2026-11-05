@@ -60,11 +60,15 @@ def acquire(path: Optional[Path] = None, wait_ms: int = 0) -> Optional[QLockFile
 
 
 def holder_pid(path: Optional[Path] = None) -> Optional[int]:
-    """读取锁持有者的 PID，仅用于提示文案（拿不到就返回 None）。"""
+    """读取锁持有者的 PID，仅用于提示文案与日志（拿不到就返回 None）。
+
+    不直接用 ``QLockFile.getLockInfo()``：那个接口要先在本进程尝试过加锁
+    才会填充内部状态，对"别人持有的锁"新建一个对象去问，只会得到 False。
+    QLockFile 的锁文件首行就是持有者 PID，直接读更可靠。
+    """
     target = Path(path or lock_path())
     try:
-        lock = QLockFile(str(target))
-        ok, pid, _host, _app = lock.getLockInfo()
-        return pid if ok else None
-    except Exception:  # noqa: BLE001 - 提示信息拿不到不影响主流程
+        first_line = target.read_text(encoding="utf-8", errors="replace").splitlines()[0]
+        return int(first_line.strip())
+    except (OSError, ValueError, IndexError):
         return None

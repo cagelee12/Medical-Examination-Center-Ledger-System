@@ -216,6 +216,15 @@ class SingleInstanceTests(unittest.TestCase):
         finally:
             lock.unlock()
 
+    def test_holder_pid_is_readable(self):
+        """第二个实例要在日志里写清是哪个进程占着锁，PID 必须读得出来。"""
+        lock = single_instance.acquire()
+        try:
+            self.assertEqual(single_instance.holder_pid(), os.getpid())
+        finally:
+            lock.unlock()
+        self.assertIsNone(single_instance.holder_pid(), "释放后锁文件应被清掉")
+
     def test_skip_env_for_automation(self):
         os.environ[single_instance.SKIP_ENV] = "1"
         self.assertIsNotNone(single_instance.acquire())
