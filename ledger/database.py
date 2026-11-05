@@ -367,12 +367,12 @@ class Database:
             rows = conn.execute("SELECT id, name, is_admin, created_at FROM users ORDER BY id").fetchall()
         return [dict(row) for row in rows]
 
-    def create_user(self, name, password, is_admin=False):
+    def create_user(self, name, password, is_admin=False, first_user_admin=True):
         name = validate_username(name)
         password = validate_password(password)
         with self.session() as conn:
             first = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 0
-            admin = 1 if (is_admin or first) else 0
+            admin = 1 if (is_admin or (first and first_user_admin)) else 0
             try:
                 cur = conn.execute(
                     "INSERT INTO users(name, password, is_admin, created_at) VALUES (?, ?, ?, ?)",

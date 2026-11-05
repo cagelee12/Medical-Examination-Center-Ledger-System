@@ -106,7 +106,7 @@ class FullScreenRoundTripTests(unittest.TestCase):
         self.temp.cleanup()
 
     def test_channel_table_returns_to_left_column(self):
-        """台账类型表在左栏的嵌套布局里，返回后必须还在左栏、与套餐表并排。"""
+        """台账类型表在价格页下方的嵌套布局里，全屏返回后必须还在原位。"""
         self.win.nav.setCurrentIndex(3)
         self.app.processEvents()
         table = self.win.channel_table
@@ -131,10 +131,6 @@ class FullScreenRoundTripTests(unittest.TestCase):
         after = table.mapTo(parent, table.rect().topLeft())
         self.assertEqual((after.x(), after.y()), (before.x(), before.y()),
                          "返回后位置变了，排版会看起来错乱")
-        # 与套餐表并排：y 相同、x 更小
-        package_pos = self.win.package_table.mapTo(parent, self.win.package_table.rect().topLeft())
-        self.assertEqual(after.y(), package_pos.y())
-        self.assertLess(after.x(), package_pos.x())
 
     def test_every_table_round_trip_keeps_its_slot(self):
         """六张会滚动的表都要能原样归位（含嵌套与非嵌套两种布局）。"""

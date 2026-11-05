@@ -23,7 +23,8 @@ import app as appmod
 from ledger.database import Database
 from ledger.main_window import FullScreenTableDialog, MainWindow
 
-PRICE_PAGE = 3
+# v1.11.0 起套餐模板从价格页拆出，独立成第 5 栏（0 起算）
+PACKAGE_PAGE = 4
 
 # 三个套餐，故意让"彩超"只出现在其中两个里，方便验证"按项目反查"
 PACKAGES = [
@@ -50,7 +51,7 @@ class PackageToolsTests(unittest.TestCase):
         cls.win = MainWindow(cls.db, {"id": 1, "name": "李刻勤", "is_admin": True})
         cls.win.resize(1420, 900)
         cls.win.show()
-        cls.win.nav.setCurrentIndex(PRICE_PAGE)
+        cls.win.nav.setCurrentIndex(PACKAGE_PAGE)
         cls.app.processEvents()
 
     @classmethod

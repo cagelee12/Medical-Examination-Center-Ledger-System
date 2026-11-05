@@ -400,17 +400,16 @@ class LayoutWidthTests(unittest.TestCase):
         self.assertEqual(self.win.channel_table.maximumWidth(), 16777215)
 
     def test_price_page_splits_into_two_columns(self):
-        """台账类型（左）与套餐模板（右）并排，两张表宽度相当。"""
+        """v1.11.0 改版：价目表（上）与台账类型表（下）上下排列，套餐表不在本页。"""
         win = self.win
         win.nav.setCurrentIndex(3)
         self.app.processEvents()
-        left, right = win.channel_table, win.package_table
-        self.assertTrue(left.isVisible() and right.isVisible())
-        self.assertLess(left.mapTo(win, QPoint(0, 0)).x(),
-                        right.mapTo(win, QPoint(0, 0)).x())
-        ratio = right.width() / max(1, left.width())
-        self.assertGreater(ratio, 0.6, "右侧套餐表不应被挤成窄条")
-        self.assertLess(ratio, 1.6, "左右两栏应当大致平分")
+        top, bottom = win.price_table, win.channel_table
+        self.assertTrue(top.isVisible() and bottom.isVisible())
+        self.assertLess(top.mapTo(win, QPoint(0, 0)).y(),
+                        bottom.mapTo(win, QPoint(0, 0)).y())
+        self.assertFalse(win.package_table.isVisible(),
+                         "套餐表已拆到独立栏目，价格页里不该再见到它")
 
     def test_export_channel_combo_is_width_limited(self):
         self.assertLessEqual(self.win.export_channel.maximumWidth(), 260)

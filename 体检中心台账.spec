@@ -5,7 +5,7 @@ a = Analysis(
     ['app.py'],
     pathex=[],
     binaries=[],
-    datas=[('assets/icon.png', 'assets')],
+    datas=[('assets/icon.png', 'assets'), ('accounts_seed.json', '.')],
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},

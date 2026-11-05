@@ -5,7 +5,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QFont, QFontDatabase, QGuiApplication, QIcon
 from PySide6.QtWidgets import QApplication, QDialog, QMessageBox
 
-from ledger import backup, diagnostics, single_instance
+from ledger import backup, diagnostics, seed, single_instance
 from ledger.accounts import LoginDialog
 from ledger.constants import APP_VERSION
 from ledger.database import Database
@@ -127,6 +127,10 @@ def main():
         app.setWindowIcon(QIcon(str(icon_path)))
     db = Database()
     diagnostics.log_event("数据库 %s", db.path)
+    # 账户在数据库里，而数据库在用户目录下——换了电脑就是空的。
+    # 首次运行（一个人都没有）时按程序目录的 accounts_seed.json 批量建号，
+    # 已有账户的库不会被改动。
+    seed.apply_account_seed(db)
     # 启动快照：保证"昨天以前的数据"至少有一份可回退的备份
     backup.startup_backup(db.path)
 

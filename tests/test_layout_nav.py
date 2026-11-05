@@ -22,7 +22,7 @@ import app as appmod
 from ledger.database import Database
 from ledger.main_window import FullScreenTableDialog, MainWindow, NavStack
 
-EXPECTED_TITLES = ("台账登记", "记录查询", "统计", "价格与项目设置", "数据管理")
+EXPECTED_TITLES = ("台账登记", "记录查询", "统计", "价格与项目设置", "套餐模板", "数据管理")
 
 
 class NavLayoutTests(unittest.TestCase):

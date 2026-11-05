@@ -7,6 +7,7 @@ from pathlib import Path
 from PySide6.QtCore import (
     QAbstractListModel,
     QDate,
+    QModelIndex,
     QSignalBlocker,
     Qt,
     QTimer,
@@ -155,6 +156,16 @@ def primary_button(text):
     button.setObjectName("primaryButton")
     button.setMinimumHeight(38)
     return button
+
+
+def info(parent, title, text):
+    """统一的信息弹窗入口。
+
+    和 accounts._warn 同样的理由：PySide6 的 QMessageBox.information 是 C++ 静态
+    方法，没法 mock 替换，不收敛成模块级函数，"点保存 → 弹成功提示 → 清空页面"
+    这条最重要的流程就只能靠人手点。
+    """
+    QMessageBox.information(parent, title, text)
 
 
 def fullscreen_button(callback):
@@ -616,8 +627,9 @@ class PackageDialog(QDialog):
         layout.addWidget(self.table, 1)
 
         hint = QLabel(
-            "单价 / 每份返款留空 = 跟随「体检项目与默认价格」的当前值；填了就按这里的价走。"
-            "同一个项目可以加多行（例如彩超按部位分别定价）。")
+            "单价 / 每份返款已按当前默认价填好，可以直接改成这个套餐的价——"
+            "只对当前套餐生效，不会改动「体检项目与默认价格」，默认价调整也不会反过来改这里。"
+            "清空则改为跟随默认价；同一个项目可以加多行（例如彩超按部位分别定价）。")
         hint.setWordWrap(True)
         hint.setStyleSheet("color: #46586E;")
         layout.addWidget(hint)
@@ -706,8 +718,23 @@ class PackageDialog(QDialog):
         item = self.item_map.get(row["combo"].currentData())
         if not item:
             return
-        row["price"].setPlaceholderText(f'默认 {item["price_cents"] / 100:.2f}')
-        row["refund"].setPlaceholderText(f'默认 {item["refund_cents"] / 100:.2f}')
+        price_default = f'{item["price_cents"] / 100:.2f}'
+        refund_default = f'{item["refund_cents"] / 100:.2f}'
+        row["price"].setPlaceholderText(f'默认 {price_default}')
+        row["refund"].setPlaceholderText(f'默认 {refund_default}')
+        # 选好项目就把默认价直接填进框里，而不是只放在占位符里。
+        # 用户要的是"新建套餐时能直接改价"，空着等于每次都得多敲一遍。
+        # 只在"还空着"或"当前值仍是上次自动填的价"时才覆盖：用户改过的一律不动。
+        # 编辑已有套餐不预填——那会把当初"跟随默认价"的行悄悄改成固定价。
+        if self.package is not None:
+            return
+        for key, default in (("price", price_default), ("refund", refund_default)):
+            edit = row[key]
+            auto_key = f"auto_{key}"
+            current = edit.text().strip()
+            if not current or current == row.get(auto_key):
+                edit.setText(default)
+                row[auto_key] = default
 
     @staticmethod
     def _parse_money(edit):
@@ -784,6 +811,7 @@ class MainWindow(QMainWindow):
         self.nav.addTab(self._build_query_tab(), "记录查询")
         self.nav.addTab(self._build_stats_tab(), "统计")
         self.nav.addTab(self._build_price_tab(), "价格与项目设置")
+        self.nav.addTab(self._build_package_tab(), "套餐模板")
         self.nav.addTab(self._build_data_tab(), "数据管理")
         root.addWidget(self.nav, 1)
         self.setCentralWidget(central)
@@ -891,12 +919,29 @@ class MainWindow(QMainWindow):
         self.unit_edit.setPlaceholderText("请输入单位名称")
         self.name_edit = QLineEdit()
         self.name_edit.setPlaceholderText("请输入姓名")
+        # 套餐模板跟着单位一起上移：前台的录入顺序是「先选套餐带出项目 → 填姓名 →
+        # 点保存」，把套餐留在下方明细区等于每次都要往回找。
+        self.package_combo = QComboBox()
+        self.package_combo.setMinimumWidth(210)
+        self.package_combo.addItem("选择套餐模板…", None)
+        self.package_combo.setItemData(0, "", Qt.UserRole + 1)   # 占位项不参与检索
+        self.package_combo.currentIndexChanged.connect(self._sync_apply_package_button)
+        self.apply_package_button = QPushButton("套用")
+        self.apply_package_button.setEnabled(False)
+        self.apply_package_button.setToolTip("把选中套餐里的项目按当前价格表加入明细")
+        self.apply_package_button.clicked.connect(self.apply_package)
+        self._setup_package_completer()
         basic_layout.addWidget(QLabel("日期"), 1, 0)
         basic_layout.addWidget(self.date_edit, 1, 1)
         basic_layout.addWidget(QLabel("台账类型"), 1, 2)
         basic_layout.addWidget(self.channel_combo, 1, 3)
-        basic_layout.addWidget(QLabel("单位"), 2, 0)
-        basic_layout.addWidget(self.unit_edit, 2, 1)
+        package_row = QHBoxLayout()
+        package_row.setSpacing(8)
+        package_row.setContentsMargins(0, 0, 0, 0)
+        package_row.addWidget(self.package_combo, 1)
+        package_row.addWidget(self.apply_package_button, 0)
+        basic_layout.addWidget(QLabel("套餐模板"), 2, 0)
+        basic_layout.addLayout(package_row, 2, 1)
         basic_layout.addWidget(QLabel("姓名"), 2, 2)
         basic_layout.addWidget(self.name_edit, 2, 3)
         basic_layout.setColumnStretch(1, 1)
@@ -911,8 +956,12 @@ class MainWindow(QMainWindow):
         section_title = QLabel("体检项目明细")
         section_title.setObjectName("sectionTitle")
         section.addWidget(section_title)
+        # 折后提示从录入行挪到标题行：录入行要腾出位置放「检索项目」
+        self.line_preview = QLabel("折后金额可手动修改")
+        self.line_preview.setObjectName("amountPreview")
+        section.addWidget(self.line_preview)
         section.addStretch()
-        section.addWidget(QLabel("在价格设置中修改默认价格；本页可针对当前记录临时调整（折后 = 每份返款 × 数量）"))
+        section.addWidget(QLabel("折后 = 每份返款 × 数量；本页可针对当前记录临时调整"))
         items_layout.addLayout(section)
 
         picker = QGridLayout()
@@ -942,8 +991,6 @@ class MainWindow(QMainWindow):
         self.final_spin.setRange(0, 9999999.99)
         self.final_spin.setDecimals(2)
         self.final_spin.setSuffix(" 元")
-        self.line_preview = QLabel("折后金额可手动修改")
-        self.line_preview.setObjectName("amountPreview")
         picker.addWidget(QLabel("项目"), 0, 0, label_align)
         picker.addWidget(self.item_combo, 0, 1)
         picker.addWidget(QLabel("数量"), 0, 2, label_align)
@@ -954,7 +1001,14 @@ class MainWindow(QMainWindow):
         picker.addWidget(self.refund_spin, 0, 7)
         picker.addWidget(QLabel("折后金额"), 0, 8, label_align)
         picker.addWidget(self.final_spin, 0, 9)
-        picker.addWidget(self.line_preview, 0, 10, Qt.AlignLeft | Qt.AlignVCenter)
+        # 检索项目紧跟折后金额：录完一项可以直接接着筛下一项，不必把视线挪到按钮行
+        picker.addWidget(QLabel("检索项目"), 0, 10, label_align)
+        self.entry_item_search = QLineEdit()
+        self.entry_item_search.setPlaceholderText("输入名称筛选项目…")
+        self.entry_item_search.setClearButtonEnabled(True)
+        self.entry_item_search.setFixedWidth(150)
+        self.entry_item_search.textChanged.connect(self._refresh_entry_item_prices)
+        picker.addWidget(self.entry_item_search, 0, 11)
         items_layout.addLayout(picker)
 
         actions = QHBoxLayout()
@@ -969,25 +1023,10 @@ class MainWindow(QMainWindow):
         actions.addWidget(self.update_line_button)
         actions.addWidget(self.remove_line_button)
         actions.addStretch()
-        # 套餐模板：选一个套餐，一键把里面的固定项目展开到下方明细表
-        actions.addWidget(QLabel("套餐模板"))
-        self.package_combo = QComboBox()
-        self.package_combo.setMinimumWidth(210)
-        self.package_combo.addItem("选择套餐模板…", None)
-        self.package_combo.currentIndexChanged.connect(self._sync_apply_package_button)
-        actions.addWidget(self.package_combo)
-        self.apply_package_button = QPushButton("套用")
-        self.apply_package_button.setEnabled(False)
-        self.apply_package_button.setToolTip("把选中套餐里的项目按当前价格表加入明细")
-        self.apply_package_button.clicked.connect(self.apply_package)
-        actions.addWidget(self.apply_package_button)
-        actions.addWidget(QLabel("检索项目"))
-        self.entry_item_search = QLineEdit()
-        self.entry_item_search.setPlaceholderText("输入名称筛选上方项目…")
-        self.entry_item_search.setClearButtonEnabled(True)
-        self.entry_item_search.setFixedWidth(200)
-        self.entry_item_search.textChanged.connect(self._refresh_entry_item_prices)
-        actions.addWidget(self.entry_item_search)
+        # 单位从上方表单下移到这里（与套餐模板换位）
+        actions.addWidget(QLabel("单位"))
+        self.unit_edit.setMinimumWidth(280)
+        actions.addWidget(self.unit_edit, 1)
         items_layout.addLayout(actions)
 
         self.entry_table = QTableWidget(0, 6)
@@ -1130,6 +1169,15 @@ class MainWindow(QMainWindow):
         bottom.addWidget(export_button)
         table_card_layout.addLayout(bottom)
         layout.addWidget(table_card, 1)
+        # 日期一改就按新范围重查。以前必须点「查询」：一旦忘了点，或者点的时候
+        # 光标还停在日期框里、文本没提交，就会出现"框里写着 5 号、列表却是 4 号
+        # 的数据"。让"看到的日期"和"查的日期"永远是同一个。
+        self._query_refresh_timer = QTimer(self)
+        self._query_refresh_timer.setSingleShot(True)
+        self._query_refresh_timer.setInterval(250)   # 连点上下箭头时只查最后一次
+        self._query_refresh_timer.timeout.connect(self.refresh_records)
+        self.query_start.dateChanged.connect(lambda _date: self._query_refresh_timer.start())
+        self.query_end.dateChanged.connect(lambda _date: self._query_refresh_timer.start())
         return tab
 
     def _build_stats_tab(self):
@@ -1269,133 +1317,35 @@ class MainWindow(QMainWindow):
         detail_layout.addLayout(detail_header)
         detail_layout.addWidget(self.stats_detail_table, 1)
         layout.addWidget(detail_card, 2)
+        # 同查询页：改日期立刻按新范围重算，不依赖用户记得点「统计」
+        self._stats_refresh_timer = QTimer(self)
+        self._stats_refresh_timer.setSingleShot(True)
+        self._stats_refresh_timer.setInterval(250)
+        self._stats_refresh_timer.timeout.connect(self.refresh_stats)
+        self.stats_start.dateChanged.connect(lambda _date: self._stats_refresh_timer.start())
+        self.stats_end.dateChanged.connect(lambda _date: self._stats_refresh_timer.start())
         # 不用滚动页：三张表都必须在首屏可见（哪怕矮），否则"项目明细"会被
         # 整页滚动推到视口外，用户根本不知道下面还有一张表。表格内部各自滚动，
         # 需要放大看时用标题行的「全屏查看」。
         return tab
 
     def _build_price_tab(self):
+        """价格与项目设置：上「体检项目与默认价格」，下「台账类型」。
+
+        套餐模板已拆成独立栏目（见 _build_package_tab）。这里两个板块上下排：
+        并排试过，七列价目表在右半栏里连"状态/操作"都露不出来，左栏的标题和
+        按钮也被挤成半个字——同页不等于必须并排。
+        """
         tab = QWidget()
         layout = QVBoxLayout(tab)
         layout.setContentsMargins(0, 4, 0, 0)
         layout.setSpacing(12)
 
-        channel_card = make_card()
-        channel_layout = QVBoxLayout(channel_card)
-        channel_layout.setContentsMargins(18, 16, 18, 16)
-        columns = QHBoxLayout()
-        columns.setSpacing(16)
-
-        # ---- 左：台账类型 ----
-        left_column = QVBoxLayout()
-        left_column.setSpacing(8)
-        channel_title_row = QHBoxLayout()
-        channel_title = QLabel("台账类型")
-        channel_title.setObjectName("sectionTitle")
-        channel_title_row.addWidget(channel_title)
-        channel_title_row.addStretch()
-        self.channel_search = QLineEdit()
-        self.channel_search.setPlaceholderText("搜索类型名称…")
-        self.channel_search.setClearButtonEnabled(True)
-        self.channel_search.setFixedWidth(160)
-        self.channel_search.textChanged.connect(lambda text: self._filter_name_table(self.channel_table, text))
-        channel_title_row.addWidget(self.channel_search)
-        add_channel_button = primary_button("新增台账类型")
-        add_channel_button.clicked.connect(self.add_channel_dialog)
-        channel_title_row.addWidget(add_channel_button)
-        channel_title_row.addWidget(fullscreen_button(
-            lambda: self.open_fullscreen_table(self.channel_table, "台账类型")))
-        left_column.addLayout(channel_title_row)
-        # 说明文字必须自动换行：不换行时 QLabel 的最小宽度 = 整行文字宽度（实测 728px），
-        # 左右分栏后两栏的说明并排就把整页撑到 1555px，超出视口又滚不动。
-        channel_hint = QLabel(
-            "模板原有 5 类始终保留导出工作表；新增类型导出时追加工作表。停用后不再用于新增台账，历史记录保持不变。"
-        )
-        channel_hint.setWordWrap(True)
-        left_column.addWidget(channel_hint)
-        self.channel_table = QTableWidget(0, 3)
-        self.channel_table.setHorizontalHeaderLabels(("类型", "状态", "操作"))
-        self.channel_table.verticalHeader().setVisible(False)
-        self.channel_table.verticalHeader().setDefaultSectionSize(30)
-        self.channel_table.setAlternatingRowColors(True)
-        self.channel_table.setSelectionBehavior(QAbstractItemView.SelectRows)
-        self.channel_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
-        self.channel_table.setVerticalScrollMode(QAbstractItemView.ScrollPerPixel)
-        # 与套餐表左右平分这张卡片，"类型"列吃剩余宽度即可，不再限制表宽。
-        self.channel_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
-        self.channel_table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeToContents)
-        self.channel_table.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeToContents)
-        self.channel_table.horizontalHeader().setStretchLastSection(False)
-        self.channel_table.setMinimumHeight(120)
-        self.channel_table.setMaximumHeight(220)
-        left_column.addWidget(self.channel_table, 1)
-        columns.addLayout(left_column, 1)
-
-        divider = QFrame()
-        divider.setFrameShape(QFrame.VLine)
-        divider.setFixedWidth(1)
-        divider.setStyleSheet("background: #EDF1F6; border: none;")
-        columns.addWidget(divider)
-
-        # ---- 右：套餐模板（登记页"套餐模板"下拉的数据来源） ----
-        right_column = QVBoxLayout()
-        right_column.setSpacing(8)
-        package_title_row = QHBoxLayout()
-        package_title = QLabel("套餐模板")
-        package_title.setObjectName("sectionTitle")
-        package_title_row.addWidget(package_title)
-        package_title_row.addStretch()
-        # 搜索框按"套餐名 + 包含项目"匹配：既能按名字找，也能查"哪些套餐含彩超"
-        self.package_search = QLineEdit()
-        self.package_search.setPlaceholderText("搜索套餐或项目…")
-        self.package_search.setClearButtonEnabled(True)
-        self.package_search.setFixedWidth(150)
-        self.package_search.textChanged.connect(self._filter_package_table)
-        package_title_row.addWidget(self.package_search)
-        add_package_button = primary_button("新增套餐")
-        add_package_button.clicked.connect(self.add_package_dialog)
-        package_title_row.addWidget(add_package_button)
-        package_title_row.addWidget(fullscreen_button(
-            lambda: self.open_fullscreen_table(self.package_table, "套餐模板")))
-        right_column.addLayout(package_title_row)
-        package_hint = QLabel(
-            "把固定项目组合存成套餐，登记时一键套用。价格留空即跟随当前价格表；"
-            "改套餐、停用、删除都不会影响已记录的账目。"
-        )
-        package_hint.setWordWrap(True)
-        right_column.addWidget(package_hint)
-        self.package_table = QTableWidget(0, 4)
-        self.package_table.setHorizontalHeaderLabels(("套餐名称", "包含项目", "状态", "操作"))
-        self.package_table.verticalHeader().setVisible(False)
-        self.package_table.verticalHeader().setDefaultSectionSize(30)
-        self.package_table.setAlternatingRowColors(True)
-        self.package_table.setSelectionBehavior(QAbstractItemView.SelectRows)
-        self.package_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
-        self.package_table.setVerticalScrollMode(QAbstractItemView.ScrollPerPixel)
-        self.package_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.Fixed)
-        self.package_table.horizontalHeader().setSectionResizeMode(1, QHeaderView.Stretch)
-        self.package_table.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeToContents)
-        self.package_table.horizontalHeader().setSectionResizeMode(3, QHeaderView.ResizeToContents)
-        self.package_table.horizontalHeader().setStretchLastSection(False)
-        self.package_table.setColumnWidth(0, 120)
-        self.package_table.setMinimumHeight(120)
-        self.package_table.setMaximumHeight(220)
-        right_column.addWidget(self.package_table, 1)
-        # 搜索一个都不匹配时，光看空表格会以为套餐被删光了，给一句提示
-        self.package_empty_hint = QLabel("没有匹配的套餐，换个关键词，或点搜索框右侧的 × 清空。")
-        self.package_empty_hint.setObjectName("subtitle")
-        # 必须换行：不换行时 QLabel 的最小宽度 = 整行文字宽度，会把右栏撑宽
-        self.package_empty_hint.setWordWrap(True)
-        self.package_empty_hint.setVisible(False)
-        right_column.addWidget(self.package_empty_hint)
-        columns.addLayout(right_column, 1)
-
-        channel_layout.addLayout(columns)
-        layout.addWidget(channel_card)
-
-        card = make_card()
-        card_layout = QVBoxLayout(card)
-        card_layout.setContentsMargins(18, 16, 18, 16)
+        # ---- 上：体检项目与默认价格 ----
+        price_card = make_card()
+        price_layout = QVBoxLayout(price_card)
+        price_layout.setContentsMargins(18, 16, 18, 16)
+        price_layout.setSpacing(8)
         price_title_row = QHBoxLayout()
         price_title = QLabel("体检项目与默认价格")
         price_title.setObjectName("sectionTitle")
@@ -1404,7 +1354,7 @@ class MainWindow(QMainWindow):
         self.item_search = QLineEdit()
         self.item_search.setPlaceholderText("搜索项目名称…")
         self.item_search.setClearButtonEnabled(True)
-        self.item_search.setFixedWidth(220)
+        self.item_search.setFixedWidth(180)
         self.item_search.textChanged.connect(lambda text: self._filter_name_table(self.price_table, text))
         price_title_row.addWidget(self.item_search)
         add_item_button = primary_button("新增项目")
@@ -1412,13 +1362,14 @@ class MainWindow(QMainWindow):
         price_title_row.addWidget(add_item_button)
         price_title_row.addWidget(fullscreen_button(
             lambda: self.open_fullscreen_table(self.price_table, "体检项目与默认价格")))
-        card_layout.addLayout(price_title_row)
+        price_layout.addLayout(price_title_row)
         price_hint = QLabel(
             "折后价 = 每份返款 × 数量（部位/次数），也就是要返给做检查科室的钱。"
-            "三项都能改：改数量或每份返款会自动算折后价，也可以直接填折后价。模板 26 个项目固定，新增项目导出时追加列。"
+            "三项都能改：改数量或每份返款会自动算折后价，也可以直接填折后价。"
+            "这里改的是默认价，已记录的账和历史价都不受影响。"
         )
         price_hint.setWordWrap(True)
-        card_layout.addWidget(price_hint)
+        price_layout.addWidget(price_hint)
         self.price_table = QTableWidget(0, 7)
         self.price_table.setHorizontalHeaderLabels(
             ("项目", "默认单价（元）", "数量（份/次）", "每份返款（元）", "默认折后价（元）", "状态", "操作")
@@ -1428,28 +1379,134 @@ class MainWindow(QMainWindow):
         self.price_table.setAlternatingRowColors(True)
         self.price_table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.price_table.setVerticalScrollMode(QAbstractItemView.ScrollPerPixel)
-        self.price_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.Fixed)
+        header = self.price_table.horizontalHeader()
+        header.setSectionResizeMode(0, QHeaderView.Fixed)
         for col in range(1, 6):
-            self.price_table.horizontalHeader().setSectionResizeMode(col, QHeaderView.ResizeToContents)
-        self.price_table.horizontalHeader().setSectionResizeMode(6, QHeaderView.Fixed)
-        self.price_table.horizontalHeader().setStretchLastSection(False)
+            header.setSectionResizeMode(col, QHeaderView.ResizeToContents)
+        header.setSectionResizeMode(6, QHeaderView.Fixed)
+        header.setStretchLastSection(False)
         self.price_table.setColumnWidth(0, 200)
         self.price_table.setColumnWidth(6, 208)
-        # 最小高 240 → 300：125% 缩放或 1366×768 这类小屏下，表格会被布局压到
-        # 最小高，240 时视口只放得下 5 行多、最后一行被截成半行。300 保证 6 行整行
-        # 可见。屏幕够高时布局本来就会给它更多（1600×900 实测 311px），所以这条
-        # 只在小屏生效，不会把 1600×900 的保存按钮顶到折叠线以下。
+        # 最小高 300：小屏下布局会把表格压到最小高，240 时最后一行只露半截
         self.price_table.setMinimumHeight(300)
-        card_layout.addWidget(self.price_table, 1)
-        buttons = QHBoxLayout()
-        buttons.addStretch()
+        price_layout.addWidget(self.price_table, 1)
+        price_buttons = QHBoxLayout()
+        price_buttons.addStretch()
         reset_button = QPushButton("恢复模板默认值")
         reset_button.clicked.connect(self.reset_prices)
         save_button = primary_button("保存价格设置")
         save_button.clicked.connect(self.save_prices)
-        buttons.addWidget(reset_button)
-        buttons.addWidget(save_button)
-        card_layout.addLayout(buttons)
+        price_buttons.addWidget(reset_button)
+        price_buttons.addWidget(save_button)
+        price_layout.addLayout(price_buttons)
+        layout.addWidget(price_card, 1)
+
+        # ---- 下：台账类型 ----
+        channel_card = make_card()
+        channel_layout = QVBoxLayout(channel_card)
+        channel_layout.setContentsMargins(18, 14, 18, 14)
+        channel_layout.setSpacing(8)
+        channel_title_row = QHBoxLayout()
+        channel_title = QLabel("台账类型")
+        channel_title.setObjectName("sectionTitle")
+        channel_title_row.addWidget(channel_title)
+        channel_title_row.addStretch()
+        self.channel_search = QLineEdit()
+        self.channel_search.setPlaceholderText("搜索类型名称…")
+        self.channel_search.setClearButtonEnabled(True)
+        self.channel_search.setFixedWidth(180)
+        self.channel_search.textChanged.connect(lambda text: self._filter_name_table(self.channel_table, text))
+        channel_title_row.addWidget(self.channel_search)
+        add_channel_button = primary_button("新增台账类型")
+        add_channel_button.clicked.connect(self.add_channel_dialog)
+        channel_title_row.addWidget(add_channel_button)
+        channel_title_row.addWidget(fullscreen_button(
+            lambda: self.open_fullscreen_table(self.channel_table, "台账类型")))
+        channel_title.setToolTip(
+            "模板原有 5 类始终保留导出工作表；新增类型导出时追加工作表。"
+            "停用后不再用于新增台账，历史记录保持不变。")
+        channel_layout.addLayout(channel_title_row)
+        self.channel_table = QTableWidget(0, 3)
+        self.channel_table.setHorizontalHeaderLabels(("类型", "状态", "操作"))
+        self.channel_table.verticalHeader().setVisible(False)
+        self.channel_table.verticalHeader().setDefaultSectionSize(30)
+        self.channel_table.setAlternatingRowColors(True)
+        self.channel_table.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.channel_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.channel_table.setVerticalScrollMode(QAbstractItemView.ScrollPerPixel)
+        self.channel_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
+        self.channel_table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeToContents)
+        self.channel_table.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeToContents)
+        self.channel_table.horizontalHeader().setStretchLastSection(False)
+        self.channel_table.setMinimumHeight(190)
+        self.channel_table.setMaximumHeight(190)
+        channel_layout.addWidget(self.channel_table)
+        layout.addWidget(channel_card, 0)
+        return make_scroll_page(tab)
+
+    def _build_package_tab(self):
+        """套餐模板独立栏目：一屏看清每个套餐包含哪些项目。
+
+        登记页的套餐下拉、套用按钮都读这里的同一份数据（db.get_packages）。
+        """
+        tab = QWidget()
+        layout = QVBoxLayout(tab)
+        layout.setContentsMargins(0, 4, 0, 0)
+        layout.setSpacing(12)
+
+        card = make_card()
+        card_layout = QVBoxLayout(card)
+        card_layout.setContentsMargins(18, 16, 18, 16)
+        card_layout.setSpacing(10)
+        title_row = QHBoxLayout()
+        title = QLabel("套餐模板")
+        title.setObjectName("sectionTitle")
+        title_row.addWidget(title)
+        title_row.addStretch()
+        # 搜索框按"套餐名 + 包含项目"匹配：既能按名字找，也能查"哪些套餐含彩超"
+        self.package_search = QLineEdit()
+        self.package_search.setPlaceholderText("搜索套餐或项目…")
+        self.package_search.setClearButtonEnabled(True)
+        self.package_search.setFixedWidth(220)
+        self.package_search.textChanged.connect(self._filter_package_table)
+        title_row.addWidget(self.package_search)
+        add_package_button = primary_button("新增套餐")
+        add_package_button.clicked.connect(self.add_package_dialog)
+        title_row.addWidget(add_package_button)
+        title_row.addWidget(fullscreen_button(
+            lambda: self.open_fullscreen_table(self.package_table, "套餐模板")))
+        card_layout.addLayout(title_row)
+        package_hint = QLabel(
+            "把常用项目组合存成套餐，登记时选套餐点「套用」就能一次带入全部项目。"
+            "套餐里的单价与每份返款是套餐自己的价，改这里或改默认价都互不影响；"
+            "留空才跟随默认价。改套餐、停用、删除都不会影响已记录的账目。"
+        )
+        package_hint.setWordWrap(True)
+        card_layout.addWidget(package_hint)
+        self.package_table = QTableWidget(0, 4)
+        self.package_table.setHorizontalHeaderLabels(("套餐名称", "包含项目", "状态", "操作"))
+        self.package_table.verticalHeader().setVisible(False)
+        self.package_table.verticalHeader().setDefaultSectionSize(34)
+        self.package_table.setAlternatingRowColors(True)
+        self.package_table.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.package_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.package_table.setVerticalScrollMode(QAbstractItemView.ScrollPerPixel)
+        package_header = self.package_table.horizontalHeader()
+        package_header.setSectionResizeMode(0, QHeaderView.Fixed)
+        package_header.setSectionResizeMode(1, QHeaderView.Stretch)
+        package_header.setSectionResizeMode(2, QHeaderView.ResizeToContents)
+        package_header.setSectionResizeMode(3, QHeaderView.Fixed)
+        package_header.setStretchLastSection(False)
+        self.package_table.setColumnWidth(0, 220)
+        self.package_table.setColumnWidth(3, 232)
+        self.package_table.setMinimumHeight(320)
+        card_layout.addWidget(self.package_table, 1)
+        # 搜索一个都不匹配时，光看空表格会以为套餐被删光了，给一句提示
+        self.package_empty_hint = QLabel("没有匹配的套餐，换个关键词，或点搜索框右侧的 × 清空。")
+        self.package_empty_hint.setObjectName("subtitle")
+        self.package_empty_hint.setWordWrap(True)
+        self.package_empty_hint.setVisible(False)
+        card_layout.addWidget(self.package_empty_hint)
         layout.addWidget(card, 1)
         return make_scroll_page(tab)
 
@@ -1667,6 +1724,50 @@ class MainWindow(QMainWindow):
             return True
         return self._line_owner(line) == (self._operator_name() or "").strip()
 
+    def _setup_package_completer(self):
+        """套餐下拉改成"可输入检索"：直接打汉字或拼音首字母就能筛。
+
+        检索串存在 UserRole+1 里（名称 + 拼音），显示仍是「名称（N 项）」。
+        和单位补全不同，这里不需要事后还原：可编辑 QComboBox 的内部连接会把
+        用户选中的那一行设为当前项，框里显示的自然是 DisplayRole。
+        """
+        self.package_combo.setEditable(True)
+        self.package_combo.setInsertPolicy(QComboBox.NoInsert)
+        line = self.package_combo.lineEdit()
+        line.setPlaceholderText("输入汉字或拼音检索套餐…")
+        line.setClearButtonEnabled(True)
+        completer = QCompleter(self.package_combo.model(), self)
+        completer.setCompletionRole(Qt.UserRole + 1)
+        completer.setCaseSensitivity(Qt.CaseInsensitive)
+        completer.setFilterMode(Qt.MatchContains)
+        completer.setCompletionMode(QCompleter.PopupCompletion)
+        completer.setMaxVisibleItems(10)
+        completer.activated[QModelIndex].connect(self._on_package_activated)
+        self.package_combo.setCompleter(completer)
+        self._package_completer = completer
+        # 输入了筛选词但没选中任何一项就离开焦点：把框恢复成当前项，
+        # 否则框里留着一串拼音，看起来像"选了某个不存在的套餐"。
+        line.editingFinished.connect(self._settle_package_text)
+
+    def _on_package_activated(self, index):
+        """选中候选项后把下拉的当前项设成它。
+
+        Qt 对可编辑 QComboBox 通常会自己设，但输入法/中文下偶发只改了文本、
+        没改 currentIndex，导致"看着选了套餐，点套用没反应"。这里补一次，
+        并在下一轮事件循环再补一次（补全写入不是同步完成的）。
+        """
+        if not index.isValid():
+            return
+        row = index.row()
+        if 0 <= row < self.package_combo.count():
+            self.package_combo.setCurrentIndex(row)
+            QTimer.singleShot(0, lambda r=row: self.package_combo.setCurrentIndex(r))
+
+    def _settle_package_text(self):
+        """焦点离开时把输入框文字拉回当前选中项，清掉没选中的筛选词。"""
+        if self.package_combo.currentIndex() < 0:
+            self.package_combo.setCurrentIndex(0)
+
     def _sync_apply_package_button(self, *_args):
         """没选套餐时"套用"保持灰，避免点了没反应。"""
         if not hasattr(self, "apply_package_button"):
@@ -1682,9 +1783,14 @@ class MainWindow(QMainWindow):
         self.package_combo.blockSignals(True)
         self.package_combo.clear()
         self.package_combo.addItem("选择套餐模板…", None)
+        self.package_combo.setItemData(0, "", Qt.UserRole + 1)   # 占位项不参与检索
         for package in packages:
             self.package_combo.addItem(
                 f'{package["name"]}（{len(package["items"])} 项）', package["id"])
+            # 检索串单独存一个角色：名称 + 拼音首字母，大小写不敏感
+            self.package_combo.setItemData(
+                self.package_combo.count() - 1,
+                search_text(package["name"]), Qt.UserRole + 1)
         index = self.package_combo.findData(current)
         self.package_combo.setCurrentIndex(max(0, index))
         self.package_combo.blockSignals(False)
@@ -1994,6 +2100,10 @@ class MainWindow(QMainWindow):
             self.channel_combo.setCurrentIndex(self.channel_combo.findData(first_enabled))
         self.unit_edit.clear()
         self.name_edit.clear()
+        # 套餐回到"未选择"：上一笔套用过的套餐不能带着进入下一笔，
+        # 否则前台一路点保存会把同一个套餐反复套到别人账上。
+        if getattr(self, "package_combo", None) is not None:
+            self.package_combo.setCurrentIndex(0)
         self.item_combo.setCurrentIndex(0)
         self.quantity_spin.setValue(1)
         self.on_entry_item_changed()
@@ -2033,10 +2143,38 @@ class MainWindow(QMainWindow):
             "QAbstractItemView::item:selected{background:#EDF3F9;color:#1B4368;}"
         )
         self.unit_edit.setCompleter(completer)
-        # 见 _apply_unit_completion：QCompleter 插入的是检索串，需要还原
+        # 两条都要连：QCompleter 选中后，QLineEdit 会自己把 completionRole 的内容
+        # 写进输入框，而这次写入发生在 activated 之后（顺序不受我们控制）。只连
+        # activated[str] 时，实测结果是"自来水公司 zlsgs"——我们还原完又被覆盖回去。
+        # 所以再用索引重载 + 事件循环下一轮兜底，保证最终落进框里的是纯单位名。
+        completer.activated[QModelIndex].connect(self._apply_unit_index)
         completer.activated[str].connect(self._apply_unit_completion)
         self._unit_completer = completer
         self._refresh_unit_candidates()
+
+    def _apply_unit_index(self, index):
+        """选中候选（索引重载）：取显示值，也就是纯单位名。"""
+        if not index.isValid():
+            return
+        name = index.data(Qt.DisplayRole)
+        if name:
+            self._set_unit_name(str(name))
+
+    def _set_unit_name(self, name):
+        """写入单位名，并等这一轮事件处理完再校正一次。
+
+        QLineEdit 的补全写入不是同步完成的，会被我们在 activated 里做的
+        setText 抢在前面。下一轮事件循环里如果发现文本还带着拼音尾巴
+        （以单位名开头但更长），再擦一次；用户已经重新输入别的字则不动。
+        """
+        self.unit_edit.setText(name)
+
+        def settle():
+            current = self.unit_edit.text()
+            if current != name and current.startswith(name):
+                self.unit_edit.setText(name)
+
+        QTimer.singleShot(0, settle)
 
     def _apply_unit_completion(self, text):
         """选中候选后把输入框改回纯单位名。
@@ -2050,7 +2188,7 @@ class MainWindow(QMainWindow):
         model = completer.model() if completer is not None else None
         name = model.nameForSearch(text) if isinstance(model, UnitListModel) else text
         if name != text:
-            self.unit_edit.setText(name)
+            self._set_unit_name(name)
 
     def _refresh_unit_candidates(self):
         """重取候选。单位集合只在保存后才会变，不必每次按键查库。"""
@@ -2074,7 +2212,15 @@ class MainWindow(QMainWindow):
             return
         # 手动点保存 = 明确想存：清掉上一次"取消"留下的抑制，重新问一次查重
         self.dup_declined_key = None
-        self._save_record_now()
+        was_new = self.current_record_id is None
+        result = self._save_record_now()
+        if result == SAVE_OK and was_new:
+            # 新建保存成功 → 清空并进入下一笔，不需要再点「清空 / 新建」。
+            # 必须用保存前的 was_new 判断：保存后 current_record_id 已经有值，
+            # 而"修改已有记录"点保存不能清空，否则用户一改就找不到刚才那条。
+            saved_id = self.current_record_id
+            self.new_record()
+            info(self, "保存成功", f"台账 #{saved_id} 已保存，可以录下一笔了。")
 
     def _save_record_now(self):
         """保存当前登记页，返回三态之一（见 SAVE_OK / SAVE_FAIL / SAVE_CANCEL）。
@@ -2332,6 +2478,11 @@ class MainWindow(QMainWindow):
         event.accept()
 
     def _query_filters(self):
+        # 先 interpretText：用户可能在日期框里刚敲完数字、光标还停在那一段上就点
+        # 了「查询」，此时 date() 有可能还是旧值，而框里显示的已经是新日期。
+        # 结果是"看着查 5 号，实际按 4 号或全部查"。强制让控件把文本落成值。
+        self.query_start.interpretText()
+        self.query_end.interpretText()
         return {
             "keyword": self.keyword_edit.text(),
             "channel": self.query_channel.currentData() or "",
@@ -2392,6 +2543,9 @@ class MainWindow(QMainWindow):
         self.refresh_stats()
 
     def _stats_range(self):
+        # 同 _query_filters：先把框里的文本落成值，避免"显示 5 号、按 4 号算"
+        self.stats_start.interpretText()
+        self.stats_end.interpretText()
         return (
             self.stats_start.date().toString("yyyy-MM-dd"),
             self.stats_end.date().toString("yyyy-MM-dd"),
@@ -2902,7 +3056,7 @@ class MainWindow(QMainWindow):
             if not item["enabled"]:
                 status_text = "已停用"
             elif item["is_fixed"]:
-                status_text = "模板固定"
+                status_text = "固定"   # 半栏宽度下"模板固定"会把操作列挤出可视区
             else:
                 status_text = "启用"
             status_item = QTableWidgetItem(status_text)
