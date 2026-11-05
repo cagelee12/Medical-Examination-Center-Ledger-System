@@ -155,8 +155,49 @@ class SaveAndResetTests(_QtCase):
         # 库里确实只有一条
         self.assertEqual(len(self.db.list_records()), 1)
 
+    def test_manual_save_after_autosave_still_clears(self):
+        """用户实测：录完点「立即保存」没弹框也没清空。
+
+        根因：录到一半自动保存已经把 current_record_id 填上，点保存时
+        was_new 判断为 False，走了「修改已有记录」分支，不清空也不弹提示。
+        """
+        self._fill()
+        # 模拟真实录入：字段变化触发 500ms 后自动保存
+        self.win.mark_entry_dirty()
+        self.win.autosave_timer.timeout.emit()
+        self.app.processEvents()
+        self.assertIsNotNone(self.win.current_record_id, "自动保存应当已经落库")
+        self.assertTrue(self.win.entry_is_new_session)
+
+        with mock.patch("ledger.main_window.info") as info:
+            self.win.manual_save_record()
+
+        self.assertEqual(info.call_count, 1, "自动保存过的「新一笔」也要弹保存成功")
+        self.assertEqual(info.call_args.args[1], "保存成功")
+        self.assertIsNone(self.win.current_record_id)
+        self.assertEqual(self.win.name_edit.text(), "")
+        self.assertEqual(self.win.entry_lines, [])
+        self.assertEqual(len(self.db.list_records()), 1, "不能因此多存一条")
+
+    def test_manual_save_after_opening_existing_record_stays(self):
+        """从查询页打开的老台账：保存后仍停在原记录，不清空。"""
+        self._fill()
+        with mock.patch("ledger.main_window.info"):
+            self.win.manual_save_record()
+        record_id = self.db.list_records()[0]["id"]
+
+        self.win._open_record(record_id)
+        self.assertFalse(self.win.entry_is_new_session)
+        self.win.name_edit.setText("张三改")
+        with mock.patch("ledger.main_window.info") as info:
+            self.win.manual_save_record()
+
+        self.assertEqual(info.call_count, 0, "修改已有记录不弹「录下一笔」提示")
+        self.assertEqual(self.win.current_record_id, record_id)
+        self.assertEqual(self.win.name_edit.text(), "张三改")
+
     def test_editing_existing_record_does_not_clear(self):
-        """修改已有记录后点保存：提示照弹，但不能把页面清空。"""
+        """修改已有记录后点保存：原地保存，不弹「录下一笔」也不清空。"""
         self._fill()
         with mock.patch("ledger.main_window.info"):
             self.win.manual_save_record()

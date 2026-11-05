@@ -774,6 +774,9 @@ class MainWindow(QMainWindow):
         self.db = database or Database()
         self.current_user = current_user  # {"id", "name", "is_admin"}，测试可为 None
         self.current_record_id = None
+        # 本次登记页是不是「从空页新录的一笔」。自动保存会先把 current_record_id
+        # 填上，光靠它判断新建会把「点立即保存」误判成修改已有记录。
+        self.entry_is_new_session = True
         self.original_channel = None
         self.entry_lines = []
         self.entry_dirty = False
@@ -2088,6 +2091,7 @@ class MainWindow(QMainWindow):
         self.autosave_timer.stop()
         self._set_entry_locked(False)
         self.current_record_id = None
+        self.entry_is_new_session = True
         self.original_channel = None
         self.entry_lines = []
         self.entry_deleted_ids = []
@@ -2212,7 +2216,10 @@ class MainWindow(QMainWindow):
             return
         # 手动点保存 = 明确想存：清掉上一次"取消"留下的抑制，重新问一次查重
         self.dup_declined_key = None
-        was_new = self.current_record_id is None
+        # 不能用 current_record_id 是否为 None 判断：录入时自动保存早就把它填上了，
+        # 用户点「立即保存」时若按「修改已有记录」处理，就不会弹提示、也不会清空，
+        # 前台会以为保存没生效。本次会话从空页新录的一笔一律算「新建」。
+        was_new = self.current_record_id is None or self.entry_is_new_session
         result = self._save_record_now()
         if result == SAVE_OK and was_new:
             # 新建保存成功 → 清空并进入下一笔，不需要再点「清空 / 新建」。
@@ -2392,6 +2399,8 @@ class MainWindow(QMainWindow):
             return False
         self.entry_deleted_ids = []
         self.current_record_id = record_id
+        # 从查询页/查重追加载入的是已有台账，点保存不能清空页面
+        self.entry_is_new_session = False
         self.original_channel = record["channel"]
         self.entry_record_owner = record["created_by"] or ""
         self.date_edit.setDate(QDate.fromString(record["record_date"], "yyyy-MM-dd"))
