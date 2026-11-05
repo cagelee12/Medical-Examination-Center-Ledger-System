@@ -67,4 +67,5 @@ v1.0 登记/查询/导出/备份 → v1.1 自动保存+自定义项目/类型 �
 - 发布包：`dist/体检中心台账-v1.11.1.rar`（278 项、42.7MB、顶层单目录）＝唯一该发的版本；`dist/体检中心台账-v1.11.0.rar` 含「立即保存不弹框不清空」bug，**勿发、可删**；`dist/体检中心台账-v1.10.1.rar` 已不在本机。
 - 旧包：`dist/体检中心台账_v195_bak/`、`dist/体检中心台账_v196_bak/`（各 132MB，确认后可删）。
 - 关键文档：`README.md`（构建/测试/打包/发布检查单）、`CHANGELOG.md`、`artifacts/v1.10.0-整改说明.md`、`artifacts/交付标准评估-v1.9.6.md`、`artifacts/UI方案/方案B-藏蓝/落地规格.md`、`packaging/使用说明.txt`、`packaging/codesign/README.md`。
+- 使用手册（PPT）：`artifacts/手册/体检中心台账-使用手册/`（**v1.11.1 版，20 页 5 章**，DESIGN.md + slides + 7 张 2 倍实机截图）。改版重跑 `artifacts/手册/capture_manual_shots.py` 重拍截图即可；旧版归档 `artifacts/手册/归档/使用手册-v1.10.0/`。
 - 验证脚本：`artifacts/UI方案/preview_qt_style.py`（真实 Qt 渲染 + 颜色取样自检）、`shoot_resolutions.py`（三档分辨率）、`tools/scenario_test.py`（77 步场景）、`tools/audit_independent.py`（独立复核 20 项）、`tools/verify_books.py`。
