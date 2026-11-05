@@ -65,6 +65,15 @@ def has_backup_for(db_path, day: Optional[date] = None) -> bool:
     return any(_NAME_RE.match(p.name).group(1) == stamp for p in list_backups(db_path))
 
 
+def _quick_check(conn) -> str:
+    """校验副本完整性。抽成独立函数是为了让"坏备份"这条分支可被测试注入。"""
+    try:
+        row = conn.execute("PRAGMA quick_check").fetchone()
+        return row[0] if row else "empty"
+    except sqlite3.Error as exc:
+        return f"error: {exc}"
+
+
 def create_backup(db_path, tag: str = "") -> Optional[Path]:
     """立即做一份备份并校验；成功返回路径，失败返回 None（只写日志）。"""
     source_path = Path(db_path)
@@ -88,7 +97,7 @@ def create_backup(db_path, tag: str = "") -> Optional[Path]:
             dest = sqlite3.connect(str(target))
             try:
                 source.backup(dest)
-                ok = dest.execute("PRAGMA quick_check").fetchone()[0]
+                ok = _quick_check(dest)
             finally:
                 dest.close()
         finally:

@@ -25,6 +25,21 @@ BRAND_POINTS = (
 )
 
 
+def _warn(parent, title, text):
+    """统一的告警入口。
+
+    单独抽出来是为了可测：``QMessageBox.warning`` 是 C++ 静态方法，
+    ``unittest.mock`` 无法替换（PySide6 的类型对象不允许 setattr），
+    测试只能打桩本模块的这个函数。
+    """
+    QMessageBox.warning(parent, title, text)
+
+
+def _info(parent, title, text):
+    """统一的信息弹窗入口，同样是为了可测（原因见 _warn）。"""
+    QMessageBox.information(parent, title, text)
+
+
 def _password_edit(placeholder="4-12 位纯数字"):
     edit = QLineEdit()
     edit.setEchoMode(QLineEdit.Password)
@@ -198,12 +213,12 @@ class LoginDialog(QDialog):
                 self.db.create_user(name, password)
             user = self.db.verify_user(self.name_edit.text(), self.password_edit.text())
             if user is None:
-                QMessageBox.warning(self, "登录失败", "账户名或密码不正确。")
+                _warn(self, "登录失败", "账户名或密码不正确。")
                 return
             self.user = user
             self.accept()
         except ValueError as exc:
-            QMessageBox.warning(self, "无法登录", str(exc))
+            _warn(self, "无法登录", str(exc))
 
 
 class AccountManagerDialog(QDialog):
@@ -274,7 +289,7 @@ class AccountManagerDialog(QDialog):
     def _selected_user(self):
         row = self.table.currentRow()
         if row < 0:
-            QMessageBox.information(self, "未选择", "请先在表格中选中一个账户。")
+            _info(self, "未选择", "请先在表格中选中一个账户。")
             return None
         return self._users[row]
 
@@ -296,9 +311,9 @@ class AccountManagerDialog(QDialog):
             try:
                 self.db.create_user(name_edit.text(), password_edit.text())
                 self.reload()
-                QMessageBox.information(self, "已添加", f'账户“{name_edit.text().strip()}”已创建。')
+                _info(self, "已添加", f'账户“{name_edit.text().strip()}”已创建。')
             except ValueError as exc:
-                QMessageBox.warning(self, "无法添加", str(exc))
+                _warn(self, "无法添加", str(exc))
 
     def reset_password(self):
         user = self._selected_user()
@@ -318,16 +333,16 @@ class AccountManagerDialog(QDialog):
         if dialog.exec() == QDialog.Accepted:
             try:
                 self.db.set_user_password(user["id"], password_edit.text())
-                QMessageBox.information(self, "已重置", f'账户“{user["name"]}”的密码已重置。')
+                _info(self, "已重置", f'账户“{user["name"]}”的密码已重置。')
             except ValueError as exc:
-                QMessageBox.warning(self, "无法重置", str(exc))
+                _warn(self, "无法重置", str(exc))
 
     def delete_user(self):
         user = self._selected_user()
         if user is None:
             return
         if user["id"] == self.current_user["id"]:
-            QMessageBox.warning(self, "无法删除", "不能删除当前登录的账户。")
+            _warn(self, "无法删除", "不能删除当前登录的账户。")
             return
         answer = QMessageBox.question(
             self, "确认删除", f'确定删除账户“{user["name"]}”吗？\n该账户登记的历史台账仍会保留其姓名。',
@@ -339,7 +354,7 @@ class AccountManagerDialog(QDialog):
             self.db.delete_user(user["id"])
             self.reload()
         except ValueError as exc:
-            QMessageBox.warning(self, "无法删除", str(exc))
+            _warn(self, "无法删除", str(exc))
 
     def change_my_password(self):
         dialog = QDialog(self)
@@ -357,10 +372,10 @@ class AccountManagerDialog(QDialog):
         form.addRow(buttons)
         if dialog.exec() == QDialog.Accepted:
             if self.db.verify_user(self.current_user["name"], old_edit.text()) is None:
-                QMessageBox.warning(self, "无法修改", "当前密码不正确。")
+                _warn(self, "无法修改", "当前密码不正确。")
                 return
             try:
                 self.db.set_user_password(self.current_user["id"], new_edit.text())
-                QMessageBox.information(self, "已修改", "密码修改成功，下次登录请使用新密码。")
+                _info(self, "已修改", "密码修改成功，下次登录请使用新密码。")
             except ValueError as exc:
-                QMessageBox.warning(self, "无法修改", str(exc))
+                _warn(self, "无法修改", str(exc))

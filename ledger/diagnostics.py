@@ -230,3 +230,21 @@ def install_qt_message_handler() -> None:
 def log_event(message: str, *args) -> None:
     """业务侧记录关键节点的便捷入口（登录、备份、导出等）。"""
     _logger.info(message, *args)
+
+
+def shutdown() -> None:
+    """释放日志资源（faulthandler 会一直持有文件句柄）。
+
+    正常退出时进程结束自会释放；测试与演练里临时目录需要能删掉，所以显式提供。
+    """
+    global _fatal_handle
+    try:
+        faulthandler.disable()
+    except Exception:  # noqa: BLE001
+        pass
+    if _fatal_handle is not None:
+        try:
+            _fatal_handle.close()
+        except OSError:
+            pass
+        _fatal_handle = None
