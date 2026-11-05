@@ -16,16 +16,20 @@
 
 ## 二、路径与命令
 
-- 源码：`app.py`（123 行，含 STYLE QSS）、`ledger/{constants,database,exporter,importer,main_window,money_guard,pricing,units,books,accounts}.py`，合计约 7100 行。
+- 源码：`app.py`（入口，含 STYLE QSS）、`ledger/{constants,database,exporter,importer,main_window,money_guard,pricing,units,books,accounts,diagnostics,backup,single_instance}.py`，合计约 7600 行。
 - venv：`E:\workbody data\记账软件开发\.venv`
-- 测试：`PYTHONPATH="E:/workbody data/记账软件开发" .venv/Scripts/python.exe -m unittest discover -s tests`（全量约 500-570s）
-- 打包：`PYTHONPATH=... .venv/Scripts/python.exe -m PyInstaller --noconfirm --distpath dist_vXXX --workpath build 体检中心台账.spec`（spec 已含图标、version_info、`_internal` 目录模式）
-- 运行库默认 `%LOCALAPPDATA%\体检中心台账\ledger.db`，`LEDGER_DB_PATH` 可覆盖（测试/演练用）。
+- 测试：`PYTHONPATH="E:/workbody data/记账软件开发" .venv/Scripts/python.exe -m unittest discover -s tests`（286 项，约 215s）
+- 覆盖率：`... -m coverage run --source=ledger,app -m unittest discover -s tests`（当前 78%）
+- 静态检查：`.venv/Scripts/python.exe -m ruff check app.py ledger/ tests/`（配置在 `pyproject.toml`）
+- 打包：`PYTHONPATH=... .venv/Scripts/python.exe -m PyInstaller --noconfirm --distpath dist_vXXX --workpath build 体检中心台账.spec`
+- 签名：`powershell -ExecutionPolicy Bypass -File packaging\sign_exe.ps1 -ExePath "...\体检中心台账.exe"`
+- 版本库：`git` 已初始化，`.gitattributes` 统一 LF（.txt/.ps1 为 CRLF）；tag `v1.9.6`、`v1.10.0`。
+- 运行库默认 `%LOCALAPPDATA%\体检中心台账\ledger.db`；覆盖变量：`LEDGER_DB_PATH` / `LEDGER_BACKUP_DIR` / `LEDGER_LOG_DIR` / `LEDGER_LOCK_DIR` / `LEDGER_SKIP_SINGLE_INSTANCE` / `LEDGER_NO_CRASH_DIALOG`。
 - 打包注意：用户可能正运行旧 exe → 先打临时目录 `dist_vXXX`，再替换 `dist/`，否则 WinError 5。
 
 ## 三、版本演进（摘要）
 
-v1.0 登记/查询/导出/备份 → v1.1 自动保存+自定义项目/类型 → v1.2 账户登录 → v1.3 返款模型+统计页 → v1.3.1 真实台账导入往返一致+性能（导出 28→12s，导入 25→1s）→ v1.4.1 修旧库迁移 NOT NULL 崩溃（重建表迁移）→ v1.5 追加权+查重 → v1.6 `money_guard` 三态金额闸门 + `books.py` 五口径自检 → v1.7 单位名补全（含拼音首字母）→ v1.8 左侧纵向菜单 + 全屏查看 → v1.9 复审修复（增量更新、待查闭环、保存三态）→ v1.9.1 套餐模板 + 按行权限 → v1.9.2 价格页三修 → v1.9.3 价格表按 10 月台账导入 → v1.9.5 交付收口（版本资源、使用说明、月表 minHeight 92）→ **v1.9.6 方案B 藏蓝主题 + 登录页重做（当前交付版）**。
+v1.0 登记/查询/导出/备份 → v1.1 自动保存+自定义项目/类型 → v1.2 账户登录 → v1.3 返款模型+统计页 → v1.3.1 真实台账导入往返一致+性能（导出 28→12s，导入 25→1s）→ v1.4.1 修旧库迁移 NOT NULL 崩溃（重建表迁移）→ v1.5 追加权+查重 → v1.6 `money_guard` 三态金额闸门 + `books.py` 五口径自检 → v1.7 单位名补全（含拼音首字母）→ v1.8 左侧纵向菜单 + 全屏查看 → v1.9 复审修复（增量更新、待查闭环、保存三态）→ v1.9.1 套餐模板 + 按行权限 → v1.9.2 价格页三修 → v1.9.3 价格表按 10 月台账导入 → v1.9.5 交付收口（版本资源、使用说明、月表 minHeight 92）→ v1.9.6 方案B 藏蓝主题 + 登录页重做 → **v1.10.0 工程化补齐（日志/异常钩子、自动备份、单实例锁、代码签名、登录断言、Git 版本库）＝当前交付版**。
 
 ## 四、可复用技术坑（踩过的，别再踩）
 
@@ -38,16 +42,24 @@ v1.0 登记/查询/导出/备份 → v1.1 自动保存+自定义项目/类型 �
 - **`tests/test_theme_navy.py` 确实断言颜色**（15 个旧紫罗兰色号必须清零）：说「没有测试断言颜色」之前先 grep tests/。
 - `record_items` 行 id 必须由 `_sync_entry_line_ids()` 回填，否则自动保存重复插入、合计翻倍。
 - 中文 `QTest.keyClicks` 会崩进程，中文输入走 `setText` + 补发 `textChanged/textEdited`。
+- **PowerShell 5.1 读 `.ps1` 必须有 UTF-8 BOM**，否则中文按 ANSI 解析直接语法错误（报"字符串缺少终止符"）。写脚本后用 Python 补 `\xef\xbb\xbf`。
+- **自签名证书签名后 `Get-AuthenticodeSignature` 返回 `UnknownError`**（"在不受信任的根证书中终止"）是正常状态：签名已写入 PE，只是链不受信。判定要区分 `HashMismatch`/`NotSigned` 与 `UntrustedRoot`。
+- **时间戳服务器不通时 `Set-AuthenticodeSignature` 不抛异常**，返回 `UnknownError(0x80072ee2)`；必须判 Status 后降级重签。
+- **`tests/test_append.py` 是 discover 字母序第一个建 `QApplication` 的模块**，它若没设 `QT_QPA_PLATFORM=offscreen`，整套测试就跑到真实窗口平台（弹窗会挂死、窗口会闪）。已在 `_notify_crash` 加 `"unittest" in sys.modules` 兜底。
+- **测试未调 `configure_font` 时 13px 中文度量比生产宽 28%**（247 vs 192px）：涉及折行的断言必须加载生产字体，并在 `tearDownClass` 还原，否则会影响后续几何断言。
+- **ruff `--fix` 写 LF、Python `write_text` 写 CRLF**，混用后一次导入排序产生上千行假 diff；`.gitattributes` 统一后才收敛。
 
 ## 五、交付决策（用户拍板，长期有效）
 
 - **账本随行：A 文档方案** —— 不入包、不做便携模式/导入导出包，靠 `使用说明.txt` 第三/四节 5 步手工搬库（固定一台机器 + U 盘备份）。
 - **1234 改密：用户自行处理**，软件不加 `password_must_change`、不改登录流程。
-- **已知边界挂起**：单实例锁 / 独立审计 / 管理员专用界面 / 代码签名 —— v1.9.6 时仍未做。
+- **已补齐（v1.10.0）**：单实例锁、运行日志与异常钩子、自动备份、代码签名、Git 版本库。
+- **仍挂起**：独立审计日志、管理员专用界面、买 CA 证书、密码哈希、`main_window.py` 拆分（与 UI 二期一起做）。
 - UI：**方案B 藏蓝已实现**（`#26578B`/`#1B4368`/`#16283F` + 铜金 `#B98E4E`）。A 青墨、D 暖砂仅存档于 `artifacts/UI方案/`。
 
 ## 六、产物与文档
 
-- 交付：`dist/体检中心台账/`（exe + `_internal` 约 132MB + `使用说明.txt`），v1.9.6，FileVersion 1.9.6.0。
-- 关键文档：`artifacts/UI方案/方案B-藏蓝/落地规格.md`（含第十节实施记录）、`artifacts/交付收尾方案.md`、`artifacts/记账正确性验收说明.md`、`packaging/使用说明.txt`。
+- 交付：`dist/体检中心台账/`（exe 3,504,504 字节 + `_internal` 129MB + `使用说明.txt`），**v1.10.0，FileVersion 1.10.0.0，已自签名**（CN=体检中心台账，至 2031-11-05）。
+- 旧包：`dist/体检中心台账_v195_bak/`、`dist/体检中心台账_v196_bak/`（各 132MB，确认后可删）。
+- 关键文档：`README.md`（构建/测试/打包/发布检查单）、`CHANGELOG.md`、`artifacts/v1.10.0-整改说明.md`、`artifacts/交付标准评估-v1.9.6.md`、`artifacts/UI方案/方案B-藏蓝/落地规格.md`、`packaging/使用说明.txt`、`packaging/codesign/README.md`。
 - 验证脚本：`artifacts/UI方案/preview_qt_style.py`（真实 Qt 渲染 + 颜色取样自检）、`shoot_resolutions.py`（三档分辨率）、`tools/scenario_test.py`（77 步场景）、`tools/audit_independent.py`（独立复核 20 项）、`tools/verify_books.py`。

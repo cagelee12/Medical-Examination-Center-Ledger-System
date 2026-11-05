@@ -10,6 +10,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
+# 必须在创建 QApplication 之前设置：本模块在 discover 里按字母序最先导入，
+# 一旦它以默认平台建了 QApplication，后面所有模块的 setdefault 都来不及，
+# 整套测试就会跑在真实窗口平台上（弹窗会阻塞、窗口会闪现）。
+import os
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
 from PySide6.QtWidgets import QApplication
 
 from ledger.database import Database

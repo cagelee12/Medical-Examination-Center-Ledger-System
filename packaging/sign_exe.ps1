@@ -1,4 +1,4 @@
-# 给打包后的 exe 加 Authenticode 数字签名。
+﻿# 给打包后的 exe 加 Authenticode 数字签名。
 #
 # 用法：
 #   powershell -ExecutionPolicy Bypass -File packaging\sign_exe.ps1
@@ -52,22 +52,48 @@ if ($previous.Status -ne "NotSigned") {
     Write-Host "该文件已有签名（$($previous.Status)），将用当前证书覆盖"
 }
 
+# 先尝试带时间戳（证书到期后旧签名仍有效）；失败则退回不带时间戳。
+# 注意：网络不通时 Set-AuthenticodeSignature 不一定抛异常，而是返回
+# Status=UnknownError(0x80072ee2)，所以两种失败都要判。
+$result = $null
 try {
-    $result = Set-AuthenticodeSignature -FilePath $ExePath -Certificate $cert -TimestampServer $TimestampServer -HashAlgorithm SHA256
+    $result = Set-AuthenticodeSignature -FilePath $ExePath -Certificate $cert `
+        -TimestampServer $TimestampServer -HashAlgorithm SHA256
 } catch {
-    Write-Warning "带时间戳签名失败（$($_.Exception.Message)），改为不带时间戳"
+    Write-Warning "带时间戳签名抛异常：$($_.Exception.Message)"
+}
+
+# 自签名证书在本机默认不受信任，Set-AuthenticodeSignature 会返回
+# UnknownError / "在不受信任的根证书中终止"。这不是签名失败——
+# 签名本身已写入，只是证书链没通过。所以"带时间戳"这一步用它判断即可。
+if ($null -eq $result -or $result.Status -ne "Valid") {
+    if ($result) {
+        Write-Warning "带时间戳未成功（$($result.Status)），改为不带时间戳重签"
+    }
     $result = Set-AuthenticodeSignature -FilePath $ExePath -Certificate $cert -HashAlgorithm SHA256
 }
 
-$result | Format-List Status, StatusMessage, SignerCertificate
+$sig = Get-AuthenticodeSignature -FilePath $ExePath
+Write-Host ""
+Write-Host ("签名状态：" + $sig.Status)
+Write-Host ("状态说明：" + $sig.StatusMessage)
 
-if ($result.Status -ne "Valid") {
-    Write-Error "签名无效：$($result.Status) / $($result.StatusMessage)"
+$untrusted = $sig.StatusMessage -match '不受信任|UntrustedRoot|not trusted|untrusted'
+$hasSigner = $null -ne $sig.SignerCertificate
+
+if ($sig.Status -eq "Valid") {
+    Write-Host "签名校验：Valid（证书链受信任）"
+} elseif ($hasSigner -and $untrusted) {
+    Write-Host "签名校验：签名已写入且证书可读，但根证书不受本机信任（自签名的正常状态）"
+    Write-Host "  → 双击时 Windows 仍会提示「未知发布者」，属预期。"
+} else {
+    Write-Error "签名失败：$($sig.Status) / $($sig.StatusMessage)"
     exit 1
 }
 
 Write-Host ""
-Write-Host "签名完成。注意：自签名证书不会被 Windows 默认信任——"
-Write-Host "  * 本机可用『安装到受信任的发布者』消除提示（见 packaging\codesign\README.md）"
-Write-Host "  * 想让所有电脑都不提示，必须购买 CA 代码签名证书后重签"
+Write-Host "签名者：$($sig.SignerCertificate.Subject)"
+Write-Host "  * 本机想让提示消失：把公钥证书装进『受信任的发布者』"
+Write-Host "    （见 packaging\codesign\README.md，需管理员权限）"
+Write-Host "  * 想让所有电脑都不提示：必须购买 CA 代码签名证书后重签"
 exit 0

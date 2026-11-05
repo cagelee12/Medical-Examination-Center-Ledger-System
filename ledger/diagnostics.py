@@ -176,6 +176,10 @@ def _notify_crash(exc_type, exc_value) -> None:
             return  # 命令行/测试环境：只写日志
         if app.platformName() in ("offscreen", "minimal"):
             return
+        # 跑 unittest 时一律不弹：模态框会把测试进程永久挂住，
+        # 而"异常被写进日志"这个可验证的事实已经成立，不需要人点确定。
+        if "unittest" in sys.modules:
+            return
         _crash_dialog_open = True
         detail = f"{exc_type.__name__}: {exc_value}"
         if len(detail) > 300:
