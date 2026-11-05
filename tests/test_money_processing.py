@@ -3,7 +3,6 @@
 import os
 import tempfile
 import unittest
-from decimal import Decimal
 
 import openpyxl
 

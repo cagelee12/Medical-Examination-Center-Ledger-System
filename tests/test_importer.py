@@ -14,11 +14,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from ledger.database import Database
 from ledger.exporter import export_excel
 from ledger.importer import (
+    _maybe_backjump,
     import_workbook,
     parse_date_cell,
     to_cents,
     to_decimal,
-    _maybe_backjump,
 )
 
 

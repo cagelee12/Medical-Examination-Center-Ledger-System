@@ -5,16 +5,42 @@ from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from pathlib import Path
 
 from PySide6.QtCore import (
-    QAbstractListModel, QDate, QSignalBlocker, Qt, QTimer, QUrl,
+    QAbstractListModel,
+    QDate,
+    QSignalBlocker,
+    Qt,
+    QTimer,
+    QUrl,
 )
 from PySide6.QtGui import QColor, QDesktopServices, QDoubleValidator, QPixmap
 from PySide6.QtWidgets import (
-    QAbstractItemView, QBoxLayout, QComboBox, QCompleter, QDateEdit, QDialog,
-    QDialogButtonBox, QDoubleSpinBox, QFileDialog, QFormLayout, QFrame,
-    QGraphicsDropShadowEffect, QGridLayout, QGroupBox, QHBoxLayout,
-    QHeaderView, QLabel, QLineEdit, QMainWindow, QMessageBox, QPushButton,
-    QScrollArea, QSpinBox, QStackedWidget, QTableWidget, QTableWidgetItem,
-    QVBoxLayout, QWidget,
+    QAbstractItemView,
+    QBoxLayout,
+    QComboBox,
+    QCompleter,
+    QDateEdit,
+    QDialog,
+    QDialogButtonBox,
+    QDoubleSpinBox,
+    QFileDialog,
+    QFormLayout,
+    QFrame,
+    QGraphicsDropShadowEffect,
+    QGridLayout,
+    QHBoxLayout,
+    QHeaderView,
+    QLabel,
+    QLineEdit,
+    QMainWindow,
+    QMessageBox,
+    QPushButton,
+    QScrollArea,
+    QSpinBox,
+    QStackedWidget,
+    QTableWidget,
+    QTableWidgetItem,
+    QVBoxLayout,
+    QWidget,
 )
 
 from .accounts import AccountManagerDialog, LoginDialog
@@ -23,6 +49,7 @@ from .books import check_books
 from .constants import APP_NAME, APP_VERSION, CHANNELS
 from .database import Database, calculate_refund_cents
 from .units import search_text
+
 # 注意：不要在这里导入 .exporter。它会把 openpyxl 一起拉进来（约 1.8 秒），
 # 而导出只在用户点按钮时才需要。两处导出函数里各自按需导入。
 
@@ -373,7 +400,8 @@ class UnitListModel(QAbstractListModel):
         self.beginResetModel()
         self._names = [str(name) for name in names]
         self._searches = [search_text(name) for name in self._names]
-        self._lookup = dict(zip(self._searches, self._names))
+        # 两个列表由同一个 names 派生，长度必然一致；strict 让将来改动出错时立刻暴露
+        self._lookup = dict(zip(self._searches, self._names, strict=True))
         self.endResetModel()
 
     def nameForSearch(self, search):
@@ -2125,7 +2153,8 @@ class MainWindow(QMainWindow):
             items = self.db.get_record(self.current_record_id)["items"]
         except (ValueError, sqlite3.Error):
             return
-        for line, row in zip(self.entry_lines, items):
+        # strict=False 是历史行为：数量不一致时按短的配，宁可漏回填也不抛异常打断保存
+        for line, row in zip(self.entry_lines, items, strict=False):
             if line.get("id") is None:
                 line["id"] = row["id"]
                 line["created_by"] = row.get("created_by") or line.get("created_by") or ""
@@ -3165,7 +3194,7 @@ class MainWindow(QMainWindow):
             self.export_path.setText(path)
 
     def _do_export(self, path, filters):
-        from .exporter import export_excel      # 同上：openpyxl 按需加载
+        from .exporter import export_excel  # 同上：openpyxl 按需加载
 
         if not path:
             QMessageBox.information(self, "未选择位置", "请先选择 Excel 保存位置。")

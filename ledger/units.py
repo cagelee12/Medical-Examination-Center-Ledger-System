@@ -25,7 +25,8 @@ def _load_pinyin():
     if _pinyin_state != "unloaded":
         return _pinyin_state == "ready"
     try:
-        from pypinyin import Style as _Style, lazy_pinyin as _lazy
+        from pypinyin import Style as _Style
+        from pypinyin import lazy_pinyin as _lazy
     except ImportError:
         _pinyin_state = "missing"
         return False

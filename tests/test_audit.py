@@ -14,8 +14,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT))
 
-import audit_independent as audit          # noqa: E402
-from ledger.database import Database       # noqa: E402
+import audit_independent as audit  # noqa: E402
+
+from ledger.database import Database  # noqa: E402
 
 
 class AuditTests(unittest.TestCase):

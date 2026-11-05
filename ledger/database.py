@@ -5,13 +5,12 @@ import shutil
 import sqlite3
 from contextlib import contextmanager
 from datetime import date, datetime
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
 from .constants import CHANNELS, ITEM_SPECS
 from .money_guard import suspect_issues, validate_line
 from .units import clean_candidates
-
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS items (

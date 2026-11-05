@@ -13,7 +13,7 @@ from pathlib import Path
 from PySide6.QtWidgets import QApplication
 
 from ledger.database import Database
-from ledger.main_window import MainWindow, DuplicateCustomerDialog
+from ledger.main_window import DuplicateCustomerDialog, MainWindow
 
 app = QApplication.instance() or QApplication([])
 

@@ -22,12 +22,17 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from PySide6.QtWidgets import (
-    QApplication, QDialog, QFrame, QLabel, QLineEdit, QPushButton,
+    QApplication,
+    QDialog,
+    QFrame,
+    QLabel,
+    QLineEdit,
+    QPushButton,
 )
 
 import app as appmod
 from ledger import accounts
-from ledger.accounts import AccountManagerDialog, BRAND_POINTS, LoginDialog
+from ledger.accounts import BRAND_POINTS, AccountManagerDialog, LoginDialog
 from ledger.constants import APP_VERSION
 from ledger.database import Database
 
@@ -204,7 +209,7 @@ class LoginLayoutTests(_QtCase):
     def test_no_unsupported_check_glyph(self):
         """U+2713 在微软雅黑上渲染成方框，行首必须用 •。"""
         dialog = self._dialog()
-        offenders = [l.text() for l in dialog.findChildren(QLabel) if "✓" in l.text()]
+        offenders = [label.text() for label in dialog.findChildren(QLabel) if "✓" in label.text()]
         self.assertEqual(offenders, [], "含无法渲染的字符")
         dialog.close()
 
@@ -223,8 +228,8 @@ class LoginLayoutTests(_QtCase):
 
     def test_first_run_welcome_text_and_button(self):
         dialog = self._dialog(first_run=True)
-        welcomes = [l.text() for l in dialog.findChildren(QLabel)
-                    if l.objectName() == "loginWelcome"]
+        welcomes = [label.text() for label in dialog.findChildren(QLabel)
+                    if label.objectName() == "loginWelcome"]
         self.assertEqual(welcomes, ["首次使用，请创建管理员"])
         buttons = [b for b in dialog.findChildren(QPushButton)
                    if b.objectName() == "loginButton"]

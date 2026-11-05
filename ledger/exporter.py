@@ -8,7 +8,6 @@ from openpyxl.utils import get_column_letter
 
 from .constants import CHANNELS, EXPORT_LAYOUT, TEMPLATE_HEADERS
 
-
 HEADER_FILL = PatternFill("solid", fgColor="1F4E78")
 HEADER_FONT = Font(name="微软雅黑", size=10, bold=True, color="FFFFFF")
 BODY_FONT = Font(name="宋体", size=11)

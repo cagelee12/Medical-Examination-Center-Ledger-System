@@ -12,7 +12,7 @@ from pathlib import Path
 
 import openpyxl
 
-from ledger.pricing import (normalize_label, scan_workbook, suggest_all)
+from ledger.pricing import normalize_label, scan_workbook, suggest_all
 
 REAL_OCTOBER = Path(__file__).resolve().parents[1] / "artifacts" / "10月.xlsx"
 

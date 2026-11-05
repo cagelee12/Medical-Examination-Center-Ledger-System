@@ -26,8 +26,7 @@ import app as appmod
 from ledger import money_guard as mg
 from ledger.books import check_books
 from ledger.database import Database
-from ledger.main_window import MainWindow, SAVE_CANCEL, SAVE_OK
-
+from ledger.main_window import SAVE_CANCEL, MainWindow
 
 ITEM = {"code": "doppler", "quantity": 1, "unit_price_cents": 10000, "refund_cents": 3000}
 
@@ -276,6 +275,7 @@ class PendingStatusTests(unittest.TestCase):
     def test_import_links_issue_to_record(self):
         """导入写入的问题单必须带上 record_id，否则闭环无从下手。"""
         import openpyxl
+
         from ledger.importer import import_workbook
 
         wb = openpyxl.Workbook()
