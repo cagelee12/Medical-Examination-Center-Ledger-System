@@ -1,0 +1,30 @@
+# 只放工具配置，不声明打包元数据：
+# 本项目是 PyInstaller 打包的桌面程序，不经 pip 安装，版本号以 ledger/constants.py 为准。
+
+[tool.ruff]
+line-length = 110
+target-version = "py313"
+exclude = [".venv", "build", "dist", "dist_*", "artifacts"]
+
+[tool.ruff.lint]
+# E/F 是语法与未使用变量这类真问题；W 是空白；I 是 import 顺序；
+# B 是常见陷阱（可变默认值、assert 副作用等）。风格类（E501 行宽）不启用。
+select = ["E", "F", "W", "I", "B"]
+ignore = ["E501", "E402"]
+
+[tool.ruff.lint.per-file-ignores]
+# 测试里允许 assert、允许导入后改路径
+"tests/*" = ["B011"]
+# 一次性脚本允许未使用变量（探索用）
+"tools/*" = ["F841"]
+
+[tool.coverage.run]
+source = ["ledger", "app"]
+omit = ["tests/*", "tools/*"]
+
+[tool.coverage.report]
+skip_covered = true
+exclude_lines = [
+    "if __name__ == .__main__.:",
+    "raise NotImplementedError",
+]

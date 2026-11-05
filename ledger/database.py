@@ -379,7 +379,8 @@ class Database:
                     (name, password, admin, datetime.now().isoformat(timespec="seconds")),
                 )
             except sqlite3.IntegrityError:
-                raise ValueError(f"账户“{name}”已存在。")
+                # from None：这是给用户看的业务提示，不必暴露底层数据库异常链
+                raise ValueError(f"账户“{name}”已存在。") from None
             return cur.lastrowid
 
     def verify_user(self, name, password):
