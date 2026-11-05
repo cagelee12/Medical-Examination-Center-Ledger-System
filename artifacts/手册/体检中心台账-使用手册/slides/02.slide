@@ -1,0 +1,35 @@
+<Slide style={{ width: 1280, height: 720, background: '#F3F6FA', padding: 60 }}>
+    <Box style={{ display: 'flex', flexDirection: 'row', width: 1160, height: 600 }}>
+        <Box style={{ width: 300, display: 'flex', flexDirection: 'column' }}>
+            <Text style={{ fontSize: 44, color: '#0F1B2B', fontWeight: 'bold' }}>目录</Text>
+            <Box style={{ height: 10 }} />
+            <Text style={{ fontSize: 13, color: '#46586E', letterSpacing: 3 }}>CONTENTS</Text>
+            <Box style={{ height: 28 }} />
+            <Box style={{ width: 60, height: 3, background: '#B98E4E', borderRadius: 2 }} />
+        </Box>
+
+        <Box style={{ width: 860, display: 'flex', flexDirection: 'column', paddingTop: 6 }}>
+            {[
+                { no: '01', name: '开始使用', pages: '03–05' },
+                { no: '02', name: '记账', pages: '06–09' },
+                { no: '03', name: '查账', pages: '10–12' },
+                { no: '04', name: '数据与安全', pages: '13–17' },
+            ].map((item) => (
+                <Box key={item.no} style={{
+                    display: 'flex', flexDirection: 'row', alignItems: 'center',
+                    height: 112, borderBottom: '1px solid #D8E2EE',
+                }}>
+                    <Text style={{ width: 90, fontSize: 26, color: '#B98E4E', fontWeight: 'bold' }}>
+                        {item.no}
+                    </Text>
+                    <Text style={{ width: 560, fontSize: 26, color: '#0F1B2B', fontWeight: 'bold' }}>
+                        {item.name}
+                    </Text>
+                    <Text style={{ width: 150, fontSize: 16, color: '#46586E', textAlign: 'right' }}>
+                        {item.pages}
+                    </Text>
+                </Box>
+            ))}
+        </Box>
+    </Box>
+</Slide>

@@ -1,0 +1,63 @@
+<Slide style={{ width: 1280, height: 720, background: '#F3F6FA', padding: 60, position: 'relative' }}>
+    <Box style={{ display: 'flex', flexDirection: 'row', width: 1160, height: 600 }}>
+        <Box style={{ width: 800, display: 'flex', flexDirection: 'column' }}>
+            <Box style={{ width: 520, height: 292, borderRadius: 10, overflow: 'hidden', border: '1px solid #D8E2EE' }}>
+                <Image src="assets/price.png" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+            </Box>
+
+            <Box style={{ height: 26 }} />
+
+            <Box style={{ display: 'flex', flexDirection: 'row', alignItems: 'flex-start', paddingBottom: 14 }}>
+                <Text style={{ width: 120, fontSize: 18, color: '#16283F', fontWeight: 'bold' }}>改价只影响以后</Text>
+                <Text style={{ width: 660, fontSize: 17, color: '#46586E', lineHeight: 1.55 }}>
+                    已经记过的账保留当时的单价与每份返款，调价不会把旧账重算一遍。
+                </Text>
+            </Box>
+            <Box style={{ height: 1, background: '#D8E2EE' }} />
+
+            <Box style={{ display: 'flex', flexDirection: 'row', alignItems: 'flex-start', paddingTop: 14, paddingBottom: 14 }}>
+                <Text style={{ width: 120, fontSize: 18, color: '#16283F', fontWeight: 'bold' }}>项目可停用</Text>
+                <Text style={{ width: 660, fontSize: 17, color: '#46586E', lineHeight: 1.55 }}>
+                    不用的项目点「停用」而不是删除：停用后登记下拉里不再出现，历史账仍能打开。
+                </Text>
+            </Box>
+            <Box style={{ height: 1, background: '#D8E2EE' }} />
+
+            <Box style={{ display: 'flex', flexDirection: 'row', alignItems: 'flex-start', paddingTop: 14 }}>
+                <Text style={{ width: 120, fontSize: 18, color: '#16283F', fontWeight: 'bold' }}>套餐取当前价</Text>
+                <Text style={{ width: 660, fontSize: 17, color: '#46586E', lineHeight: 1.55 }}>
+                    套用套餐时按当时的价格表取值，不是建套餐时的旧价。
+                </Text>
+            </Box>
+        </Box>
+
+        <Box style={{ width: 40 }} />
+
+        <Box style={{
+            width: 320, height: 600, background: '#16283F', borderRadius: 12,
+            display: 'flex', flexDirection: 'column', padding: '40px 28px',
+        }}>
+            <Text style={{ fontSize: 13, color: '#B98E4E', fontWeight: 'bold', letterSpacing: 2 }}>04　数据与安全</Text>
+            <Box style={{ height: 18 }} />
+            <Text style={{ fontSize: 34, color: '#FFFFFF', fontWeight: 'bold', lineHeight: 1.35 }}>
+                价格改了
+            </Text>
+            <Text style={{ fontSize: 34, color: '#FFFFFF', fontWeight: 'bold', lineHeight: 1.35 }}>
+                旧账不变
+            </Text>
+            <Box style={{ height: 20 }} />
+            <Box style={{ width: 48, height: 3, background: '#B98E4E', borderRadius: 2 }} />
+            <Box style={{ height: 24 }} />
+            <Text style={{ fontSize: 16, color: '#B7C8DC', lineHeight: 1.7 }}>
+                价格页同时管三样：项目单价与返款、套餐模板、台账类型。
+            </Text>
+        </Box>
+    </Box>
+
+    <Box style={{ position: 'absolute', left: 60, bottom: 34 }}>
+        <Text style={{ fontSize: 14, color: '#7E94AE' }}>体检中心台账 · 使用手册</Text>
+    </Box>
+    <Box style={{ position: 'absolute', right: 60, bottom: 34 }}>
+        <Text style={{ fontSize: 14, color: '#7E94AE' }}>14</Text>
+    </Box>
+</Slide>

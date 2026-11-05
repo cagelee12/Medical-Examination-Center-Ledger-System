@@ -1,0 +1,68 @@
+=== boot pid=17112 ts=2026-11-05 11:26:12.884 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js create 体检中心台账-使用手册.pptx ===
+[2026-11-05 11:26:12.883] [INFO ] [pid=17112] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+=== boot pid=5880 ts=2026-11-05 11:38:41.433 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl 体检中心台账-使用手册.pptx --dsl-file slides/01.slide ===
+[2026-11-05 11:38:41.431] [INFO ] [pid=5880] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-05 11:38:41.497] [INFO ] [pid=5880] [slide-version] fileId=sid_mw2z version=0 filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\体检中心台账-使用手册.pptx
+=== boot pid=8424 ts=2026-11-05 11:39:06.477 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl 体检中心台账-使用手册.pptx --dsl-file slides/01.slide --page-index 0 ===
+[2026-11-05 11:39:06.476] [INFO ] [pid=8424] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-05 11:39:06.533] [INFO ] [pid=8424] [slide-version] fileId=sid_mw2z version=1 filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\体检中心台账-使用手册.pptx
+=== boot pid=16684 ts=2026-11-05 11:39:44.683 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl 体检中心台账-使用手册.pptx --dsl-file slides/02.slide ===
+[2026-11-05 11:39:44.681] [INFO ] [pid=16684] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-05 11:39:44.737] [INFO ] [pid=16684] [slide-version] fileId=sid_mw2z version=2 filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\体检中心台账-使用手册.pptx
+=== boot pid=496 ts=2026-11-05 11:40:22.497 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl 体检中心台账-使用手册.pptx --dsl-file slides/03.slide ===
+[2026-11-05 11:40:22.496] [INFO ] [pid=496] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-05 11:40:22.551] [INFO ] [pid=496] [slide-version] fileId=sid_mw2z version=3 filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\体检中心台账-使用手册.pptx
+=== boot pid=1200 ts=2026-11-05 11:41:03.380 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl 体检中心台账-使用手册.pptx --dsl-file slides/04.slide ===
+[2026-11-05 11:41:03.377] [INFO ] [pid=1200] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-05 11:41:03.433] [INFO ] [pid=1200] [slide-version] fileId=sid_mw2z version=4 filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\体检中心台账-使用手册.pptx
+=== boot pid=18860 ts=2026-11-05 11:41:47.732 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl 体检中心台账-使用手册.pptx --dsl-file slides/05.slide ===
+[2026-11-05 11:41:47.731] [INFO ] [pid=18860] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-05 11:41:47.782] [INFO ] [pid=18860] [slide-version] fileId=sid_mw2z version=5 filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\体检中心台账-使用手册.pptx
+=== boot pid=14620 ts=2026-11-05 11:42:10.414 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl 体检中心台账-使用手册.pptx --dsl-file slides/06.slide ===
+[2026-11-05 11:42:10.413] [INFO ] [pid=14620] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-05 11:42:10.465] [INFO ] [pid=14620] [slide-version] fileId=sid_mw2z version=6 filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\体检中心台账-使用手册.pptx
+=== boot pid=16976 ts=2026-11-05 11:42:15.554 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl 体检中心台账-使用手册.pptx --dsl-file slides/10.slide ===
+[2026-11-05 11:42:15.552] [INFO ] [pid=16976] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-05 11:42:15.610] [INFO ] [pid=16976] [slide-version] fileId=sid_mw2z version=7 filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\体检中心台账-使用手册.pptx
+=== boot pid=356 ts=2026-11-05 11:42:20.465 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl 体检中心台账-使用手册.pptx --dsl-file slides/13.slide ===
+[2026-11-05 11:42:20.464] [INFO ] [pid=356] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-05 11:42:20.515] [INFO ] [pid=356] [slide-version] fileId=sid_mw2z version=8 filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\体检中心台账-使用手册.pptx
+=== boot pid=18704 ts=2026-11-05 11:42:53.676 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl 体检中心台账-使用手册.pptx --dsl-file slides/07.slide --page-index 6 ===
+[2026-11-05 11:42:53.674] [INFO ] [pid=18704] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-05 11:42:53.744] [INFO ] [pid=18704] [slide-version] fileId=sid_mw2z version=9 filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\体检中心台账-使用手册.pptx
+=== boot pid=17720 ts=2026-11-05 11:43:31.393 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl 体检中心台账-使用手册.pptx --dsl-file slides/08.slide --page-index 7 ===
+[2026-11-05 11:43:31.391] [INFO ] [pid=17720] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-05 11:43:31.470] [INFO ] [pid=17720] [slide-version] fileId=sid_mw2z version=10 filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\体检中心台账-使用手册.pptx
+=== boot pid=10984 ts=2026-11-05 11:44:09.799 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl 体检中心台账-使用手册.pptx --dsl-file slides/09.slide ===
+[2026-11-05 11:44:09.798] [INFO ] [pid=10984] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-05 11:44:09.856] [INFO ] [pid=10984] [slide-version] fileId=sid_mw2z version=11 filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\体检中心台账-使用手册.pptx
+=== boot pid=18280 ts=2026-11-05 11:44:35.745 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl 体检中心台账-使用手册.pptx --dsl-file slides/09.slide --page-index 8 ===
+[2026-11-05 11:44:35.744] [INFO ] [pid=18280] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-05 11:44:35.810] [INFO ] [pid=18280] [slide-version] fileId=sid_mw2z version=12 filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\体检中心台账-使用手册.pptx
+=== boot pid=9624 ts=2026-11-05 11:44:58.251 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl 体检中心台账-使用手册.pptx --dsl-file slides/10.slide ===
+[2026-11-05 11:44:58.249] [INFO ] [pid=9624] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-05 11:44:58.311] [INFO ] [pid=9624] [slide-version] fileId=sid_mw2z version=13 filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\体检中心台账-使用手册.pptx
+=== boot pid=11000 ts=2026-11-05 11:45:40.098 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl 体检中心台账-使用手册.pptx --dsl-file slides/11.slide ===
+[2026-11-05 11:45:40.096] [INFO ] [pid=11000] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-05 11:45:40.189] [INFO ] [pid=11000] [slide-version] fileId=sid_mw2z version=14 filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\体检中心台账-使用手册.pptx
+=== boot pid=18196 ts=2026-11-05 11:46:17.275 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl 体检中心台账-使用手册.pptx --dsl-file slides/12.slide ===
+[2026-11-05 11:46:17.274] [INFO ] [pid=18196] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-05 11:46:17.329] [INFO ] [pid=18196] [slide-version] fileId=sid_mw2z version=15 filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\体检中心台账-使用手册.pptx
+=== boot pid=19248 ts=2026-11-05 11:46:40.312 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl 体检中心台账-使用手册.pptx --dsl-file slides/13.slide ===
+[2026-11-05 11:46:40.310] [INFO ] [pid=19248] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-05 11:46:40.406] [INFO ] [pid=19248] [slide-version] fileId=sid_mw2z version=16 filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\体检中心台账-使用手册.pptx
+=== boot pid=13744 ts=2026-11-05 11:47:20.748 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl 体检中心台账-使用手册.pptx --dsl-file slides/14.slide ===
+[2026-11-05 11:47:20.747] [INFO ] [pid=13744] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-05 11:47:20.817] [INFO ] [pid=13744] [slide-version] fileId=sid_mw2z version=17 filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\体检中心台账-使用手册.pptx
+=== boot pid=14636 ts=2026-11-05 11:48:02.056 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl 体检中心台账-使用手册.pptx --dsl-file slides/15.slide ===
+[2026-11-05 11:48:02.054] [INFO ] [pid=14636] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-05 11:48:02.148] [INFO ] [pid=14636] [slide-version] fileId=sid_mw2z version=18 filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\体检中心台账-使用手册.pptx
+=== boot pid=14952 ts=2026-11-05 11:48:45.356 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl 体检中心台账-使用手册.pptx --dsl-file slides/16.slide ===
+[2026-11-05 11:48:45.354] [INFO ] [pid=14952] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-05 11:48:45.435] [INFO ] [pid=14952] [slide-version] fileId=sid_mw2z version=19 filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\体检中心台账-使用手册.pptx
+=== boot pid=6352 ts=2026-11-05 11:49:26.790 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl 体检中心台账-使用手册.pptx --dsl-file slides/17.slide ===
+[2026-11-05 11:49:26.788] [INFO ] [pid=6352] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-05 11:49:26.857] [INFO ] [pid=6352] [slide-version] fileId=sid_mw2z version=20 filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\体检中心台账-使用手册.pptx
+=== boot pid=2252 ts=2026-11-05 11:50:05.800 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl 体检中心台账-使用手册.pptx --dsl-file slides/18.slide ===
+[2026-11-05 11:50:05.798] [INFO ] [pid=2252] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-05 11:50:05.865] [INFO ] [pid=2252] [slide-version] fileId=sid_mw2z version=21 filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\体检中心台账-使用手册.pptx
