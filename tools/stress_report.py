@@ -222,7 +222,79 @@ def classify(raw: dict) -> list[dict]:
     return sorted(issues, key=lambda x: SEVERITY_ORDER.get(x["severity"], 9))
 
 
-def build_report(raw: dict) -> str:
+def comparison_section(old: dict, new: dict) -> list[str]:
+    """两轮独立运行的对照：同一指标并列、差异如实列出，不做回归判定。"""
+    def collect(raw: dict) -> dict:
+        s = raw.get("scenarios", {})
+        out = {
+            "S1 连续运行": s.get("S1", {}).get("metrics", {}),
+            "S2 高频重复": s.get("S2", {}).get("metrics", {}),
+            "S2b 界面高频": s.get("S2b", {}).get("metrics", {}),
+            "S3 并发写": s.get("S3", {}).get("concurrent_writes", {}).get("metrics", {}),
+        }
+        for w in s.get("S4", {}).get("windows", []):
+            out[f"S4 {w.get('window')}"] = w.get("metrics", {})
+        return out
+
+    a, b = collect(old), collect(new)
+    lines = [
+        "## 八、与上一轮运行的对比",
+        "",
+        f"- 上一轮：`{old.get('run_id')}`（{old.get('started_at')}）；本轮：`{new.get('run_id')}`（{new.get('started_at')}）",
+        "- 两轮使用同一份脚本、同一组参数，各自新建隔离库；**这是两次独立观测，数值差异属正常波动，不能当作性能回归判定**。",
+        "",
+        "| 场景 | 指标 | 上一轮 | 本轮 | 差异 |",
+        "|---|---|---:|---:|---:|",
+    ]
+    for label in a:
+        ma, mb = a[label] or {}, b.get(label) or {}
+        if not ma or not mb:
+            continue
+        for title, getter in (
+            ("吞吐(op/s)", lambda m: m.get("throughput_ops_per_s")),
+            ("P95(ms)", lambda m: ms(m).get("p95")),
+            ("错误数", lambda m: m.get("error_count")),
+            ("疑似卡死", lambda m: m.get("hang_suspicions")),
+            ("CPU均值(单核%)", lambda m: res(m).get("cpu_avg_pct_one_core")),
+            ("内存增量(MB)", lambda m: res(m).get("rss_growth_mb")),
+        ):
+            va, vb = getter(ma) or 0, getter(mb) or 0
+            lines.append(f"| {label} | {title} | {fmt(va)} | {fmt(vb)} | {fmt(vb - va)} |")
+
+    def all_clean(raw: dict) -> bool:
+        def ok(c: dict) -> bool:
+            return bool(c) and c.get("quick_check") == "ok" and bool(c.get("books_ok"))
+        s = raw.get("scenarios", {})
+        points = [raw.get("consistency_at_start", {})]
+        for v in s.values():
+            if not isinstance(v, dict):
+                continue
+            for tag in ("consistency_before", "consistency_after"):
+                if tag in v:
+                    points.append(v[tag])
+            if "concurrent_writes" in v:
+                cw = v["concurrent_writes"]
+                points.extend([cw.get("consistency_before", {}), cw.get("consistency_after", {})])
+            for w in v.get("windows", []):
+                points.extend([w.get("consistency_before", {}), w.get("consistency_after", {})])
+            if "hard_kill" in v:
+                points.append(v["hard_kill"].get("consistency_after_kill", {}))
+        return all(ok(c) for c in points)
+
+    errs_a = sum((m or {}).get("error_count", 0) or 0 for m in a.values())
+    errs_b = sum((m or {}).get("error_count", 0) or 0 for m in b.values())
+    lines += [
+        "",
+        f"**对照结论**：上一轮错误合计 {fmt(errs_a)} 次、本轮 {fmt(errs_b)} 次；"
+        f"两轮数据一致性检查点全部通过：上一轮 `{all_clean(old)}`、本轮 `{all_clean(new)}`。"
+        + ("两轮结论一致：均无错误、无卡死、无数据不一致。"
+           if errs_a == 0 and errs_b == 0 and all_clean(old) and all_clean(new)
+           else "**两轮结论存在差异，请逐项核对上表与各自 raw.json。**"),
+    ]
+    return lines
+
+
+def build_report(raw: dict, compare_raw: dict | None = None) -> str:
     """生成完整 Markdown 报告。"""
     s = raw["scenarios"]
     s1, s2, s2b = s.get("S1", {}), s.get("S2", {}), s.get("S2b", {})
@@ -418,6 +490,8 @@ def build_report(raw: dict) -> str:
     add("")
     add(f"原始数据目录：`artifacts/压力测试/{raw['run_id']}/`"
         "（含 raw.json、summary.txt 与隔离的 work/ 数据副本）。")
+    if compare_raw:
+        lines.extend([""] + comparison_section(compare_raw, raw))
     return "\n".join(lines) + "\n"
 
 
@@ -425,9 +499,12 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="生成压力测试结构化报告")
     parser.add_argument("raw_json", type=Path, help="stress_test.py 产出的 raw.json")
     parser.add_argument("--out", type=Path, default=None, help="报告输出路径")
+    parser.add_argument("--compare", type=Path, default=None,
+                        help="可选：另一轮运行的 raw.json，追加「两轮对比」章节")
     args = parser.parse_args()
     raw = json.loads(args.raw_json.read_text(encoding="utf-8"))
-    report = build_report(raw)
+    old = json.loads(args.compare.read_text(encoding="utf-8")) if args.compare else None
+    report = build_report(raw, old)
     out = args.out or args.raw_json.with_name("测试报告.md")
     out.write_text(report, encoding="utf-8")
     print(f"报告已写入 {out}")
