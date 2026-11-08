@@ -13,7 +13,7 @@ from PySide6.QtCore import (
     QTimer,
     QUrl,
 )
-from PySide6.QtGui import QColor, QDesktopServices, QDoubleValidator, QPixmap
+from PySide6.QtGui import QColor, QDesktopServices, QDoubleValidator, QFont, QPixmap
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QBoxLayout,
@@ -57,6 +57,55 @@ from .units import search_text
 
 def money(cents):
     return f"¥{cents / 100:,.2f}"
+
+
+# --- v2 精修：视觉常量 -------------------------------------------------------
+# 色值唯一真源是 artifacts/UI方案/v2-藏蓝精修/theme.tokens.json。
+# 这里只放「Qt 代码必须用 QColor/QFont 设置、QSS 管不到」的几项：
+# 表格单元格的字体与对齐、状态提示前景色。tools/build_qss.py 会校验它们不漂移。
+MONEY_FONT = QFont("Consolas")
+MONEY_FONT.setPointSize(10)
+TABLE_ROW_HEIGHT = 34
+TEXT_DISABLED = "#5E6C80"
+STATUS_PENDING = "#A9640A"
+STATUS_OK = "#16724A"
+STATUS_DANGER = "#A32A22"
+SURFACE = "#FFFFFF"
+TEXT_PRIMARY = "#0F1B2B"
+LINE_BADGE = "#CFE0EF"
+HOVER_BG = "#EEF4FA"
+SELECTED_BG = "#EDF3F9"
+PRIMARY_DARK = "#1B4368"
+
+# 补全弹窗是独立顶层窗口，吃不到主窗口 QSS，必须自带样式。
+# 色值同样取自 token，避免主窗口换色后弹窗还留着旧色。
+POPUP_QSS = (
+    "QAbstractItemView{background:" + SURFACE + ";border:1px solid " + LINE_BADGE + ";"
+    "border-radius:8px;padding:4px;outline:none;"
+    'font-family:"Microsoft YaHei","微软雅黑";font-size:13px;color:' + TEXT_PRIMARY + ';}'
+    "QAbstractItemView::item{padding:6px 10px;border-radius:6px;min-height:30px;}"
+    "QAbstractItemView::item:hover{background:" + HOVER_BG + ";}"
+    "QAbstractItemView::item:selected{background:" + SELECTED_BG + ";color:" + PRIMARY_DARK + ";}"
+)
+
+
+def money_item(value, *, center=False, disabled=False):
+    """金额/数量单元格：等宽数字、右对齐，让一列小数点能竖着比大小。
+
+    Args:
+        value: 已格式化的显示文本。
+        center: 少数列（如统计页数量）历史上居中，保留该选项避免改动语义。
+        disabled: 他人录入的只读行，用统一禁用灰。
+
+    Returns:
+        配置好字体、对齐与前景色的 QTableWidgetItem。
+    """
+    item = QTableWidgetItem(value)
+    item.setFont(MONEY_FONT)
+    item.setTextAlignment(Qt.AlignCenter if center else (Qt.AlignRight | Qt.AlignVCenter))
+    if disabled:
+        item.setForeground(QColor(TEXT_DISABLED))
+    return item
 
 
 def cents(value):
@@ -468,7 +517,7 @@ class DuplicateCustomerDialog(QDialog):
             lambda: setattr(self, "target_id", table.item(table.currentRow(), 0).data(Qt.UserRole)))
         layout.addWidget(table)
         tip = QLabel("提示：如果这是两笔分开结算的业务，请选择“另开一条新台账”。")
-        tip.setStyleSheet("color:#8a8f98;")
+        tip.setStyleSheet(f"color:{TEXT_DISABLED};")
         tip.setWordWrap(True)
         layout.addWidget(tip)
 
@@ -514,7 +563,7 @@ class PendingRecordsDialog(QDialog):
         self.table = QTableWidget(0, len(self.HEADERS))
         self.table.setHorizontalHeaderLabels(self.HEADERS)
         self.table.verticalHeader().setVisible(False)
-        self.table.verticalHeader().setDefaultSectionSize(30)
+        self.table.verticalHeader().setDefaultSectionSize(TABLE_ROW_HEIGHT)
         self.table.setAlternatingRowColors(True)
         self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
@@ -527,7 +576,7 @@ class PendingRecordsDialog(QDialog):
         tip = QLabel("标记已核对 = 确认这些金额属实（冲销、特殊折让等），记录转为正常；"
                      "若金额确实有错，请先在“记录查询”里改正，再回来确认。")
         tip.setWordWrap(True)
-        tip.setStyleSheet("color:#8a8f98;")
+        tip.setStyleSheet(f"color:{TEXT_DISABLED};")
         layout.addWidget(tip)
 
         buttons = QDialogButtonBox(self)
@@ -617,7 +666,7 @@ class PackageDialog(QDialog):
         self.table = QTableWidget(0, 5)
         self.table.setHorizontalHeaderLabels(("项目", "数量", "单价（元）", "每份返款（元）", "操作"))
         self.table.verticalHeader().setVisible(False)
-        self.table.verticalHeader().setDefaultSectionSize(40)
+        self.table.verticalHeader().setDefaultSectionSize(TABLE_ROW_HEIGHT)
         self.table.setSelectionMode(QAbstractItemView.NoSelection)
         self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
@@ -1187,11 +1236,13 @@ class MainWindow(QMainWindow):
         tab = QWidget()
         layout = QVBoxLayout(tab)
         layout.setContentsMargins(0, 4, 0, 0)
-        layout.setSpacing(8)
+        # v2 把控件从 22px 提到 30px 后，1240×680 下统计页三张表会多占约 8px；
+        # 这里把卡片间距与内边距各收一点，保证三表仍首屏可见（见 test_theme_navy）。
+        layout.setSpacing(6)
 
         filter_card = make_card()
         filter_layout = QGridLayout(filter_card)
-        filter_layout.setContentsMargins(18, 12, 18, 12)
+        filter_layout.setContentsMargins(18, 9, 18, 9)
         self.stats_start = TodayJumpDateEdit(QDate.currentDate().addDays(-30))
         self.stats_start.setDisplayFormat("yyyy-MM-dd")
         self.stats_end = TodayJumpDateEdit(QDate.currentDate())
@@ -1251,7 +1302,7 @@ class MainWindow(QMainWindow):
             ("项目", "笔数", "数量合计", "项目原价合计（元）", "返款合计（元）")
         )
         self.stats_item_table.verticalHeader().setVisible(False)
-        self.stats_item_table.verticalHeader().setDefaultSectionSize(30)
+        self.stats_item_table.verticalHeader().setDefaultSectionSize(TABLE_ROW_HEIGHT)
         self.stats_item_table.setAlternatingRowColors(True)
         self.stats_item_table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.stats_item_table.setSelectionMode(QAbstractItemView.SingleSelection)
@@ -1273,7 +1324,7 @@ class MainWindow(QMainWindow):
         self.stats_month_table = QTableWidget(0, 4)
         self.stats_month_table.setHorizontalHeaderLabels(("月份", "笔数", "项目原价合计（元）", "返款合计（元）"))
         self.stats_month_table.verticalHeader().setVisible(False)
-        self.stats_month_table.verticalHeader().setDefaultSectionSize(30)
+        self.stats_month_table.verticalHeader().setDefaultSectionSize(TABLE_ROW_HEIGHT)
         self.stats_month_table.setAlternatingRowColors(True)
         self.stats_month_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.stats_month_table.setVerticalScrollMode(QAbstractItemView.ScrollPerPixel)
@@ -1297,7 +1348,7 @@ class MainWindow(QMainWindow):
             ("日期", "台账类型", "单位", "姓名", "数量", "单价（元）", "每份返款（元）", "返款合计（元）")
         )
         self.stats_detail_table.verticalHeader().setVisible(False)
-        self.stats_detail_table.verticalHeader().setDefaultSectionSize(30)
+        self.stats_detail_table.verticalHeader().setDefaultSectionSize(TABLE_ROW_HEIGHT)
         self.stats_detail_table.setAlternatingRowColors(True)
         self.stats_detail_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.stats_detail_table.setVerticalScrollMode(QAbstractItemView.ScrollPerPixel)
@@ -1378,7 +1429,7 @@ class MainWindow(QMainWindow):
             ("项目", "默认单价（元）", "数量（份/次）", "每份返款（元）", "默认折后价（元）", "状态", "操作")
         )
         self.price_table.verticalHeader().setVisible(False)
-        self.price_table.verticalHeader().setDefaultSectionSize(36)
+        self.price_table.verticalHeader().setDefaultSectionSize(TABLE_ROW_HEIGHT)
         self.price_table.setAlternatingRowColors(True)
         self.price_table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.price_table.setVerticalScrollMode(QAbstractItemView.ScrollPerPixel)
@@ -1432,7 +1483,7 @@ class MainWindow(QMainWindow):
         self.channel_table = QTableWidget(0, 3)
         self.channel_table.setHorizontalHeaderLabels(("类型", "状态", "操作"))
         self.channel_table.verticalHeader().setVisible(False)
-        self.channel_table.verticalHeader().setDefaultSectionSize(30)
+        self.channel_table.verticalHeader().setDefaultSectionSize(TABLE_ROW_HEIGHT)
         self.channel_table.setAlternatingRowColors(True)
         self.channel_table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.channel_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
@@ -1489,7 +1540,7 @@ class MainWindow(QMainWindow):
         self.package_table = QTableWidget(0, 4)
         self.package_table.setHorizontalHeaderLabels(("套餐名称", "包含项目", "状态", "操作"))
         self.package_table.verticalHeader().setVisible(False)
-        self.package_table.verticalHeader().setDefaultSectionSize(34)
+        self.package_table.verticalHeader().setDefaultSectionSize(TABLE_ROW_HEIGHT)
         self.package_table.setAlternatingRowColors(True)
         self.package_table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.package_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
@@ -1658,7 +1709,7 @@ class MainWindow(QMainWindow):
         说明与 tooltip 里，标签本身只负责"现在折后是多少"。
         """
         self.line_preview.setText(text)
-        self.line_preview.setStyleSheet("color: #B4690E;" if warning else "")
+        self.line_preview.setStyleSheet(f"color: {STATUS_PENDING};" if warning else "")
         self.line_preview.setToolTip(tip)
 
     def on_final_amount_edited(self):
@@ -1961,11 +2012,12 @@ class MainWindow(QMainWindow):
             )
             editable = self._line_editable(row)
             for col, value in enumerate(values):
-                item = QTableWidgetItem(value)
-                if col:
+                # v2：金额与数量列用等宽字体右对齐，账本能竖着比大小
+                item = money_item(value, disabled=not editable) if col in (1, 2, 3, 4) else QTableWidgetItem(value)
+                if col == 5:
                     item.setTextAlignment(Qt.AlignCenter)
                 if not editable:
-                    item.setForeground(QColor("#9aa0a8"))
+                    item.setForeground(QColor(TEXT_DISABLED))
                     item.setToolTip("该明细行由他人录入，不可修改。")
                 self.entry_table.setItem(row, col, item)
         self.total_label.setText(f"合计：{money(self.entry_total_cents())}")
@@ -2138,14 +2190,7 @@ class MainWindow(QMainWindow):
         # 加 FramelessWindowHint 才能让 border-radius 在顶层窗口上生效
         popup = completer.popup()
         popup.setWindowFlags(popup.windowFlags() | Qt.FramelessWindowHint)
-        popup.setStyleSheet(
-            "QAbstractItemView{background:#FFFFFF;border:1px solid #CFE0EF;"
-            "border-radius:8px;padding:4px;outline:none;"
-            'font-family:"Microsoft YaHei","微软雅黑";font-size:13px;color:#0F1B2B;}'
-            "QAbstractItemView::item{padding:6px 10px;border-radius:6px;min-height:22px;}"
-            "QAbstractItemView::item:hover{background:#EEF4FA;}"
-            "QAbstractItemView::item:selected{background:#EDF3F9;color:#1B4368;}"
-        )
+        popup.setStyleSheet(POPUP_QSS)
         self.unit_edit.setCompleter(completer)
         # 两条都要连：QCompleter 选中后，QLineEdit 会自己把 completionRole 的内容
         # 写进输入框，而这次写入发生在 activated 之后（顺序不受我们控制）。只连
@@ -2520,13 +2565,13 @@ class MainWindow(QMainWindow):
                 creator or "—", f'{editor} {updated_at}' if editor else updated_at,
             )
             for col, value in enumerate(values):
-                item = QTableWidgetItem(value)
+                item = money_item(value, disabled=not editable) if col == 6 else QTableWidgetItem(value)
                 item.setData(Qt.UserRole, record["id"])
-                if col in (0, 1, 2, 4, 5, 6, 7):
+                if col in (0, 1, 2, 4, 5, 7):
                     item.setTextAlignment(Qt.AlignCenter)
                 if not editable:
                     item.setToolTip(f'该台账由 {creator} 录入，只有本人或管理员可以修改。')
-                    item.setForeground(QColor("#9aa4b2"))
+                    item.setForeground(QColor(TEXT_DISABLED))
                 elif foreign and col == 5:
                     item.setToolTip(f'其中 {foreign} 个项目由他人追加录入。')
                 self.query_table.setItem(row, col, item)
@@ -2576,8 +2621,8 @@ class MainWindow(QMainWindow):
                 money(data["total_price_cents"]), money(data["total_refund_cents"]),
             )
             for col, value in enumerate(values):
-                item = QTableWidgetItem(value)
-                if col:
+                item = money_item(value) if col in (3, 4) else QTableWidgetItem(value)
+                if col in (1, 2):
                     item.setTextAlignment(Qt.AlignCenter)
                 self.stats_item_table.setItem(row, col, item)
         self.stats_item_table.setRowCount(len(rows) + 1)
@@ -2586,9 +2631,9 @@ class MainWindow(QMainWindow):
             money(totals["total_price_cents"]), money(totals["total_refund_cents"]),
         )
         for col, value in enumerate(total_values):
-            item = QTableWidgetItem(value)
+            item = money_item(value) if col in (3, 4) else QTableWidgetItem(value)
             item.setFlags(item.flags() & ~Qt.ItemIsEditable)
-            if col:
+            if col in (1, 2):
                 item.setTextAlignment(Qt.AlignCenter)
             self.stats_item_table.setItem(len(rows), col, item)
         self.stats_item_table.blockSignals(False)
@@ -2600,8 +2645,8 @@ class MainWindow(QMainWindow):
                 money(data["total_price_cents"]), money(data["total_refund_cents"]),
             )
             for col, value in enumerate(values):
-                item = QTableWidgetItem(value)
-                if col:
+                item = money_item(value) if col in (2, 3) else QTableWidgetItem(value)
+                if col == 1:
                     item.setTextAlignment(Qt.AlignCenter)
                 self.stats_month_table.setItem(row, col, item)
 
@@ -2630,8 +2675,8 @@ class MainWindow(QMainWindow):
                 money(line["refund_cents"]), money(line["final_amount_cents"]),
             )
             for col, value in enumerate(values):
-                item = QTableWidgetItem(value)
-                if col in (0, 1, 4, 5, 6, 7):
+                item = money_item(value) if col in (5, 6, 7) else QTableWidgetItem(value)
+                if col in (0, 1, 4):
                     item.setTextAlignment(Qt.AlignCenter)
                 self.stats_detail_table.setItem(row_index, col, item)
         detail_total = sum(x["final_amount_cents"] for x in details)
@@ -2869,7 +2914,7 @@ class MainWindow(QMainWindow):
             status_item.setTextAlignment(Qt.AlignCenter)
             if not package["enabled"]:
                 for widget_item in (name_item, summary_item, status_item):
-                    widget_item.setForeground(QColor("#9aa4b2"))
+                    widget_item.setForeground(QColor(TEXT_DISABLED))
             self.package_table.setItem(row, 0, name_item)
             self.package_table.setItem(row, 1, summary_item)
             self.package_table.setItem(row, 2, status_item)
@@ -3059,7 +3104,7 @@ class MainWindow(QMainWindow):
             self.price_table.setCellWidget(row, 2, quantity)
             self.price_table.setCellWidget(row, 3, refund)
             self.price_table.setCellWidget(row, 4, final)
-            disabled_color = QColor("#9aa4b2")
+            disabled_color = QColor(TEXT_DISABLED)
             # 停用状态优先于"模板固定"：否则固定项目停用后状态列仍写着"模板固定"，
             # 用户看不出到底停没停。
             if not item["enabled"]:

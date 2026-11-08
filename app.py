@@ -18,8 +18,12 @@ def resource_path(relative):
     return base / relative
 
 
-# 主题：方案B · 藏蓝账簿（2026-11-04 定稿）
+# 主题：方案B · 藏蓝账簿 / v2 精修（2026-11-08）
 # 设计取向：冷纸白底 + 白色圆角卡片 + 深藏蓝侧栏 + 铜金单一强调 + 深藏蓝大数字。
+# v2 只做参数级精修，不换色、不换导航：控件命中区 30px（主按钮 36px）、
+# 行高统一 34px、金额等宽右对齐、状态色与品牌色分离。
+# 色值与尺寸的唯一真源见 artifacts/UI方案/v2-藏蓝精修/theme.tokens.json，
+# 由 tools/build_qss.py 校验本段与 token 是否漂移。
 # 铜金只出现在侧栏选中态；其余一律中性，状态色（待查/一致/拒收）与品牌色分离。
 STYLE = """
 QWidget { font-family: "Microsoft YaHei", "微软雅黑"; font-size: 14px; color: #0F1B2B; }
@@ -51,7 +55,7 @@ QLabel#loginWelcomeSub { color: #5E6C80; font-size: 13px; }
 QLabel#loginFieldLabel { color: #46586E; font-size: 13px; font-weight: 600; }
 QLabel#loginHintBox { background: #F6F8FB; border: 1px solid #E1E7EF; border-radius: 8px; padding: 10px 12px; color: #5E6C80; font-size: 12px; }
 QLabel#loginFootNote { color: #5E6C80; font-size: 12px; }
-QPushButton#loginButton { background: #26578B; color: #FFFFFF; border: 0; border-radius: 8px; padding: 11px 0; min-height: 24px; font-size: 15px; font-weight: 700; }
+QPushButton#loginButton { background: #26578B; color: #FFFFFF; border: 0; border-radius: 8px; padding: 11px 0; min-height: 36px; font-size: 15px; font-weight: 700; }
 QPushButton#loginButton:hover { background: #1B4368; }
 QPushButton#loginButton:pressed { background: #16283F; }
 QPushButton#loginQuietButton { background: transparent; border: 0; color: #5E6C80; font-size: 13px; padding: 4px 6px; }
@@ -65,11 +69,11 @@ QPushButton#fullscreenButton:hover { background: #EDF3F9; border-color: #9ABAD6;
 QDialog#fullscreenDialog { background: #F3F6FA; }
 QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; border: 0; }
 QScrollArea#pageScroll > QWidget > QWidget { background: transparent; }
-QLineEdit, QComboBox, QDateEdit, QSpinBox, QDoubleSpinBox { background: #FFFFFF; border: 1px solid #C8D2E0; border-radius: 8px; padding: 6px 10px; min-height: 22px; selection-background-color: #26578B; }
+QLineEdit, QComboBox, QDateEdit, QSpinBox, QDoubleSpinBox { background: #FFFFFF; border: 1px solid #C8D2E0; border-radius: 8px; padding: 8px 12px; min-height: 30px; selection-background-color: #26578B; }
 QLineEdit:focus, QComboBox:focus, QDateEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus { border: 1px solid #26578B; }
-QPushButton { background: #FFFFFF; border: 1px solid #C8D2E0; border-radius: 8px; padding: 8px 16px; min-height: 22px; font-weight: 600; color: #22344B; }
+QPushButton { background: #FFFFFF; border: 1px solid #C8D2E0; border-radius: 8px; padding: 10px 18px; min-height: 30px; font-weight: 600; color: #22344B; }
 QPushButton:hover { background: #F6F9FD; border-color: #B9C6D6; }
-QPushButton#primaryButton { background: #26578B; color: #FFFFFF; border: 1px solid #26578B; }
+QPushButton#primaryButton { background: #26578B; color: #FFFFFF; border: 1px solid #26578B; min-height: 36px; }
 QPushButton#primaryButton:hover { background: #1B4368; }
 QPushButton#dangerButton { color: #A32A22; border-color: #E4C8C4; }
 QPushButton#dangerButton:hover { background: #FBEDEB; }
@@ -142,10 +146,15 @@ def main():
     diagnostics.log_event("登录成功 账户=%s 管理员=%s",
                           login.user["name"], bool(login.user.get("is_admin")))
     window = MainWindow(db, login.user)
-    # 矮屏（如 1366×768、1080p@125% 缩放）直接最大化，换取可用高度
+    # 矮屏（如 1366×768、1080p@125% 缩放）直接最大化，换取可用高度。
+    # v2：不再写死 820，改按「窗口最小高度 + 标题栏/任务栏余量」判断。
+    # 当前布局 minimumSizeHint 实测约 784px，+80 余量 = 864；
+    # 1600×900@100% 的可用高度约 860 也会触发最大化，底部合计条不会再被截掉。
     screen = app.primaryScreen()
     available = screen.availableGeometry() if screen else None
-    if available and available.height() <= 820:
+    chrome = 80
+    needed = window.minimumSizeHint().height() + chrome
+    if available and available.height() <= needed:
         window.showMaximized()
     else:
         window.show()

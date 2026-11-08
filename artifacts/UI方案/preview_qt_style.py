@@ -140,7 +140,9 @@ def main() -> int:
     primary = win.findChildren(QPushButton, "primaryButton")
     if primary:
         img = primary[0].grab().toImage()
-        p = img.pixelColor(img.width() // 2, img.height() // 2)
+        # v2 把按钮加高后，正中心会落在文字的抗锯齿像素上（取到文字与底色混合的
+        # 浅蓝灰），不能代表按钮底色。取左侧内边距处的纯色区域。
+        p = img.pixelColor(6, img.height() // 2)
         ok = close_enough(p, "#26578B", tol=14)
         print(f"主按钮底色        {p.name()}  期望 #26578B  {'OK' if ok else '不符'}")
         if not ok:

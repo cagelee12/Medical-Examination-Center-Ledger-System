@@ -3,7 +3,7 @@
     "name": "藏蓝账簿 · v2 精修",
     "version": "2.0.0-proposal",
     "date": "2026-11-08",
-    "status": "方案稿，未接入产品代码",
+    "status": "已落地：v1.11.2（2026-11-08）",
     "source_of_truth": "本文件是 Design Token 的唯一真源；QSS 与 HTML 设计稿都由它派生，不允许再在代码里写死色值",
     "based_on": "app.py STYLE（v1.11.1 实际实现）与 artifacts/UI方案/方案B-藏蓝/落地规格.md",
     "color_mode": "sRGB，屏幕显示专用，不用于印刷"
@@ -31,6 +31,8 @@
       "line": "#E1E7EF",
       "line_soft": "#EDF1F6",
       "line_strong": "#C8D2E0",
+      "line_badge": "#CFE0EF",
+      "hover_bg": "#EEF4FA",
       "text_primary": "#0F1B2B",
       "text_secondary": "#46586E",
       "text_tertiary": "#5E6C80",
@@ -77,22 +79,23 @@
   "border": { "width": 1, "focus_width": 1, "style": "solid" },
   "component": {
     "button": {
-      "current": { "min_height": 22, "padding": "8px 16px", "font_size": 14 },
+      "current": { "min_height": 30, "padding": "10px 18px", "font_size": 14 },
       "proposed": { "min_height": 30, "padding": "10px 18px", "font_size": 14 },
       "primary_min_height": 36,
-      "reason": "45-55 岁前台，22px 命中区偏小；30px 通用按钮 / 36px 主按钮"
+      "reason": "45-55 岁前台，原 22px 命中区偏小；v2 已落地 30px 通用 / 36px 主按钮"
     },
     "input": {
-      "current": { "min_height": 22, "padding": "6px 10px", "radius": 8 },
+      "current": { "min_height": 30, "padding": "8px 12px", "radius": 8 },
       "proposed": { "min_height": 30, "padding": "8px 12px", "radius": 8 },
       "focus_border": "#26578B"
     },
     "table": {
-      "current_row_heights": [30, 34, 36, 40],
+      "current_row_heights": [34],
       "proposed_row_height": 34,
+      "status": "v2 已统一，8 处 setDefaultSectionSize 全部引用 TABLE_ROW_HEIGHT 常量",
       "header_padding": "9px 6px",
       "target_visible_rows": 15,
-      "reason": "同一软件里 30/34/36/40 四套行高并存，视觉节奏不统一"
+      "reason": "原 30/34/36/40 四套行高并存、节奏散，v2 统一为 34px 且一屏仍可见 15 行"
     },
     "card": { "padding": "18px 20px", "radius": 14, "border": "1px solid #E1E7EF" },
     "nav": { "width": 212, "button_min_height": 44, "selected_left_bar": 3 }

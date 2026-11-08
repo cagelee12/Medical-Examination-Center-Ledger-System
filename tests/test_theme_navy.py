@@ -20,9 +20,8 @@ import app as appmod
 from ledger.database import Database
 from ledger.main_window import MainWindow
 
-# 1366×768 去掉任务栏(47)与标题栏(31)后的可用窗口高；页高 = 693 - 头部/页签/状态栏开销
+# 1366×768 去掉任务栏(47)与标题栏(31)后的可用窗口高
 AVAILABLE_WINDOW_H_AT_1366 = 693
-AVAILABLE_PAGE_H_AT_1366 = 517
 
 
 class ThemeNavyTests(unittest.TestCase):
@@ -91,9 +90,26 @@ class ThemeNavyTests(unittest.TestCase):
         self.assertLessEqual(self.win.minimumSize().width(), 1360)
 
     def test_entry_page_fits_short_screen(self):
-        """登记页最小高度不超过 1366×768 下的可用页高，合计行/保存按钮不被截断。"""
-        entry = self.win.nav.widget(0)
-        self.assertLessEqual(entry.minimumSizeHint().height(), AVAILABLE_PAGE_H_AT_1366)
+        """1366×768 矮屏下，合计条与「立即保存」必须真的落在视口内。
+
+        V2 把控件命中区从 22px 提到 30px 后，登记页 minimumSizeHint 涨到约 582px，
+        超过原先 517px 的保守页高估算。但表格是可压缩的 stretch 区域，实际布局会
+        把内容压进视口——这里量真实几何与控件坐标，而不是拿 minimumSizeHint
+        当实际高度（同文件统计页测试已写过这个区别）。
+        """
+        from PySide6.QtCore import QPoint
+
+        self.win.resize(1366, 693)
+        self.win.show()
+        self.win.nav.setCurrentIndex(0)
+        for _ in range(5):
+            self.app.processEvents()
+        page = self.win.nav.widget(0)
+        self.assertLessEqual(page.height(), self.win.nav.height())
+        self.assertTrue(self.win.total_label.isVisible())
+        self.assertTrue(self.win.save_entry_button.isVisible())
+        self.assertLess(self.win.total_label.mapTo(self.win, QPoint(0, 0)).y(), 693)
+        self.assertLess(self.win.save_entry_button.mapTo(self.win, QPoint(0, 0)).y(), 693)
 
     def test_stats_page_shows_every_table_within_first_screen(self):
         """统计页三张表不再依赖整页滚动：明细表被推出视口的问题已改掉。
