@@ -52,6 +52,9 @@ v1.0 登记/查询/导出/备份 → v1.1 自动保存+自定义项目/类型 �
 - **v1.11 起全量 discover 从 199s 涨到 ~330s**：逐模块计时总和仅 ~110s，减速全在模块切换空档（permissions→price_page_fixes 有 185s、package_tools→packages 57s），疑为跨模块存活控件的 repolish/GC，未解决。另有 250ms 防抖定时器在 tearDown 后触发打 sqlite traceback 的脏日志问题（测试模块 tearDown 应停 `_query/_stats_refresh_timer`）。
 - **测试断言控件 isVisible 前先切到它所在的栏目**：v1.11 拆页后套餐表搬到独立栏，旧测试停在价格页断言提示可见性必失败。
 - **有自动保存时不能用 `current_record_id is None` 判断「新建」**：500ms 防抖会先把记录落库赋值，用户点「立即保存」就被当成修改已有记录 → 不弹框不清空（v1.11.1 修）。用 `entry_is_new_session` 会话标记：`new_record()` 置真、`_open_record()` 置假。测试也必须模拟自动保存定时器，直接调 `manual_save_record()` 覆盖不到。
+- **本机 `.venv/Scripts/python.exe` 是启动器**：`Popen.pid` ≠ 子进程 `os.getpid()`。按 PID 杀进程只杀到启动器，真正的解释器会继续写库；必须 `taskkill /PID x /T /F` 按进程树杀并用 `tasklist /FI "PID eq N" /NH` 验证。taskkill 中文输出是 GBK，`subprocess.run(text=True)` 会抛 UnicodeDecodeError，要 `encoding="gbk", errors="replace"`。
+- **ctypes 采进程资源**：Windows 必须显式设 `GetCurrentProcess.restype=c_void_p` + `GetProcessTimes/GetProcessMemoryInfo.argtypes`，否则 64 位句柄被截成 c_int。判断进程存活别用 OpenProcess（残留句柄会误判存活），用 tasklist。
+- **QLockFile 两种残留路径**：真实强杀 → OS 释放句柄，立即可取锁；伪造「持有者为已退出进程」的残留锁文件 → 30s stale 后才接管（实测 31s）。使用说明写的「30 秒自动接管」只对应后者。
 
 ## 五、交付决策（用户拍板，长期有效）
 
@@ -68,4 +71,5 @@ v1.0 登记/查询/导出/备份 → v1.1 自动保存+自定义项目/类型 �
 - 旧包：`dist/体检中心台账_v195_bak/`、`dist/体检中心台账_v196_bak/`（各 132MB，确认后可删）。
 - 关键文档：`README.md`（构建/测试/打包/发布检查单）、`CHANGELOG.md`、`artifacts/v1.10.0-整改说明.md`、`artifacts/交付标准评估-v1.9.6.md`、`artifacts/UI方案/方案B-藏蓝/落地规格.md`、`packaging/使用说明.txt`、`packaging/codesign/README.md`。
 - 使用手册（PPT）：`artifacts/手册/体检中心台账-使用手册/`（**v1.11.1 版，20 页 5 章**，DESIGN.md + slides + 7 张 2 倍实机截图）。改版重跑 `artifacts/手册/capture_manual_shots.py` 重拍截图即可；旧版归档 `artifacts/手册/归档/使用手册-v1.10.0/`。
+- 压测：`tools/stress_test.py`（隔离副本库，S1 真实连续 / S2 高频 / S2b 界面 / S3 并发 / S4 高峰 / S5 中断恢复）+ `tools/stress_report.py`（由 raw.json 自动出报告）。正式结果 `artifacts/压力测试/run-20261106-160227/`：6600 次操作、0 错误 0 卡死、五口径全一致，3 项提示级性能长尾。冒烟运行与 work/ 已由 .gitignore 排除。
 - 验证脚本：`artifacts/UI方案/preview_qt_style.py`（真实 Qt 渲染 + 颜色取样自检）、`shoot_resolutions.py`（三档分辨率）、`tools/scenario_test.py`（77 步场景）、`tools/audit_independent.py`（独立复核 20 项）、`tools/verify_books.py`。
