@@ -33,6 +33,15 @@
   （`tools/` 下另有 22 项历史告警，属既有脚本，不在本项目的常规检查范围内）。
   `tools/build_qss.py --check` 通过；`preview_qt_style.py` 取色自检全部通过；`shoot_resolutions.py` 三档分辨率均按请求尺寸渲染。
 
+### 交付（用户决定：只签名，不做加密加壳）
+
+- 新增 `tools/sign_exe_winapi.py`：用 Win32 `CryptUIWizDigitalSign` 写入 Authenticode 签名，
+  证书取自 `CurrentUser\My` 的 `CN=李刻勤, O=体检中心, C=CN`，私钥不导出。
+- 新增 `tools/verify_signature.py`：读 PE 证书表 + `WinVerifyTrust` 校验；实测
+  `0x800B0109 CERT_E_UNTRUSTEDROOT`（自签名根不受信任，签名与哈希有效，属预期）。
+- `dist/体检中心台账-v1.11.2.rar`（278 项、44.8MB、顶层单目录）已生成；从包内解出的 exe 已再次验签。
+- 原 `packaging/sign_exe.ps1` 仍可用，两条路径写入同一张 PE 证书表，不会叠加签名。
+
 ### 说明
 
 - V2 设计稿里的「状态」列未替换现有的「录入人」列：后者承载追加权限归属，删掉会丢信息。状态三色用于现有差额提示与状态常量，未改表格列结构。

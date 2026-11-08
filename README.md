@@ -108,7 +108,12 @@ PYTHONPATH="E:/workbody data/记账软件开发" .venv/Scripts/python.exe -m PyI
 # 校验版本资源 → 签入 → 替换
 powershell -ExecutionPolicy Bypass -File packaging\sign_exe.ps1 -ExePath "dist_v110\体检中心台账\体检中心台账.exe"
 cp packaging/使用说明.txt "dist_v110/体检中心台账/"
+cp accounts_seed.json "dist_v110/体检中心台账/"
 mv dist/体检中心台账 dist/体检中心台账_旧版备份 && mv dist_v110/体检中心台账 dist/
+
+# 无脚本宿主环境时的等价路径（纯 Win32 CryptoAPI，私钥不导出）
+.venv/Scripts/python.exe tools/sign_exe_winapi.py --exe "dist/体检中心台账/体检中心台账.exe"
+.venv/Scripts/python.exe tools/verify_signature.py --exe "dist/体检中心台账/体检中心台账.exe"
 ```
 
 打包后必查：
