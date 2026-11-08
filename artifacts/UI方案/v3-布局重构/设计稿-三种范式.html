@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>体检中心台账 · 三种界面范式（可切换原型）</title>
+<style>
+:root{
+  --pri:#26578B; --pri-dark:#1B4368; --ink:#16283F; --gold:#B98E4E;
+  --paper:#F3F6FA; --surface:#FFFFFF; --head:#F6F8FB;
+  --line:#E1E7EF; --line-2:#EDF1F6; --line-strong:#C8D2E0;
+  --t1:#0F1B2B; --t2:#46586E; --t3:#5E6C80;
+  --pending:#A9640A; --pending-bg:#FBF2E1; --ok:#16724A; --ok-bg:#E8F5EE; --danger:#A32A22;
+  --font-ui:"Microsoft YaHei","微软雅黑","PingFang SC",sans-serif;
+  --font-num:"Bahnschrift","Consolas",monospace;
+}
+*{box-sizing:border-box;}
+body{margin:0;background:#E7ECF4;font-family:var(--font-ui);color:var(--t1);-webkit-font-smoothing:antialiased;}
+.bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 22px;background:#0E1E33;color:#C7D6E7;font-size:12.5px;}
+.bar b{color:#fff;font-size:14px;}
+.bar span{color:#8FA3B8;border:1px solid #2A3E58;border-radius:20px;padding:2px 9px;font-size:11.5px;}
+.bar .right{margin-left:auto;color:#8FA3B8;}
+.wrap{max-width:1400px;margin:18px auto 40px;padding:0 18px;}
+.switch{display:flex;align-items:center;gap:0;margin:0 0 14px;background:#fff;border:1px solid var(--line-strong);border-radius:6px;padding:4px;width:max-content;}
+.switch button{border:0;background:transparent;font-family:var(--font-ui);font-size:13px;color:var(--t2);padding:8px 18px;border-radius:4px;cursor:pointer;}
+.switch button.on{background:var(--pri);color:#fff;font-weight:600;}
+.hint{font-size:12.5px;color:var(--t3);margin:0 0 14px;line-height:1.7;}
+.panel{display:none;}
+.panel.on{display:block;}
+.app{background:var(--paper);border:1px solid var(--line-strong);border-radius:8px;overflow:hidden;min-height:560px;}
+.mono{font-family:var(--font-num);font-variant-numeric:tabular-nums;}
+
+/* C：顶部标签 + 工具栏 */
+.c-top{display:flex;align-items:stretch;background:var(--ink);color:#B7C8DC;min-height:48px;}
+.c-tabs{display:flex;flex:1;}
+.c-tab{display:flex;align-items:center;padding:0 18px;font-size:13.5px;border-bottom:3px solid transparent;}
+.c-tab.on{color:#fff;border-bottom-color:var(--gold);background:rgba(255,255,255,.06);font-weight:600;}
+.c-user{display:flex;align-items:center;padding:0 18px;font-size:12.5px;color:#7E94AE;}
+.c-toolbar{display:flex;align-items:center;gap:8px;background:#fff;border-bottom:1px solid var(--line);padding:8px 16px;}
+.tbtn{height:28px;padding:0 12px;border:1px solid var(--line-strong);border-radius:4px;background:#fff;color:var(--t2);font-size:12.5px;display:inline-flex;align-items:center;gap:7px;}
+.tbtn::before{content:"";width:8px;height:8px;border:1.5px solid currentColor;border-radius:1px;display:block;}
+.tbtn.primary{background:var(--pri);border-color:var(--pri);color:#fff;}
+.tbtn.primary::before{background:#fff;border-color:#fff;}
+.c-toolbar .sp{flex:1;}
+.c-body{padding:16px;}
+.c-block{background:#fff;border:1px solid var(--line);border-radius:4px;padding:14px 16px;margin-bottom:12px;}
+.c-block h4{margin:0 0 12px;font-size:14px;font-weight:700;border-left:3px solid var(--pri);padding-left:9px;}
+.seg{display:flex;border:1px solid var(--line-strong);border-radius:4px;overflow:hidden;width:max-content;margin-bottom:14px;}
+.seg button{border:0;border-right:1px solid var(--line-strong);background:#fff;color:var(--t2);font-size:12.5px;padding:7px 16px;font-family:var(--font-ui);}
+.seg button:last-child{border-right:0;}
+.seg button.on{background:var(--pri);color:#fff;font-weight:600;}
+.fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;}
+.f label{display:block;font-size:12px;color:var(--t2);font-weight:600;margin-bottom:5px;}
+.f .uinput{height:30px;border:0;border-bottom:1px solid var(--line-strong);font-size:13.5px;display:flex;align-items:center;color:var(--t1);}
+.f .uinput.focus{border-bottom:2px solid var(--pri);}
+table{width:100%;border-collapse:collapse;font-size:13.5px;}
+th{text-align:left;font-size:12.5px;color:var(--t2);font-weight:700;padding:8px 9px;border-bottom:2px solid var(--pri);}
+th.r,td.r{text-align:right;}
+td{padding:0 9px;height:34px;border-bottom:1px solid var(--line-2);}
+td.r{font-family:var(--font-num);font-variant-numeric:tabular-nums;}
+.tag{font-size:11.5px;padding:2px 9px;border-radius:11px;font-weight:600;}
+.tag.ok{color:var(--ok);background:var(--ok-bg);}
+.tag.pending{color:var(--pending);background:var(--pending-bg);}
+.c-total{display:flex;justify-content:flex-end;align-items:center;gap:12px;margin-top:12px;padding:10px 14px;background:#EDF3F9;border-radius:4px;}
+.c-total b{font-size:22px;color:var(--ink);font-family:var(--font-num);}
+.c-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:12px;}
+.btn4{height:32px;padding:0 18px;border-radius:4px;font-size:13.5px;font-family:var(--font-ui);border:1px solid var(--line-strong);background:#fff;color:var(--t2);}
+.btn4.primary{background:var(--pri);border-color:var(--pri);color:#fff;font-weight:600;}
+.btn4.text{background:transparent;border:0;color:var(--danger);text-decoration:underline;}
+
+/* A：工作台 */
+.a-top{display:flex;align-items:center;gap:14px;background:var(--ink);color:#fff;padding:12px 18px;font-size:13.5px;}
+.a-top .sp{flex:1;}
+.a-top .big{height:38px;padding:0 20px;border-radius:6px;background:var(--pri);border:0;color:#fff;font-size:13.5px;font-weight:600;font-family:var(--font-ui);}
+.a-body{padding:16px;display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:14px;}
+.kpis{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,1fr);gap:12px;}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:8px;padding:14px 16px;}
+.kpi span{display:block;font-size:12px;color:var(--t2);}
+.kpi b{display:block;font-size:26px;color:var(--ink);font-family:var(--font-num);margin-top:6px;}
+.kpi.warn b{color:var(--pending);}
+.a-card{background:#fff;border:1px solid var(--line);border-radius:8px;padding:14px 16px;}
+.a-card h4{margin:0 0 10px;font-size:14px;}
+.a-row{display:flex;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid var(--line-2);font-size:13px;}
+.a-row .sp{flex:1;}
+.a-row .dot{width:8px;height:8px;border-radius:50%;background:var(--pri);}
+.a-row .dot.w{background:var(--pending);}
+.a-big{display:block;width:100%;height:48px;margin-top:12px;border:0;border-radius:8px;background:var(--pri);color:#fff;font-size:15px;font-weight:600;font-family:var(--font-ui);}
+
+/* B：主从三栏 */
+.b-top{display:flex;gap:6px;background:#fff;border-bottom:1px solid var(--line);padding:8px 12px;}
+.b-top span{width:30px;height:30px;border:1px solid var(--line-strong);border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--t2);}
+.b-top .sp{flex:1;border:0;}
+.b-body{display:grid;grid-template-columns:230px minmax(0,1fr) 320px;min-height:440px;}
+.b-col{padding:14px;border-right:1px solid var(--line);background:#fff;}
+.b-col:last-child{border-right:0;background:#FBFCFE;}
+.b-col h4{margin:0 0 10px;font-size:13px;color:var(--t2);}
+.b-item{padding:9px 10px;border-radius:4px;font-size:12.5px;margin-bottom:4px;}
+.b-item.on{background:#EDF3F9;color:var(--pri-dark);font-weight:600;}
+.b-field{margin-bottom:12px;}
+.b-field label{display:block;font-size:12px;color:var(--t2);margin-bottom:4px;}
+.b-field .uinput{height:30px;border:0;border-bottom:1px solid var(--line-strong);font-size:13px;display:flex;align-items:center;}
+.b-bottom{display:flex;justify-content:flex-end;gap:8px;background:#fff;border-top:1px solid var(--line);padding:10px 14px;}
+.b-bottom button{height:30px;padding:0 14px;border:1px solid var(--line-strong);border-radius:4px;background:#fff;font-size:12.5px;font-family:var(--font-ui);}
+.b-bottom button.primary{background:var(--pri);border-color:var(--pri);color:#fff;}
+
+/* 底部控件对照 */
+.specbox{margin-top:20px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:16px 18px;}
+.specbox h3{margin:0 0 12px;font-size:15px;}
+.compare{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+.compare .col{background:#F6F8FB;border-radius:6px;padding:12px 14px;}
+.compare h4{margin:0 0 10px;font-size:13px;color:var(--t2);}
+.line{display:flex;align-items:center;gap:10px;margin-bottom:9px;font-size:12.5px;color:var(--t2);}
+.line em{font-style:normal;width:92px;color:var(--t3);}
+.chip{display:inline-flex;align-items:center;justify-content:center;border-radius:8px;border:1px solid var(--line-strong);background:#fff;padding:0 14px;height:24px;font-size:12px;color:var(--t3);}
+.chip.old-main{background:var(--pri);color:#fff;border-color:var(--pri);}
+.chip.new{border-radius:4px;height:32px;padding:0 18px;color:var(--t2);}
+.chip.new-main{background:var(--pri);color:#fff;border-radius:4px;height:32px;border-color:var(--pri);}
+.chip.segdemo{border-radius:0;height:30px;border-right:0;}
+.chip.segdemo.on{background:var(--pri);color:#fff;border-color:var(--pri);}
+.uin{height:30px;border:1px solid var(--line-strong);border-radius:8px;display:flex;align-items:center;padding:0 10px;font-size:12px;color:var(--t3);background:#fff;}
+.uin.under{border:0;border-bottom:1px solid var(--line-strong);border-radius:0;}
+.uin.under.focus{border-bottom:2px solid var(--pri);color:var(--t1);}
+.foot{margin-top:18px;color:var(--t3);font-size:12px;line-height:1.9;border-top:1px solid #D8E2EE;padding-top:14px;}
+@media(max-width:1100px){.a-body,.b-body,.compare{grid-template-columns:1fr;}.kpis{grid-template-columns:repeat(2,1fr);}.c-tabs{overflow-x:auto;}.fields{grid-template-columns:repeat(2,1fr);}}
+</style>
+</head>
+<body>
+<div class="bar">
+  <b>体检中心台账 · 界面范式原型</b>
+  <span>不是换色 · 换导航、按钮、表单与信息架构</span>
+  <span>同一业务场景：登记一笔台账</span>
+  <span class="right">静态视觉对照 · 未改动产品代码</span>
+</div>
+
+<div class="wrap">
+  <div class="switch">
+    <button data-p="a">A 工作台仪表盘</button>
+    <button data-p="b">B 主从三栏</button>
+    <button data-p="c" class="on">C 顶部标签 + 工具栏（推荐）</button>
+  </div>
+  <p class="hint">点上方切换。三套用的是同一份业务数据，差异在布局骨架与控件语言；推荐 C 是因为它唯一不牺牲"一屏 15 行明细"，还让表格多出 212px 宽度。</p>
+
+  <div class="panel" id="p-a">
+    <div class="app">
+      <div class="a-top"><b>体检中心台账</b><span>工作台 · 2026-11-08</span><span class="sp"></span><span>李刻勤</span><button class="big">＋ 新登记</button></div>
+      <div class="a-body">
+        <div class="kpis">
+          <div class="kpi"><span>今日登记</span><b class="mono">32</b></div>
+          <div class="kpi"><span>今日返款</span><b class="mono">12,480.00</b></div>
+          <div class="kpi warn"><span>待查记录</span><b class="mono">2</b></div>
+          <div class="kpi"><span>最近备份</span><b class="mono" style="font-size:19px">08:30</b></div>
+        </div>
+        <div class="a-card">
+          <h4>今日待办与最近记录</h4>
+          <div class="a-row"><span class="dot w"></span><span>张双彩 · 核磁返款待核</span><span class="sp"></span><span style="color:#A9640A">待查</span></div>
+          <div class="a-row"><span class="dot"></span><span>王梦 · 单位刷卡 3 笔</span><span class="sp"></span><span>10:42</span></div>
+          <div class="a-row"><span class="dot"></span><span>贺天福 · 钱条 2 笔</span><span class="sp"></span><span>10:15</span></div>
+          <div class="a-row"><span class="dot"></span><span>李刻勤 · 套餐套用 1 笔</span><span class="sp"></span><span>09:58</span></div>
+          <div class="a-row"><span class="dot"></span><span>张双彩 · 健康证套餐 4 笔</span><span class="sp"></span><span>09:31</span></div>
+        </div>
+        <div class="a-card">
+          <h4>快速登记</h4>
+          <div class="b-field"><label>姓名</label><div class="uinput">张双彩</div></div>
+          <div class="b-field"><label>单位</label><div class="uinput">郑州工业技师学院</div></div>
+          <div class="b-field"><label>套餐</label><div class="uinput">健康证套餐</div></div>
+          <button class="a-big">保存并录下一笔</button>
+          <p style="font-size:12px;color:#5E6C80;line-height:1.7">KPI 卡占掉约 220px，表格只剩约 8 行；连续录入时效率下降。</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel" id="p-b">
+    <div class="app">
+      <div class="b-top"><span>账</span><span>查</span><span>统</span><span>价</span><span>套</span><span>数</span><span class="sp"></span><span style="width:auto;padding:0 10px">李刻勤</span></div>
+      <div class="b-body">
+        <div class="b-col">
+          <h4>最近记录</h4>
+          <div class="b-item on">张双彩 · 单位刷卡</div>
+          <div class="b-item">王梦 · 钱条</div>
+          <div class="b-item">贺天福 · 采越健康</div>
+          <div class="b-item">李刻勤 · 下午前台</div>
+          <div class="b-item">陈国庆 · 单位刷卡</div>
+        </div>
+        <div class="b-col">
+          <h4>详情 · 编辑</h4>
+          <div class="b-field"><label>日期</label><div class="uinput">2026-11-08</div></div>
+          <div class="b-field"><label>姓名</label><div class="uinput">张双彩</div></div>
+          <div class="b-field"><label>单位</label><div class="uinput">郑州工业技师学院</div></div>
+          <div class="b-field"><label>台账类型</label><div class="uinput">单位刷卡</div></div>
+          <div class="b-field"><label>套餐模板</label><div class="uinput">健康证套餐</div></div>
+          <p style="font-size:12px;color:#5E6C80;line-height:1.7">列表—详情联动需要新的状态机；三栏在 1366 宽下每栏不足 400px。</p>
+        </div>
+        <div class="b-col">
+          <h4>明细与合计</h4>
+          <table><thead><tr><th>项目</th><th class="r">数量</th><th class="r">折后</th></tr></thead>
+          <tbody><tr><td>化验</td><td class="r">1</td><td class="r">33.90</td></tr><tr><td>彩超</td><td class="r">2</td><td class="r">70.20</td></tr><tr><td>核磁</td><td class="r">1</td><td class="r">45.40</td></tr></tbody></table>
+          <div class="c-total" style="margin-top:14px"><span style="font-size:12.5px;color:#46586E">合计返款</span><b>149.50</b></div>
+        </div>
+      </div>
+      <div class="b-bottom"><button>删除</button><button>追加项目</button><button class="primary">保存</button></div>
+    </div>
+  </div>
+
+  <div class="panel on" id="p-c">
+    <div class="app">
+      <div class="c-top">
+        <div class="c-tabs">
+          <div class="c-tab on">台账登记</div><div class="c-tab">记录查询</div><div class="c-tab">统计</div>
+          <div class="c-tab">价格与项目设置</div><div class="c-tab">套餐模板</div><div class="c-tab">数据管理</div>
+        </div>
+        <div class="c-user">李刻勤 · 数据已保存</div>
+      </div>
+      <div class="c-toolbar">
+        <button class="tbtn primary">新增</button><button class="tbtn">保存</button><button class="tbtn">导出</button>
+        <button class="tbtn">全屏查看</button><span class="sp"></span>
+        <button class="tbtn" style="border:0;color:#A32A22">删除本条</button>
+      </div>
+      <div class="c-body">
+        <div class="c-block">
+          <h4>台账类型</h4>
+          <div class="seg"><button class="on">单位刷卡</button><button>钱条</button><button>禾连</button><button>采越健康</button><button>下午前台</button></div>
+          <div class="fields">
+            <div class="f"><label>套餐模板</label><div class="uinput">健康证套餐（可拼音检索）</div></div>
+            <div class="f"><label>日期</label><div class="uinput">2026-11-08</div></div>
+            <div class="f"><label>姓名</label><div class="uinput focus">张双彩</div></div>
+            <div class="f"><label>单位</label><div class="uinput">郑州工业技师学院</div></div>
+          </div>
+        </div>
+        <div class="c-block">
+          <h4>项目明细</h4>
+          <table>
+            <thead><tr><th style="width:28%">项目</th><th class="r" style="width:12%">数量</th><th class="r" style="width:18%">收费单价</th><th class="r" style="width:18%">每份返款</th><th class="r" style="width:14%">折后金额</th><th style="width:10%">状态</th></tr></thead>
+            <tbody>
+              <tr><td>化验</td><td class="r">1</td><td class="r">113.00</td><td class="r">33.90</td><td class="r">33.90</td><td><span class="tag ok">已核对</span></td></tr>
+              <tr><td>彩超</td><td class="r">2</td><td class="r">351.00</td><td class="r">35.10</td><td class="r">70.20</td><td><span class="tag ok">已核对</span></td></tr>
+              <tr><td>核磁</td><td class="r">1</td><td class="r">454.00</td><td class="r">45.40</td><td class="r">45.40</td><td><span class="tag pending">待查</span></td></tr>
+              <tr><td>DR</td><td class="r">1</td><td class="r">0.00</td><td class="r">0.00</td><td class="r">0.00</td><td><span class="tag pending">待核</span></td></tr>
+            </tbody>
+          </table>
+          <div class="c-total"><span style="font-size:12.5px;color:#46586E">合计返款</span><b>149.50</b><span style="font-size:12.5px;color:#46586E">元</span></div>
+          <div class="c-actions"><button class="btn4 text">清空</button><button class="btn4">追加项目</button><button class="btn4 primary">立即保存</button></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="specbox">
+    <h3>控件语言对照：现状 → 范式 C</h3>
+    <div class="compare">
+      <div class="col">
+        <h4>现状（v1.11.1）</h4>
+        <div class="line"><em>主按钮</em><span class="chip old-main">立即保存</span><span>圆角 8px / 22px 高</span></div>
+        <div class="line"><em>台账类型</em><span class="chip">下拉框 5 项</span><span>要展开才看得见</span></div>
+        <div class="line"><em>输入框</em><span class="uin">四边框 + 圆角 8px</span></div>
+        <div class="line"><em>导航</em><span class="chip">左侧 212px 深蓝栏</span></div>
+        <div class="line"><em>表头</em><span class="chip">浅灰底 + 1px 线</span></div>
+      </div>
+      <div class="col">
+        <h4>范式 C</h4>
+        <div class="line"><em>主按钮</em><span class="chip new-main">立即保存</span><span>圆角 4px / 32px 高</span></div>
+        <div class="line"><em>台账类型</em><span class="chip segdemo on">单位刷卡</span><span class="chip segdemo">钱条</span><span class="chip segdemo">禾连</span></div>
+        <div class="line"><em>输入框</em><span class="uin under focus">仅底边，focus 2px 藏蓝</span></div>
+        <div class="line"><em>导航</em><span class="chip">顶部 48px 横标签</span><span>表格多 212px</span></div>
+        <div class="line"><em>表头</em><span class="chip">无底色 + 2px 藏蓝线</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="foot">
+    三种范式均为静态视觉对照，不代表 Qt 实际渲染；真实效果以 preview_qt_style.py 取色与 shoot_resolutions.py 三档截图为准。<br>
+    配色沿用藏蓝（本轮换的是骨架与控件语言）；金额口径、权限、自动保存、查重逻辑一律不动。<br>
+    字体使用 Windows 系统字体，不打包、不内嵌；工具栏图标占位为几何形状，正式实现建议用矢量形状而非图标字体，避免授权与字形缺失风险。
+  </div>
+</div>
+<script>
+  document.querySelectorAll('.switch button').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      document.querySelectorAll('.switch button').forEach(function (b) { b.classList.remove('on'); });
+      document.querySelectorAll('.panel').forEach(function (p) { p.classList.remove('on'); });
+      btn.classList.add('on');
+      document.getElementById('p-' + btn.dataset.p).classList.add('on');
+    });
+  });
+</script>
+</body>
+</html>
