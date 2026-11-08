@@ -29,3 +29,7 @@ logs/
 .vscode/
 Thumbs.db
 Desktop.ini
+
+# ---- 压力测试：只留正式报告与原始数据，冒烟运行与隔离副本不入库 ----
+artifacts/压力测试/*quick*/
+artifacts/压力测试/*/work/
