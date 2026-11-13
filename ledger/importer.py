@@ -464,7 +464,7 @@ def import_sheet(db, ws, year, operator="导入", dedupe=False, source_file=""):
                 if quantity == 0:
                     continue
                 items.append({"code": code, "quantity": quantity, "unit_price_cents": 0,
-                              "refund_cents": 0})
+                              "refund_cents": 0, "final_amount_cents": 0})
                 row_issues.append(mg.Issue(
                     "PRICE_MISSING", r, f"{label_text}：只有数量 {quantity}，未记收费单价", 0, {}))
                 continue
@@ -496,13 +496,16 @@ def import_sheet(db, ws, year, operator="导入", dedupe=False, source_file=""):
                 # 金额位确实没有可信数字：保留项目行、记 0，整行标待查，绝不静默丢弃
                 items.append({"code": code, "quantity": 1,
                               "unit_price_cents": max(price_cents or 0, 0),
-                              "refund_cents": 0})
+                              "refund_cents": 0, "final_amount_cents": 0})
                 continue
             if price_cents is None:
                 price_cents = 0
             row_gross += final_cents
+            # v1.12：折后列是人工填的诊断费/返款，直接作为这条明细的金额；
+            # 每份返款不再有意义（refund_cents 写 0）。
             items.append({"code": code, "quantity": 1,
-                          "unit_price_cents": price_cents, "refund_cents": final_cents})
+                          "unit_price_cents": price_cents, "refund_cents": 0,
+                          "final_amount_cents": final_cents})
 
         # ---- 只有金额没有项目：金额挂「未分类」，不许丢 ----
         if not items:
@@ -513,7 +516,8 @@ def import_sheet(db, ws, year, operator="导入", dedupe=False, source_file=""):
             if stray_cents:
                 row_gross += stray_cents
                 items.append({"code": unclassified, "quantity": 1,
-                              "unit_price_cents": stray_cents, "refund_cents": stray_cents})
+                              "unit_price_cents": stray_cents, "refund_cents": 0,
+                              "final_amount_cents": stray_cents})
                 row_issues.append(mg.Issue(
                     "ITEM_MISSING", r,
                     f"有金额 {stray_cents / 100:,.2f} 但认不出项目，已挂「未分类」",
@@ -586,6 +590,9 @@ def import_sheet(db, ws, year, operator="导入", dedupe=False, source_file=""):
             "items": items,
             "check_status": status,
             "row_gross": row_gross,
+            # 源表「金额」列：手工台账里收费总额与分项价格常常对不上，
+            # 原样存下来，导出时照抄回「金额」列，保证导入导出往返一致。
+            "amount_cents": amount_cell_cents,
         })
 
     # ---- 判重（可选）：该渠道在这个日期区间已有数据，则整表跳过 ----
@@ -605,8 +612,7 @@ def import_sheet(db, ws, year, operator="导入", dedupe=False, source_file=""):
                     "WHERE channel=? AND record_date BETWEEN ? AND ?", (ws.title, lo, hi)))
         kept = []
         for row in parsed_rows:
-            total = sum(mg.money_chain(it["quantity"], it["unit_price_cents"],
-                                       it["refund_cents"])[1] for it in row["items"])
+            total = sum(int(it.get("final_amount_cents") or 0) for it in row["items"])
             key = (row["record_date"], row["name"], total)
             if existing.get(key, 0) > 0:
                 existing[key] -= 1
@@ -642,25 +648,32 @@ def import_sheet(db, ws, year, operator="导入", dedupe=False, source_file=""):
             for row in parsed_rows:
                 cur = conn.execute(
                     "INSERT INTO records(record_date, channel, unit, name, total_cents, "
+                    "charge_cents, "
                     "created_at, updated_at, created_by, updated_by, import_batch_id, check_status) "
-                    "VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?)",
-                    (row["record_date"], ws.title, row["unit"], row["name"], now, now,
+                    "VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?)",
+                    (row["record_date"], ws.title, row["unit"], row["name"],
+                     row.get("amount_cents"), now, now,
                      operator, operator, report.batch_id, row["check_status"]),
                 )
                 record_id = cur.lastrowid
                 row_to_record[row["row_no"]] = record_id
                 total = 0
+                # Excel 的「金额」列是这一行的实收总额，它已经包含了下面这些明细
+                # （模板里本来就不要求分项合计等于金额）。所以这些行要标成"套餐内"，
+                # 否则以后在这条账上补录一个项目时，实收会一直停在导进来的金额上，
+                # 新项目的钱加不上去——导出跟软件对不上，财务就错账。
+                in_amount = 1 if row.get("amount_cents") is not None else 0
                 for line in row["items"]:
-                    final = mg.money_chain(line["quantity"], line["unit_price_cents"],
-                                           line["refund_cents"])[1]
+                    final = int(line.get("final_amount_cents") or 0)
                     total += final
                     conn.execute(
                         "INSERT INTO record_items(record_id, item_code, item_name, quantity, "
-                        "unit_price_cents, refund_cents, final_amount_cents, created_by) "
-                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                        "unit_price_cents, refund_cents, final_amount_cents, created_by, "
+                        "from_package) "
+                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                         (record_id, line["code"], code_to_name.get(line["code"], line["code"]),
                          line["quantity"], line["unit_price_cents"], line["refund_cents"], final,
-                         operator),
+                         operator, in_amount),
                     )
                 conn.execute("UPDATE records SET total_cents=? WHERE id=?", (total, record_id))
                 report.rows_imported += 1

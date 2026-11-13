@@ -97,9 +97,9 @@ class ItemActionTests(unittest.TestCase):
         window, db, _temp = self._window()
         try:
             window.nav.setCurrentIndex(3)
-            self.assertEqual(window.price_table.columnCount(), 7)
-            self.assertEqual(window.price_table.horizontalHeaderItem(6).text(), "操作")
-            widget = window.price_table.cellWidget(0, 6)
+            self.assertEqual(window.price_table.columnCount(), 5)
+            self.assertEqual(window.price_table.horizontalHeaderItem(4).text(), "操作")
+            widget = window.price_table.cellWidget(0, 4)
             buttons = widget.findChildren(type(widget.layout().itemAt(0).widget()))
             labels = [b.text() for b in buttons]
             self.assertEqual(labels, ["编辑", "停用", "删除"])
@@ -133,7 +133,7 @@ class ItemActionTests(unittest.TestCase):
             # 状态列显示“已停用”
             row = next(r for r in range(window.price_table.rowCount())
                        if window.price_table.item(r, 0).text() == "心脏彩超")
-            self.assertEqual(window.price_table.item(row, 5).text(), "已停用")
+            self.assertEqual(window.price_table.item(row, 3).text(), "已停用")
 
             # 历史台账仍可打开，且明细里保留该项目
             window.refresh_records()
@@ -182,8 +182,8 @@ class ItemActionTests(unittest.TestCase):
             self.assertEqual(item["price_cents"], 88000)
             row = next(r for r in range(window.price_table.rowCount())
                        if window.price_table.item(r, 0).text() == "无痛肠镜(无药)")
-            self.assertEqual(window.price_table.item(row, 5).text(), "启用")
-            self.assertTrue(window.price_table.cellWidget(row, 6) is not None)
+            self.assertEqual(window.price_table.item(row, 3).text(), "启用")
+            self.assertTrue(window.price_table.cellWidget(row, 4) is not None)
         finally:
             window.close()
 

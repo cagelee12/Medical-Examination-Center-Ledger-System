@@ -34,29 +34,43 @@ def lock_path() -> Path:
 
 
 def acquire(path: Optional[Path] = None, wait_ms: int = 0) -> Optional[QLockFile]:
-    """尝试加锁。
+    """尝试加锁（旧接口，只返回锁对象；需要失败原因请用 :func:`acquire_detail`）。"""
+    return acquire_detail(path, wait_ms)[0]
 
-    Args:
-        path: 锁文件路径，默认 :func:`lock_path`。
-        wait_ms: 等待毫秒数；0 表示立即返回（第二个实例无需等待）。
+
+def acquire_detail(path: Optional[Path] = None, wait_ms: int = 0):
+    """尝试加锁，并说明失败原因。
 
     Returns:
-        成功返回持有中的 ``QLockFile``（**调用方必须保持引用**，对象被回收即解锁）；
-        已有实例在运行时返回 ``None``。设置 ``LEDGER_SKIP_SINGLE_INSTANCE=1``
-        时直接返回空锁对象，用于自动化演练。
+        ``(lock, kind, reason)``：
+          * ``kind == "ok"``     加锁成功（或按环境变量跳过），``lock`` 可用；
+          * ``kind == "held"``   确实有另一个实例在跑，``reason`` 里带它的 PID；
+          * ``kind == "failed"`` **锁文件根本没建起来**（目录不可写、杀毒软件拦截等）。
+
+    `failed` 和 `held` 必须分开：以前两种情况都只返回 None，界面一律提示
+    「程序已经在运行」——于是"锁文件创建失败"被误报成"已经开着一个窗口"，
+    前台照着提示去任务栏找，永远找不到，还以为软件坏了。
     """
     if os.environ.get(SKIP_ENV):
-        return QLockFile(str(Path(path or lock_path()).with_suffix(".skip")))
+        return QLockFile(str(Path(path or lock_path()).with_suffix(".skip"))), "ok", ""
     target = Path(path or lock_path())
     try:
         target.parent.mkdir(parents=True, exist_ok=True)
-    except OSError:
-        return QLockFile(str(target))  # 建不了目录就退化：不阻塞启动
+    except OSError as exc:
+        # 数据目录都建不出来：退化启动，不阻塞（与旧行为一致）
+        return QLockFile(str(target)), "ok", f"数据目录不可用（{exc}），已跳过单实例检查"
     lock = QLockFile(str(target))
     lock.setStaleLockTime(STALE_MS)
     if lock.tryLock(wait_ms):
-        return lock
-    return None
+        return lock, "ok", ""
+    if target.exists():
+        pid = holder_pid(path)
+        return None, "held", (f"锁文件被占用：{target}" + (f"（进程 {pid}）" if pid else ""))
+    try:
+        error = lock.error()
+    except (AttributeError, TypeError):
+        error = "unknown"
+    return None, "failed", f"锁文件创建失败（{error}）：{target}"
 
 
 def holder_pid(path: Optional[Path] = None) -> Optional[int]:

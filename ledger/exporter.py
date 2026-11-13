@@ -2,7 +2,6 @@ from datetime import date
 from pathlib import Path
 
 from openpyxl import Workbook
-from openpyxl.comments import Comment
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
@@ -82,51 +81,60 @@ def _build_sheet_names(database, records):
 
 
 def export_stats_excel(database, destination, start_date="", end_date="", channel=""):
-    """导出统计结果：各项目汇总 + 按月汇总两个工作表。"""
+    """导出统计结果：各项目汇总 + 按月汇总 + 项目明细，金额一律按实收口径。
+
+    页面和 Excel 必须是同一套数：项目维度的实收由 `stats_charge_overview` 按标价
+    占比分摊得到，三张表加总与总计严格相等，导出时不再自己算一遍。
+    """
     destination = Path(destination)
     destination.parent.mkdir(parents=True, exist_ok=True)
-    items = database.stats_by_item(start_date, end_date, channel)
-    months = database.stats_by_month(start_date, end_date, channel)
-    totals = database.stats_totals(start_date, end_date, channel)
+    overview = database.stats_charge_overview(start_date, end_date, channel)
+    items = overview["items"]
+    months = overview["months"]
+    totals = overview["totals"]
 
     wb = Workbook()
     wb.remove(wb.active)
     ws = wb.create_sheet("各项目汇总")
-    headers = ("项目", "笔数", "数量合计", "项目原价合计（元）", "返款合计（元）")
+    headers = ("项目", "笔数", "数量合计", "实收合计（元）", "折后合计（元）")
     _write_header(ws, headers)
     _apply_column_styles(ws, len(headers), {4: "#,##0.00", 5: "#,##0.00"})
     for row_index, data in enumerate(items, start=2):
         _write_row(ws, row_index, (
             data["item_name"], data["record_count"], data["total_quantity"],
-            data["total_price_cents"] / 100, data["total_refund_cents"] / 100,
+            data["charge_cents"] / 100, data["final_cents"] / 100,
         ), {4: "#,##0.00", 5: "#,##0.00"})
     last = len(items) + 2
     _write_row(ws, last, (
         "合计", totals["record_count"], totals["total_quantity"],
-        totals["total_price_cents"] / 100, totals["total_refund_cents"] / 100,
+        totals["charge_cents"] / 100, totals["final_cents"] / 100,
     ), {4: "#,##0.00", 5: "#,##0.00"})
 
     ws2 = wb.create_sheet("按月汇总")
-    _write_header(ws2, ("月份", "笔数", "项目原价合计（元）", "返款合计（元）"))
+    _write_header(ws2, ("月份", "笔数", "实收合计（元）", "折后合计（元）"))
     _apply_column_styles(ws2, 4, {3: "#,##0.00", 4: "#,##0.00"})
     for row_index, data in enumerate(months, start=2):
         _write_row(ws2, row_index, (
             data["month"], data["record_count"],
-            data["total_price_cents"] / 100, data["total_refund_cents"] / 100,
+            data["charge_cents"] / 100, data["final_cents"] / 100,
         ), {3: "#,##0.00", 4: "#,##0.00"})
+    _write_row(ws2, len(months) + 2, (
+        "合计", totals["record_count"],
+        totals["charge_cents"] / 100, totals["final_cents"] / 100,
+    ), {3: "#,##0.00", 4: "#,##0.00"})
 
     ws3 = wb.create_sheet("项目明细")
-    _write_header(ws3, ("项目", "日期", "台账类型", "单位", "姓名", "数量", "单价（元）", "每份返款（元）", "返款合计（元）"))
+    _write_header(ws3, ("项目", "日期", "台账类型", "单位", "姓名", "数量",
+                        "单价（元）", "实收（元）", "折后金额（元）"))
     _apply_column_styles(ws3, 9, {7: "#,##0.00", 8: "#,##0.00", 9: "#,##0.00"})
     row_index = 2
-    for data in items:
-        for line in database.stats_item_details(data["item_code"], start_date, end_date, channel):
-            _write_row(ws3, row_index, (
-                data["item_name"], line["record_date"], line["channel"], line["unit"], line["person_name"],
-                line["quantity"], line["unit_price_cents"] / 100,
-                line["refund_cents"] / 100, line["final_amount_cents"] / 100,
-            ), {7: "#,##0.00", 8: "#,##0.00", 9: "#,##0.00"})
-            row_index += 1
+    for line in overview["lines"]:
+        _write_row(ws3, row_index, (
+            line["item_name"], line["record_date"], line["channel"], line["unit"],
+            line["person_name"], line["quantity"], line["unit_price_cents"] / 100,
+            line.get("share_cents", 0) / 100, line["final_amount_cents"] / 100,
+        ), {7: "#,##0.00", 8: "#,##0.00", 9: "#,##0.00"})
+        row_index += 1
 
     wb.save(destination)
     return len(items)
@@ -203,9 +211,6 @@ def export_excel(database, destination, keyword="", channel="", start_date="", e
         for col in (1, 2, 3):
             ws.column_dimensions[get_column_letter(col)].width = 16
         ws.column_dimensions["D"].width = 14
-        # 口径提示：D 列沿用原模板“金额”表头，但写入的是返款合计，避免对账时误读
-        ws["D1"].comment = Comment(
-            "本列是返款合计（付给检查科室的金额），不是原表手工记录的收费金额。", "体检中心台账")
         _apply_column_styles(ws, len(headers), column_formats)
 
     for record in records:
@@ -218,12 +223,17 @@ def export_excel(database, destination, keyword="", channel="", start_date="", e
         ws = sheets[channel_name]
         row_index = row_by_channel[channel_name]
         row_by_channel[channel_name] += 1
+        detail_items = record["items"]
+        # 「金额」= 这一单的实收，直接取数据层算好的 real_cents。
+        # 这里**不准**再自己判断一遍：导出的金额必须和查询页「实收」、统计页
+        # 「实收合计」、账目自检逐笔金额完全一致，否则财务对着两张表就得错账。
+        # 口径的唯一实现是 database.resolve_charge_cents / charge_from_lines。
+        amount_cents = int(record["real_cents"])
         _write_cell(ws, row_index, 1, date.fromisoformat(record["record_date"]), "yyyy-mm-dd")
         _write_cell(ws, row_index, 2, record["unit"])
         _write_cell(ws, row_index, 3, record["name"])
-        _write_cell(ws, row_index, 4, record["total_cents"] / 100, "#,##0.00")
+        _write_cell(ws, row_index, 4, amount_cents / 100, "#,##0.00")
 
-        detail_items = record["items"]
         # 同一项目可能有多行（彩超按部位、化验按组套，价格各不相同），
         # 导出表是"一个项目一列"，必须先按项目汇总再写，否则后一行会覆盖前一行。
         buckets = {}
@@ -240,13 +250,9 @@ def export_excel(database, destination, keyword="", channel="", start_date="", e
                 _write_cell(ws, row_index, original_col, bucket["quantity"])
                 continue
             _write_cell(ws, row_index, original_col, bucket["gross_cents"] / 100, "#,##0.00")
-            if mode == "refund":
-                # 原"折扣"列改为导出每份返款金额（元）。多行不同价时写等价单价
-                # （总返款 ÷ 总数量）：单行结果与原值一致，乘数量仍能还原折后金额。
-                per_cents = (bucket["final_cents"] / bucket["quantity"]) if bucket["quantity"] else 0
-                _write_cell(ws, row_index, second_col, per_cents / 100, "#,##0.00")
-            else:
-                _write_cell(ws, row_index, second_col, bucket["final_cents"] / 100, "#,##0.00")
+            # 「折后」列写这条明细给检查科室的金额（人工填写的诊断费/返款）。
+            # v1.12 起不再反算"每份返款"，折后就是人填多少写多少。
+            _write_cell(ws, row_index, second_col, bucket["final_cents"] / 100, "#,##0.00")
 
     last_col = get_column_letter(len(headers))
     for sheet_name, ws in sheets.items():

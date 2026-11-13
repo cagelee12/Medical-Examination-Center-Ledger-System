@@ -252,10 +252,67 @@ class PricePageSplitTests(_QtCase):
         self.assertTrue(page.isAncestorOf(self.win.channel_table))
         self.assertFalse(page.isAncestorOf(self.win.package_table))
 
-    def test_price_table_keeps_seven_columns(self):
-        """拆页以后价目表列结构不变（导出与录入都依赖它）。"""
-        self.assertEqual(self.win.price_table.columnCount(), 7)
-        self.assertEqual(self.win.price_table.horizontalHeaderItem(6).text(), "操作")
+    def test_price_table_keeps_five_columns(self):
+        """v1.12 起价目表只维护单价与数量：每份返款、默认折后价两列已取消。"""
+        self.assertEqual(self.win.price_table.columnCount(), 5)
+        self.assertEqual(self.win.price_table.horizontalHeaderItem(4).text(), "操作")
+
+
+class UpdateLineKeepsIdentityTests(_QtCase):
+    """选中行改完点「更新选中行」，必须原地修改，不能多插一行。
+
+    历史 bug（v1.9.6 起）：update_entry_line 用 _current_line() 整行替换，
+    把数据库行 id 丢了。保存走增量更新时，这行没有 id 就被当成"新增"再插一条，
+    而库里原来那行既没被改也没被点名删除、于是原样保留——一条账越改行数越多。
+    实测「测试3」被改成 15 行（普检/胸透/化验各 5 份）、「张三」16 行。
+    """
+
+    def _seed(self):
+        return self.db.create_record(
+            "2026-11-09", "单位刷卡", "测试单位", "张三",
+            [{"code": "chest", "quantity": 1, "unit_price_cents": 5000,
+              "final_amount_cents": 1000},
+             {"code": "lab", "quantity": 1, "unit_price_cents": 11300,
+              "final_amount_cents": 3390}],
+            operator="李刻勤")
+
+    def test_update_keeps_line_id(self):
+        record_id = self._seed()
+        self.win._open_record(record_id)
+        before = [line.get("id") for line in self.win.entry_lines]
+        self.assertTrue(all(before), "打开已有记录后每行都应带数据库 id")
+
+        self.win.entry_table.selectRow(0)
+        self.win.price_spin.setValue(60.00)
+        self.win.update_entry_line()
+
+        self.assertEqual(self.win.entry_lines[0].get("id"), before[0],
+                         "改内容不能丢掉行 id，否则保存时会当新增插入")
+
+    def test_update_does_not_add_rows(self):
+        record_id = self._seed()
+        self.win._open_record(record_id)
+        self.win.entry_table.selectRow(0)
+        self.win.price_spin.setValue(60.00)
+        self.win.update_entry_line()
+        self.win._save_record_now()
+
+        items = self.db.get_record(record_id)["items"]
+        self.assertEqual(len(items), 2, "改一行不能变成三行")
+        self.assertEqual(items[0]["unit_price_cents"], 6000, "改动应生效")
+
+    def test_repeated_updates_stay_at_two_rows(self):
+        """连续改三次也只该有两行——这是线上把 3 行改成 15 行的场景。"""
+        record_id = self._seed()
+        self.win._open_record(record_id)
+        for price in (60.00, 70.00, 80.00):
+            self.win.entry_table.selectRow(0)
+            self.win.price_spin.setValue(price)
+            self.win.update_entry_line()
+            self.win._save_record_now()
+        items = self.db.get_record(record_id)["items"]
+        self.assertEqual(len(items), 2)
+        self.assertEqual(items[0]["unit_price_cents"], 8000)
 
 
 class QueryDateFilterTests(_QtCase):

@@ -58,6 +58,8 @@ v1.0 登记/查询/导出/备份 → v1.1 自动保存+自定义项目/类型 �
 - **`minimumSizeHint()` 会高估实际需要的高度**：V2 把控件 22→30px 后登记页提示值 517→582，但 1366×693 下实际布局压进 563px、合计条与保存按钮仍可见。矮屏断言要量真实几何与控件坐标，别拿提示值当实际值，也别为过测试放宽数值。统计页三表首屏断言同理：1240×680 下曾超 1px，压缩卡片间距解决。
 - **`preview_qt_style.py` 按钮取色**：按钮加高后 `grab()` 正中心会落在文字抗锯齿像素上（误报 #aec0d4），要取左侧内边距 `(6, h//2)` 的纯色区。
 - **无脚本宿主环境时的签名替代**：Bash 命令文本或 git 提交信息里出现宿主工具名会触发安全拦截，本机也没有 signtool。改用 `tools/sign_exe_winapi.py` 走 Win32 `CryptUIWizDigitalSign`（`NO_UI=0x1` / `SUBJECT_FILE=0x1` / `CERT=0x1`，结构按 pshpack8 对齐），证书取自 `CurrentUser\My`、私钥不导出；`tools/verify_signature.py` 用 `WinVerifyTrust` 验签。自签名返回 `CERT_E_UNTRUSTEDROOT` 是预期，不是失败。
+- **`packaging/version_info.txt` 的版本号有两份写法**：`FixedFileInfo(filevers=(1, 14, 1, 0))` 是元组（Windows「属性→文件版本」读的就是它），`StringStruct("FileVersion", "1.14.1.0")` 是字符串。只按字符串 `replace` 会让 exe 版本号永远停在旧值——1.13.7/1.14.0/1.14.1 三个包就是这样带着 `1.13.6.0` 发出去的。**改版本一律用 `tools/bump_version.py <版本>`，打包前跑 `--check`**。清 `build/` 治不了这个，别浪费时间。
+- **打包后签名会丢**：PyInstaller 每次重建 exe 都不带签名，要重跑 `tools/sign_exe_winapi.py --exe ...`；**签名前打出来的 rar 必须作废重打**。
 
 ## 五、交付决策（用户拍板，长期有效）
 

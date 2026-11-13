@@ -126,3 +126,767 @@
 === boot pid=15312 ts=2026-11-05 19:41:35.244 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl 体检中心台账-使用手册.pptx --dsl-file slides/20.slide ===
 [2026-11-05 19:41:35.242] [INFO ] [pid=15312] [server-url] baseUrl=http://127.0.0.1:39099 source=env
 [2026-11-05 19:41:35.335] [INFO ] [pid=15312] [slide-version] fileId=sid_mw3g version=19 filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\体检中心台账-使用手册.pptx
+=== boot pid=18144 ts=2026-11-09 17:44:23.001 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl 体检中心台账-使用手册.pptx --dsl-file slides/08.slide --page-index 7 ===
+[2026-11-09 17:44:22.999] [INFO ] [pid=18144] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-09 17:44:23.134] [ERROR] [pid=18144] [http] editorStatus http 404 url=http://127.0.0.1:39099/localapi/editor/status req={"file_path":"E:\\workbody data\\记账软件开发\\artifacts\\手册\\体检中心台账-使用手册\\体检中心台账-使用手册.pptx"} resp={"code":-1,"message":"no editor open for file_path=E:\\workbody data\\记账软件开发\\artifacts\\手册\\体检中心台账-使用手册\\体检中心台账-使用手册.pptx"} ms=121
+[2026-11-09 17:44:23.137] [WARN ] [pid=18144] [slide-version] no editor for filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\体检中心台账-使用手册.pptx, trigger reopen
+[2026-11-09 17:44:23.146] [ERROR] [pid=18144] [http] editorStatus http 404 url=http://127.0.0.1:39099/localapi/editor/status req={"file_path":"E:\\workbody data\\记账软件开发\\artifacts\\手册\\体检中心台账-使用手册\\体检中心台账-使用手册.pptx"} resp={"code":-1,"message":"no editor open for file_path=E:\\workbody data\\记账软件开发\\artifacts\\手册\\体检中心台账-使用手册\\体检中心台账-使用手册.pptx"} ms=5
+[2026-11-09 17:44:23.149] [INFO ] [pid=18144] [open-file] open send url=http://127.0.0.1:39099/localapi/open filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\体检中心台账-使用手册.pptx
+[2026-11-09 17:44:23.214] [INFO ] [pid=18144] [open-file] open ok fileId=A6039648 fileType=slide filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\体检中心台账-使用手册.pptx ms=63
+[2026-11-09 17:44:23.222] [INFO ] [pid=18144] [slide-version] fileId=A6039648 version=0 filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\体检中心台账-使用手册.pptx
+=== boot pid=18324 ts=2026-11-11 15:59:26.467 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js create .cache_rebuild.pptx ===
+[2026-11-11 15:59:26.465] [INFO ] [pid=18324] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+=== boot pid=21792 ts=2026-11-11 15:59:30.429 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl .cache_rebuild.pptx --dsl-file slides/01.slide ===
+[2026-11-11 15:59:30.427] [INFO ] [pid=21792] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-11 15:59:30.513] [INFO ] [pid=21792] [slide-version] fileId=D11B6257 version=0 filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_rebuild.pptx
+=== boot pid=19932 ts=2026-11-11 15:59:36.660 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl .cache_rebuild.pptx --dsl-file slides/02.slide ===
+[2026-11-11 15:59:36.659] [INFO ] [pid=19932] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-11 15:59:36.711] [INFO ] [pid=19932] [slide-version] fileId=D11B6257 version=1 filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_rebuild.pptx
+=== boot pid=21196 ts=2026-11-11 15:59:48.941 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl .cache_rebuild.pptx --dsl-file slides/03.slide ===
+[2026-11-11 15:59:48.939] [INFO ] [pid=21196] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-11 15:59:49.005] [INFO ] [pid=21196] [slide-version] fileId=D11B6257 version=2 filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_rebuild.pptx
+=== boot pid=9332 ts=2026-11-11 15:59:54.805 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl .cache_rebuild.pptx --dsl-file slides/04.slide ===
+[2026-11-11 15:59:54.804] [INFO ] [pid=9332] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-11 15:59:54.862] [INFO ] [pid=9332] [slide-version] fileId=D11B6257 version=3 filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_rebuild.pptx
+=== boot pid=21680 ts=2026-11-11 16:00:01.174 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl .cache_rebuild.pptx --dsl-file slides/05.slide ===
+[2026-11-11 16:00:01.172] [INFO ] [pid=21680] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-11 16:00:01.246] [INFO ] [pid=21680] [slide-version] fileId=D11B6257 version=4 filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_rebuild.pptx
+=== boot pid=2832 ts=2026-11-11 16:00:07.710 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl .cache_rebuild.pptx --dsl-file slides/06.slide ===
+[2026-11-11 16:00:07.709] [INFO ] [pid=2832] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-11 16:00:07.767] [INFO ] [pid=2832] [slide-version] fileId=D11B6257 version=5 filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_rebuild.pptx
+=== boot pid=19080 ts=2026-11-11 16:00:13.813 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl .cache_rebuild.pptx --dsl-file slides/07.slide ===
+[2026-11-11 16:00:13.812] [INFO ] [pid=19080] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-11 16:00:13.865] [INFO ] [pid=19080] [slide-version] fileId=D11B6257 version=6 filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_rebuild.pptx
+=== boot pid=19628 ts=2026-11-11 16:00:19.695 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl .cache_rebuild.pptx --dsl-file slides/08.slide ===
+[2026-11-11 16:00:19.694] [INFO ] [pid=19628] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-11 16:00:19.753] [INFO ] [pid=19628] [slide-version] fileId=D11B6257 version=7 filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_rebuild.pptx
+=== boot pid=12652 ts=2026-11-11 16:00:25.677 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl .cache_rebuild.pptx --dsl-file slides/09.slide ===
+[2026-11-11 16:00:25.675] [INFO ] [pid=12652] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-11 16:00:25.734] [INFO ] [pid=12652] [slide-version] fileId=D11B6257 version=8 filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_rebuild.pptx
+=== boot pid=8612 ts=2026-11-11 16:00:31.592 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl .cache_rebuild.pptx --dsl-file slides/10.slide ===
+[2026-11-11 16:00:31.591] [INFO ] [pid=8612] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-11 16:00:31.644] [INFO ] [pid=8612] [slide-version] fileId=D11B6257 version=9 filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_rebuild.pptx
+=== boot pid=18884 ts=2026-11-11 16:00:37.666 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl .cache_rebuild.pptx --dsl-file slides/11.slide ===
+[2026-11-11 16:00:37.664] [INFO ] [pid=18884] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-11 16:00:37.737] [INFO ] [pid=18884] [slide-version] fileId=D11B6257 version=10 filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_rebuild.pptx
+=== boot pid=19192 ts=2026-11-11 16:00:44.802 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl .cache_rebuild.pptx --dsl-file slides/12.slide ===
+[2026-11-11 16:00:44.800] [INFO ] [pid=19192] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-11 16:00:44.866] [INFO ] [pid=19192] [slide-version] fileId=D11B6257 version=11 filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_rebuild.pptx
+=== boot pid=21560 ts=2026-11-11 16:00:51.190 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl .cache_rebuild.pptx --dsl-file slides/13.slide ===
+[2026-11-11 16:00:51.188] [INFO ] [pid=21560] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-11 16:00:51.269] [INFO ] [pid=21560] [slide-version] fileId=D11B6257 version=12 filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_rebuild.pptx
+=== boot pid=19040 ts=2026-11-11 16:00:57.249 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl .cache_rebuild.pptx --dsl-file slides/14.slide ===
+[2026-11-11 16:00:57.248] [INFO ] [pid=19040] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-11 16:00:57.303] [INFO ] [pid=19040] [slide-version] fileId=D11B6257 version=13 filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_rebuild.pptx
+=== boot pid=21972 ts=2026-11-11 16:01:03.863 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl .cache_rebuild.pptx --dsl-file slides/15.slide ===
+[2026-11-11 16:01:03.862] [INFO ] [pid=21972] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-11 16:01:03.930] [INFO ] [pid=21972] [slide-version] fileId=D11B6257 version=14 filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_rebuild.pptx
+=== boot pid=17616 ts=2026-11-11 16:01:10.362 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl .cache_rebuild.pptx --dsl-file slides/16.slide ===
+[2026-11-11 16:01:10.360] [INFO ] [pid=17616] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-11 16:01:10.439] [INFO ] [pid=17616] [slide-version] fileId=D11B6257 version=15 filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_rebuild.pptx
+=== boot pid=15824 ts=2026-11-11 16:01:16.338 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl .cache_rebuild.pptx --dsl-file slides/17.slide ===
+[2026-11-11 16:01:16.337] [INFO ] [pid=15824] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-11 16:01:16.408] [INFO ] [pid=15824] [slide-version] fileId=D11B6257 version=16 filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_rebuild.pptx
+=== boot pid=11740 ts=2026-11-11 16:01:22.518 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl .cache_rebuild.pptx --dsl-file slides/18.slide ===
+[2026-11-11 16:01:22.516] [INFO ] [pid=11740] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-11 16:01:22.589] [INFO ] [pid=11740] [slide-version] fileId=D11B6257 version=17 filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_rebuild.pptx
+=== boot pid=17620 ts=2026-11-11 16:01:28.530 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl .cache_rebuild.pptx --dsl-file slides/19.slide ===
+[2026-11-11 16:01:28.528] [INFO ] [pid=17620] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-11 16:01:28.598] [INFO ] [pid=17620] [slide-version] fileId=D11B6257 version=18 filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_rebuild.pptx
+=== boot pid=7432 ts=2026-11-11 16:01:34.644 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl .cache_rebuild.pptx --dsl-file slides/20.slide ===
+[2026-11-11 16:01:34.643] [INFO ] [pid=7432] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-11 16:01:34.697] [INFO ] [pid=7432] [slide-version] fileId=D11B6257 version=19 filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_rebuild.pptx
+=== boot pid=21092 ts=2026-11-11 16:27:37.733 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl 体检中心台账-使用手册.pptx --dsl-file slides/11.slide --page-index 10 ===
+[2026-11-11 16:27:37.731] [INFO ] [pid=21092] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-11 16:27:37.882] [ERROR] [pid=21092] [http] editorStatus http 404 url=http://127.0.0.1:39099/localapi/editor/status req={"file_path":"E:\\workbody data\\记账软件开发\\artifacts\\手册\\体检中心台账-使用手册\\体检中心台账-使用手册.pptx"} resp={"code":-1,"message":"no editor open for file_path=E:\\workbody data\\记账软件开发\\artifacts\\手册\\体检中心台账-使用手册\\体检中心台账-使用手册.pptx"} ms=140
+[2026-11-11 16:27:37.887] [WARN ] [pid=21092] [slide-version] no editor for filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\体检中心台账-使用手册.pptx, trigger reopen
+[2026-11-11 16:27:37.902] [ERROR] [pid=21092] [http] editorStatus http 404 url=http://127.0.0.1:39099/localapi/editor/status req={"file_path":"E:\\workbody data\\记账软件开发\\artifacts\\手册\\体检中心台账-使用手册\\体检中心台账-使用手册.pptx"} resp={"code":-1,"message":"no editor open for file_path=E:\\workbody data\\记账软件开发\\artifacts\\手册\\体检中心台账-使用手册\\体检中心台账-使用手册.pptx"} ms=8
+[2026-11-11 16:27:37.905] [INFO ] [pid=21092] [open-file] open send url=http://127.0.0.1:39099/localapi/open filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\体检中心台账-使用手册.pptx
+[2026-11-11 16:27:37.958] [INFO ] [pid=21092] [open-file] open ok fileId=F7D4CE52 fileType=slide filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\体检中心台账-使用手册.pptx ms=49
+[2026-11-11 16:27:37.970] [INFO ] [pid=21092] [slide-version] fileId=F7D4CE52 version=0 filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\体检中心台账-使用手册.pptx
+=== boot pid=19004 ts=2026-11-11 16:27:50.675 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js create .cache_rebuild2.pptx ===
+[2026-11-11 16:27:50.673] [INFO ] [pid=19004] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+=== boot pid=15636 ts=2026-11-11 16:27:54.981 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl .cache_rebuild2.pptx --dsl-file slides/01.slide ===
+[2026-11-11 16:27:54.979] [INFO ] [pid=15636] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-11 16:27:55.048] [INFO ] [pid=15636] [slide-version] fileId=9ACBE891 version=0 filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_rebuild2.pptx
+=== boot pid=8860 ts=2026-11-11 16:28:02.230 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl .cache_rebuild2.pptx --dsl-file slides/02.slide ===
+[2026-11-11 16:28:02.228] [INFO ] [pid=8860] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-11 16:28:02.300] [INFO ] [pid=8860] [slide-version] fileId=9ACBE891 version=1 filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_rebuild2.pptx
+=== boot pid=19924 ts=2026-11-11 16:28:09.230 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl .cache_rebuild2.pptx --dsl-file slides/03.slide ===
+[2026-11-11 16:28:09.228] [INFO ] [pid=19924] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-11 16:28:09.355] [INFO ] [pid=19924] [slide-version] fileId=9ACBE891 version=2 filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_rebuild2.pptx
+=== boot pid=22724 ts=2026-11-11 16:28:18.168 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl .cache_rebuild2.pptx --dsl-file slides/04.slide ===
+[2026-11-11 16:28:18.166] [INFO ] [pid=22724] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-11 16:28:18.258] [INFO ] [pid=22724] [slide-version] fileId=9ACBE891 version=3 filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_rebuild2.pptx
+=== boot pid=2184 ts=2026-11-11 16:28:29.256 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl .cache_rebuild2.pptx --dsl-file slides/05.slide ===
+[2026-11-11 16:28:29.253] [INFO ] [pid=2184] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-11 16:28:29.366] [INFO ] [pid=2184] [slide-version] fileId=9ACBE891 version=4 filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_rebuild2.pptx
+=== boot pid=20812 ts=2026-11-11 16:28:37.166 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl .cache_rebuild2.pptx --dsl-file slides/06.slide ===
+[2026-11-11 16:28:37.165] [INFO ] [pid=20812] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-11 16:28:37.240] [INFO ] [pid=20812] [slide-version] fileId=9ACBE891 version=5 filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_rebuild2.pptx
+=== boot pid=6860 ts=2026-11-11 16:28:44.752 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl .cache_rebuild2.pptx --dsl-file slides/07.slide ===
+[2026-11-11 16:28:44.750] [INFO ] [pid=6860] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-11 16:28:44.835] [INFO ] [pid=6860] [slide-version] fileId=9ACBE891 version=6 filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_rebuild2.pptx
+=== boot pid=17136 ts=2026-11-11 16:28:52.007 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl .cache_rebuild2.pptx --dsl-file slides/08.slide ===
+[2026-11-11 16:28:52.005] [INFO ] [pid=17136] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-11 16:28:52.079] [INFO ] [pid=17136] [slide-version] fileId=9ACBE891 version=7 filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_rebuild2.pptx
+=== boot pid=19084 ts=2026-11-11 16:28:59.365 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl .cache_rebuild2.pptx --dsl-file slides/09.slide ===
+[2026-11-11 16:28:59.363] [INFO ] [pid=19084] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-11 16:28:59.437] [INFO ] [pid=19084] [slide-version] fileId=9ACBE891 version=8 filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_rebuild2.pptx
+=== boot pid=19696 ts=2026-11-11 16:29:06.789 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl .cache_rebuild2.pptx --dsl-file slides/10.slide ===
+[2026-11-11 16:29:06.787] [INFO ] [pid=19696] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-11 16:29:06.889] [INFO ] [pid=19696] [slide-version] fileId=9ACBE891 version=9 filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_rebuild2.pptx
+=== boot pid=23312 ts=2026-11-11 16:29:15.322 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl .cache_rebuild2.pptx --dsl-file slides/11.slide ===
+[2026-11-11 16:29:15.319] [INFO ] [pid=23312] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-11 16:29:15.428] [INFO ] [pid=23312] [slide-version] fileId=9ACBE891 version=10 filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_rebuild2.pptx
+=== boot pid=23496 ts=2026-11-11 16:29:22.590 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl .cache_rebuild2.pptx --dsl-file slides/12.slide ===
+[2026-11-11 16:29:22.588] [INFO ] [pid=23496] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-11 16:29:22.664] [INFO ] [pid=23496] [slide-version] fileId=9ACBE891 version=11 filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_rebuild2.pptx
+=== boot pid=16772 ts=2026-11-11 16:29:29.716 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl .cache_rebuild2.pptx --dsl-file slides/13.slide ===
+[2026-11-11 16:29:29.714] [INFO ] [pid=16772] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-11 16:29:29.782] [INFO ] [pid=16772] [slide-version] fileId=9ACBE891 version=12 filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_rebuild2.pptx
+=== boot pid=14852 ts=2026-11-11 16:29:35.937 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl .cache_rebuild2.pptx --dsl-file slides/14.slide ===
+[2026-11-11 16:29:35.935] [INFO ] [pid=14852] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-11 16:29:36.012] [INFO ] [pid=14852] [slide-version] fileId=9ACBE891 version=13 filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_rebuild2.pptx
+=== boot pid=1860 ts=2026-11-11 16:29:42.406 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl .cache_rebuild2.pptx --dsl-file slides/15.slide ===
+[2026-11-11 16:29:42.404] [INFO ] [pid=1860] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-11 16:29:42.489] [INFO ] [pid=1860] [slide-version] fileId=9ACBE891 version=14 filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_rebuild2.pptx
+=== boot pid=23524 ts=2026-11-11 16:29:49.359 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl .cache_rebuild2.pptx --dsl-file slides/16.slide ===
+[2026-11-11 16:29:49.357] [INFO ] [pid=23524] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-11 16:29:49.426] [INFO ] [pid=23524] [slide-version] fileId=9ACBE891 version=15 filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_rebuild2.pptx
+=== boot pid=2424 ts=2026-11-11 16:29:55.645 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl .cache_rebuild2.pptx --dsl-file slides/17.slide ===
+[2026-11-11 16:29:55.643] [INFO ] [pid=2424] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-11 16:29:55.723] [INFO ] [pid=2424] [slide-version] fileId=9ACBE891 version=16 filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_rebuild2.pptx
+=== boot pid=14620 ts=2026-11-11 16:30:02.431 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl .cache_rebuild2.pptx --dsl-file slides/18.slide ===
+[2026-11-11 16:30:02.429] [INFO ] [pid=14620] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-11 16:30:02.503] [INFO ] [pid=14620] [slide-version] fileId=9ACBE891 version=17 filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_rebuild2.pptx
+=== boot pid=19260 ts=2026-11-11 16:30:08.980 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl .cache_rebuild2.pptx --dsl-file slides/19.slide ===
+[2026-11-11 16:30:08.978] [INFO ] [pid=19260] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-11 16:30:09.056] [INFO ] [pid=19260] [slide-version] fileId=9ACBE891 version=18 filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_rebuild2.pptx
+=== boot pid=20400 ts=2026-11-11 16:30:15.632 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl .cache_rebuild2.pptx --dsl-file slides/20.slide ===
+[2026-11-11 16:30:15.631] [INFO ] [pid=20400] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-11 16:30:15.705] [INFO ] [pid=20400] [slide-version] fileId=9ACBE891 version=19 filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_rebuild2.pptx
+=== boot pid=22912 ts=2026-11-11 16:36:04.803 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js create .cache_r3.pptx ===
+[2026-11-11 16:36:04.801] [INFO ] [pid=22912] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+=== boot pid=23480 ts=2026-11-11 16:36:08.558 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl .cache_r3.pptx --dsl-file slides/01.slide ===
+[2026-11-11 16:36:08.557] [INFO ] [pid=23480] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-11 16:36:08.597] [ERROR] [pid=23480] [http] editorStatus network error url=http://127.0.0.1:39099/localapi/editor/status ms=33 TypeError: fetch failed
+    at node:internal/deps/undici/undici:14976:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async SP (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:14:3932)
+    at async aLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392593)
+    at async Iee (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392882)
+    at async rLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:393398)
+    at async xHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:396700)
+[2026-11-11 16:36:08.654] [WARN ] [pid=23480] [slide-version] no editor for filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_r3.pptx, trigger reopen
+[2026-11-11 16:36:08.660] [ERROR] [pid=23480] [http] editorStatus network error url=http://127.0.0.1:39099/localapi/editor/status ms=2 TypeError: fetch failed
+    at node:internal/deps/undici/undici:14976:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async SP (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:14:3932)
+    at async KPe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391398)
+    at async hHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391615)
+    at async eLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391293)
+    at async Iee (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392961)
+    at async rLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:393398)
+    at async xHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:396700)
+[2026-11-11 16:36:08.662] [INFO ] [pid=23480] [open-file] open send url=http://127.0.0.1:39099/localapi/open filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_r3.pptx
+[2026-11-11 16:36:08.668] [ERROR] [pid=23480] [http] openFile network error url=http://127.0.0.1:39099/localapi/open ms=3 TypeError: fetch failed
+    at node:internal/deps/undici/undici:14976:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async SP (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:14:3932)
+    at async hHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391825)
+    at async eLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391293)
+    at async Iee (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392961)
+    at async rLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:393398)
+    at async xHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:396700)
+=== boot pid=20108 ts=2026-11-11 16:36:12.260 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl .cache_r3.pptx --dsl-file slides/02.slide ===
+[2026-11-11 16:36:12.258] [INFO ] [pid=20108] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-11 16:36:12.301] [ERROR] [pid=20108] [http] editorStatus network error url=http://127.0.0.1:39099/localapi/editor/status ms=36 TypeError: fetch failed
+    at node:internal/deps/undici/undici:14976:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async SP (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:14:3932)
+    at async aLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392593)
+    at async Iee (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392882)
+    at async rLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:393398)
+    at async xHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:396700)
+[2026-11-11 16:36:12.355] [WARN ] [pid=20108] [slide-version] no editor for filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_r3.pptx, trigger reopen
+[2026-11-11 16:36:12.360] [ERROR] [pid=20108] [http] editorStatus network error url=http://127.0.0.1:39099/localapi/editor/status ms=2 TypeError: fetch failed
+    at node:internal/deps/undici/undici:14976:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async SP (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:14:3932)
+    at async KPe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391398)
+    at async hHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391615)
+    at async eLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391293)
+    at async Iee (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392961)
+    at async rLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:393398)
+    at async xHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:396700)
+[2026-11-11 16:36:12.363] [INFO ] [pid=20108] [open-file] open send url=http://127.0.0.1:39099/localapi/open filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_r3.pptx
+[2026-11-11 16:36:12.368] [ERROR] [pid=20108] [http] openFile network error url=http://127.0.0.1:39099/localapi/open ms=3 TypeError: fetch failed
+    at node:internal/deps/undici/undici:14976:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async SP (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:14:3932)
+    at async hHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391825)
+    at async eLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391293)
+    at async Iee (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392961)
+    at async rLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:393398)
+    at async xHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:396700)
+=== boot pid=14852 ts=2026-11-11 16:36:15.946 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl .cache_r3.pptx --dsl-file slides/03.slide ===
+[2026-11-11 16:36:15.944] [INFO ] [pid=14852] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-11 16:36:15.992] [ERROR] [pid=14852] [http] editorStatus network error url=http://127.0.0.1:39099/localapi/editor/status ms=41 TypeError: fetch failed
+    at node:internal/deps/undici/undici:14976:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async SP (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:14:3932)
+    at async aLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392593)
+    at async Iee (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392882)
+    at async rLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:393398)
+    at async xHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:396700)
+[2026-11-11 16:36:16.050] [WARN ] [pid=14852] [slide-version] no editor for filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_r3.pptx, trigger reopen
+[2026-11-11 16:36:16.057] [ERROR] [pid=14852] [http] editorStatus network error url=http://127.0.0.1:39099/localapi/editor/status ms=3 TypeError: fetch failed
+    at node:internal/deps/undici/undici:14976:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async SP (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:14:3932)
+    at async KPe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391398)
+    at async hHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391615)
+    at async eLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391293)
+    at async Iee (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392961)
+    at async rLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:393398)
+    at async xHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:396700)
+[2026-11-11 16:36:16.060] [INFO ] [pid=14852] [open-file] open send url=http://127.0.0.1:39099/localapi/open filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_r3.pptx
+[2026-11-11 16:36:16.064] [ERROR] [pid=14852] [http] openFile network error url=http://127.0.0.1:39099/localapi/open ms=2 TypeError: fetch failed
+    at node:internal/deps/undici/undici:14976:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async SP (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:14:3932)
+    at async hHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391825)
+    at async eLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391293)
+    at async Iee (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392961)
+    at async rLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:393398)
+    at async xHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:396700)
+=== boot pid=15864 ts=2026-11-11 16:36:19.405 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl .cache_r3.pptx --dsl-file slides/04.slide ===
+[2026-11-11 16:36:19.403] [INFO ] [pid=15864] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-11 16:36:19.450] [ERROR] [pid=15864] [http] editorStatus network error url=http://127.0.0.1:39099/localapi/editor/status ms=40 TypeError: fetch failed
+    at node:internal/deps/undici/undici:14976:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async SP (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:14:3932)
+    at async aLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392593)
+    at async Iee (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392882)
+    at async rLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:393398)
+    at async xHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:396700)
+[2026-11-11 16:36:19.508] [WARN ] [pid=15864] [slide-version] no editor for filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_r3.pptx, trigger reopen
+[2026-11-11 16:36:19.514] [ERROR] [pid=15864] [http] editorStatus network error url=http://127.0.0.1:39099/localapi/editor/status ms=3 TypeError: fetch failed
+    at node:internal/deps/undici/undici:14976:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async SP (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:14:3932)
+    at async KPe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391398)
+    at async hHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391615)
+    at async eLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391293)
+    at async Iee (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392961)
+    at async rLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:393398)
+    at async xHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:396700)
+[2026-11-11 16:36:19.516] [INFO ] [pid=15864] [open-file] open send url=http://127.0.0.1:39099/localapi/open filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_r3.pptx
+[2026-11-11 16:36:19.522] [ERROR] [pid=15864] [http] openFile network error url=http://127.0.0.1:39099/localapi/open ms=4 TypeError: fetch failed
+    at node:internal/deps/undici/undici:14976:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async SP (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:14:3932)
+    at async hHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391825)
+    at async eLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391293)
+    at async Iee (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392961)
+    at async rLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:393398)
+    at async xHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:396700)
+=== boot pid=12196 ts=2026-11-11 16:36:22.978 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl .cache_r3.pptx --dsl-file slides/05.slide ===
+[2026-11-11 16:36:22.976] [INFO ] [pid=12196] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-11 16:36:23.017] [ERROR] [pid=12196] [http] editorStatus network error url=http://127.0.0.1:39099/localapi/editor/status ms=34 TypeError: fetch failed
+    at node:internal/deps/undici/undici:14976:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async SP (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:14:3932)
+    at async aLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392593)
+    at async Iee (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392882)
+    at async rLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:393398)
+    at async xHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:396700)
+[2026-11-11 16:36:23.078] [WARN ] [pid=12196] [slide-version] no editor for filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_r3.pptx, trigger reopen
+[2026-11-11 16:36:23.084] [ERROR] [pid=12196] [http] editorStatus network error url=http://127.0.0.1:39099/localapi/editor/status ms=3 TypeError: fetch failed
+    at node:internal/deps/undici/undici:14976:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async SP (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:14:3932)
+    at async KPe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391398)
+    at async hHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391615)
+    at async eLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391293)
+    at async Iee (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392961)
+    at async rLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:393398)
+    at async xHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:396700)
+[2026-11-11 16:36:23.087] [INFO ] [pid=12196] [open-file] open send url=http://127.0.0.1:39099/localapi/open filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_r3.pptx
+[2026-11-11 16:36:23.092] [ERROR] [pid=12196] [http] openFile network error url=http://127.0.0.1:39099/localapi/open ms=3 TypeError: fetch failed
+    at node:internal/deps/undici/undici:14976:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async SP (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:14:3932)
+    at async hHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391825)
+    at async eLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391293)
+    at async Iee (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392961)
+    at async rLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:393398)
+    at async xHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:396700)
+=== boot pid=1364 ts=2026-11-11 16:36:26.472 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl .cache_r3.pptx --dsl-file slides/06.slide ===
+[2026-11-11 16:36:26.470] [INFO ] [pid=1364] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-11 16:36:26.512] [ERROR] [pid=1364] [http] editorStatus network error url=http://127.0.0.1:39099/localapi/editor/status ms=35 TypeError: fetch failed
+    at node:internal/deps/undici/undici:14976:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async SP (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:14:3932)
+    at async aLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392593)
+    at async Iee (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392882)
+    at async rLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:393398)
+    at async xHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:396700)
+[2026-11-11 16:36:26.562] [WARN ] [pid=1364] [slide-version] no editor for filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_r3.pptx, trigger reopen
+[2026-11-11 16:36:26.568] [ERROR] [pid=1364] [http] editorStatus network error url=http://127.0.0.1:39099/localapi/editor/status ms=3 TypeError: fetch failed
+    at node:internal/deps/undici/undici:14976:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async SP (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:14:3932)
+    at async KPe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391398)
+    at async hHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391615)
+    at async eLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391293)
+    at async Iee (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392961)
+    at async rLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:393398)
+    at async xHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:396700)
+[2026-11-11 16:36:26.570] [INFO ] [pid=1364] [open-file] open send url=http://127.0.0.1:39099/localapi/open filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_r3.pptx
+[2026-11-11 16:36:26.576] [ERROR] [pid=1364] [http] openFile network error url=http://127.0.0.1:39099/localapi/open ms=2 TypeError: fetch failed
+    at node:internal/deps/undici/undici:14976:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async SP (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:14:3932)
+    at async hHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391825)
+    at async eLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391293)
+    at async Iee (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392961)
+    at async rLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:393398)
+    at async xHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:396700)
+=== boot pid=1644 ts=2026-11-11 16:36:29.899 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl .cache_r3.pptx --dsl-file slides/07.slide ===
+[2026-11-11 16:36:29.898] [INFO ] [pid=1644] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-11 16:36:29.938] [ERROR] [pid=1644] [http] editorStatus network error url=http://127.0.0.1:39099/localapi/editor/status ms=32 TypeError: fetch failed
+    at node:internal/deps/undici/undici:14976:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async SP (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:14:3932)
+    at async aLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392593)
+    at async Iee (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392882)
+    at async rLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:393398)
+    at async xHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:396700)
+[2026-11-11 16:36:29.993] [WARN ] [pid=1644] [slide-version] no editor for filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_r3.pptx, trigger reopen
+[2026-11-11 16:36:30.000] [ERROR] [pid=1644] [http] editorStatus network error url=http://127.0.0.1:39099/localapi/editor/status ms=3 TypeError: fetch failed
+    at node:internal/deps/undici/undici:14976:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async SP (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:14:3932)
+    at async KPe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391398)
+    at async hHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391615)
+    at async eLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391293)
+    at async Iee (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392961)
+    at async rLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:393398)
+    at async xHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:396700)
+[2026-11-11 16:36:30.003] [INFO ] [pid=1644] [open-file] open send url=http://127.0.0.1:39099/localapi/open filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_r3.pptx
+[2026-11-11 16:36:30.010] [ERROR] [pid=1644] [http] openFile network error url=http://127.0.0.1:39099/localapi/open ms=3 TypeError: fetch failed
+    at node:internal/deps/undici/undici:14976:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async SP (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:14:3932)
+    at async hHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391825)
+    at async eLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391293)
+    at async Iee (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392961)
+    at async rLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:393398)
+    at async xHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:396700)
+=== boot pid=9536 ts=2026-11-11 16:36:33.772 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl .cache_r3.pptx --dsl-file slides/08.slide ===
+[2026-11-11 16:36:33.771] [INFO ] [pid=9536] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-11 16:36:33.816] [ERROR] [pid=9536] [http] editorStatus network error url=http://127.0.0.1:39099/localapi/editor/status ms=38 TypeError: fetch failed
+    at node:internal/deps/undici/undici:14976:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async SP (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:14:3932)
+    at async aLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392593)
+    at async Iee (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392882)
+    at async rLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:393398)
+    at async xHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:396700)
+[2026-11-11 16:36:33.882] [WARN ] [pid=9536] [slide-version] no editor for filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_r3.pptx, trigger reopen
+[2026-11-11 16:36:33.888] [ERROR] [pid=9536] [http] editorStatus network error url=http://127.0.0.1:39099/localapi/editor/status ms=3 TypeError: fetch failed
+    at node:internal/deps/undici/undici:14976:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async SP (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:14:3932)
+    at async KPe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391398)
+    at async hHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391615)
+    at async eLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391293)
+    at async Iee (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392961)
+    at async rLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:393398)
+    at async xHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:396700)
+[2026-11-11 16:36:33.892] [INFO ] [pid=9536] [open-file] open send url=http://127.0.0.1:39099/localapi/open filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_r3.pptx
+[2026-11-11 16:36:33.897] [ERROR] [pid=9536] [http] openFile network error url=http://127.0.0.1:39099/localapi/open ms=2 TypeError: fetch failed
+    at node:internal/deps/undici/undici:14976:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async SP (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:14:3932)
+    at async hHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391825)
+    at async eLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391293)
+    at async Iee (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392961)
+    at async rLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:393398)
+    at async xHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:396700)
+=== boot pid=16920 ts=2026-11-11 16:36:37.512 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl .cache_r3.pptx --dsl-file slides/09.slide ===
+[2026-11-11 16:36:37.510] [INFO ] [pid=16920] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-11 16:36:37.574] [ERROR] [pid=16920] [http] editorStatus network error url=http://127.0.0.1:39099/localapi/editor/status ms=55 TypeError: fetch failed
+    at node:internal/deps/undici/undici:14976:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async SP (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:14:3932)
+    at async aLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392593)
+    at async Iee (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392882)
+    at async rLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:393398)
+    at async xHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:396700)
+[2026-11-11 16:36:37.638] [WARN ] [pid=16920] [slide-version] no editor for filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_r3.pptx, trigger reopen
+[2026-11-11 16:36:37.644] [ERROR] [pid=16920] [http] editorStatus network error url=http://127.0.0.1:39099/localapi/editor/status ms=3 TypeError: fetch failed
+    at node:internal/deps/undici/undici:14976:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async SP (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:14:3932)
+    at async KPe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391398)
+    at async hHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391615)
+    at async eLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391293)
+    at async Iee (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392961)
+    at async rLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:393398)
+    at async xHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:396700)
+[2026-11-11 16:36:37.647] [INFO ] [pid=16920] [open-file] open send url=http://127.0.0.1:39099/localapi/open filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_r3.pptx
+[2026-11-11 16:36:37.653] [ERROR] [pid=16920] [http] openFile network error url=http://127.0.0.1:39099/localapi/open ms=3 TypeError: fetch failed
+    at node:internal/deps/undici/undici:14976:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async SP (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:14:3932)
+    at async hHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391825)
+    at async eLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391293)
+    at async Iee (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392961)
+    at async rLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:393398)
+    at async xHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:396700)
+=== boot pid=16952 ts=2026-11-11 16:36:41.009 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl .cache_r3.pptx --dsl-file slides/10.slide ===
+[2026-11-11 16:36:41.007] [INFO ] [pid=16952] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-11 16:36:41.071] [ERROR] [pid=16952] [http] editorStatus network error url=http://127.0.0.1:39099/localapi/editor/status ms=55 TypeError: fetch failed
+    at node:internal/deps/undici/undici:14976:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async SP (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:14:3932)
+    at async aLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392593)
+    at async Iee (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392882)
+    at async rLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:393398)
+    at async xHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:396700)
+[2026-11-11 16:36:41.137] [WARN ] [pid=16952] [slide-version] no editor for filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_r3.pptx, trigger reopen
+[2026-11-11 16:36:41.146] [ERROR] [pid=16952] [http] editorStatus network error url=http://127.0.0.1:39099/localapi/editor/status ms=4 TypeError: fetch failed
+    at node:internal/deps/undici/undici:14976:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async SP (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:14:3932)
+    at async KPe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391398)
+    at async hHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391615)
+    at async eLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391293)
+    at async Iee (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392961)
+    at async rLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:393398)
+    at async xHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:396700)
+[2026-11-11 16:36:41.149] [INFO ] [pid=16952] [open-file] open send url=http://127.0.0.1:39099/localapi/open filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_r3.pptx
+[2026-11-11 16:36:41.154] [ERROR] [pid=16952] [http] openFile network error url=http://127.0.0.1:39099/localapi/open ms=3 TypeError: fetch failed
+    at node:internal/deps/undici/undici:14976:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async SP (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:14:3932)
+    at async hHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391825)
+    at async eLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391293)
+    at async Iee (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392961)
+    at async rLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:393398)
+    at async xHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:396700)
+=== boot pid=12220 ts=2026-11-11 16:36:45.495 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl .cache_r3.pptx --dsl-file slides/11.slide ===
+[2026-11-11 16:36:45.493] [INFO ] [pid=12220] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-11 16:36:45.562] [ERROR] [pid=12220] [http] editorStatus network error url=http://127.0.0.1:39099/localapi/editor/status ms=60 TypeError: fetch failed
+    at node:internal/deps/undici/undici:14976:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async SP (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:14:3932)
+    at async aLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392593)
+    at async Iee (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392882)
+    at async rLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:393398)
+    at async xHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:396700)
+[2026-11-11 16:36:45.642] [WARN ] [pid=12220] [slide-version] no editor for filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_r3.pptx, trigger reopen
+[2026-11-11 16:36:45.651] [ERROR] [pid=12220] [http] editorStatus network error url=http://127.0.0.1:39099/localapi/editor/status ms=4 TypeError: fetch failed
+    at node:internal/deps/undici/undici:14976:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async SP (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:14:3932)
+    at async KPe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391398)
+    at async hHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391615)
+    at async eLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391293)
+    at async Iee (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392961)
+    at async rLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:393398)
+    at async xHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:396700)
+[2026-11-11 16:36:45.655] [INFO ] [pid=12220] [open-file] open send url=http://127.0.0.1:39099/localapi/open filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_r3.pptx
+[2026-11-11 16:36:45.663] [ERROR] [pid=12220] [http] openFile network error url=http://127.0.0.1:39099/localapi/open ms=4 TypeError: fetch failed
+    at node:internal/deps/undici/undici:14976:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async SP (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:14:3932)
+    at async hHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391825)
+    at async eLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391293)
+    at async Iee (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392961)
+    at async rLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:393398)
+    at async xHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:396700)
+=== boot pid=15960 ts=2026-11-11 16:36:49.209 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl .cache_r3.pptx --dsl-file slides/12.slide ===
+[2026-11-11 16:36:49.207] [INFO ] [pid=15960] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-11 16:36:49.276] [ERROR] [pid=15960] [http] editorStatus network error url=http://127.0.0.1:39099/localapi/editor/status ms=59 TypeError: fetch failed
+    at node:internal/deps/undici/undici:14976:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async SP (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:14:3932)
+    at async aLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392593)
+    at async Iee (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392882)
+    at async rLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:393398)
+    at async xHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:396700)
+[2026-11-11 16:36:49.351] [WARN ] [pid=15960] [slide-version] no editor for filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_r3.pptx, trigger reopen
+[2026-11-11 16:36:49.359] [ERROR] [pid=15960] [http] editorStatus network error url=http://127.0.0.1:39099/localapi/editor/status ms=4 TypeError: fetch failed
+    at node:internal/deps/undici/undici:14976:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async SP (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:14:3932)
+    at async KPe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391398)
+    at async hHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391615)
+    at async eLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391293)
+    at async Iee (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392961)
+    at async rLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:393398)
+    at async xHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:396700)
+[2026-11-11 16:36:49.362] [INFO ] [pid=15960] [open-file] open send url=http://127.0.0.1:39099/localapi/open filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_r3.pptx
+[2026-11-11 16:36:49.367] [ERROR] [pid=15960] [http] openFile network error url=http://127.0.0.1:39099/localapi/open ms=3 TypeError: fetch failed
+    at node:internal/deps/undici/undici:14976:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async SP (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:14:3932)
+    at async hHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391825)
+    at async eLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391293)
+    at async Iee (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392961)
+    at async rLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:393398)
+    at async xHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:396700)
+=== boot pid=3820 ts=2026-11-11 16:36:52.669 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl .cache_r3.pptx --dsl-file slides/13.slide ===
+[2026-11-11 16:36:52.667] [INFO ] [pid=3820] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-11 16:36:52.709] [ERROR] [pid=3820] [http] editorStatus network error url=http://127.0.0.1:39099/localapi/editor/status ms=35 TypeError: fetch failed
+    at node:internal/deps/undici/undici:14976:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async SP (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:14:3932)
+    at async aLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392593)
+    at async Iee (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392882)
+    at async rLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:393398)
+    at async xHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:396700)
+[2026-11-11 16:36:52.794] [WARN ] [pid=3820] [slide-version] no editor for filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_r3.pptx, trigger reopen
+[2026-11-11 16:36:52.801] [ERROR] [pid=3820] [http] editorStatus network error url=http://127.0.0.1:39099/localapi/editor/status ms=3 TypeError: fetch failed
+    at node:internal/deps/undici/undici:14976:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async SP (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:14:3932)
+    at async KPe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391398)
+    at async hHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391615)
+    at async eLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391293)
+    at async Iee (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392961)
+    at async rLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:393398)
+    at async xHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:396700)
+[2026-11-11 16:36:52.804] [INFO ] [pid=3820] [open-file] open send url=http://127.0.0.1:39099/localapi/open filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_r3.pptx
+[2026-11-11 16:36:52.809] [ERROR] [pid=3820] [http] openFile network error url=http://127.0.0.1:39099/localapi/open ms=3 TypeError: fetch failed
+    at node:internal/deps/undici/undici:14976:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async SP (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:14:3932)
+    at async hHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391825)
+    at async eLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391293)
+    at async Iee (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392961)
+    at async rLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:393398)
+    at async xHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:396700)
+=== boot pid=16236 ts=2026-11-11 16:36:56.191 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl .cache_r3.pptx --dsl-file slides/14.slide ===
+[2026-11-11 16:36:56.189] [INFO ] [pid=16236] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-11 16:36:56.231] [ERROR] [pid=16236] [http] editorStatus network error url=http://127.0.0.1:39099/localapi/editor/status ms=35 TypeError: fetch failed
+    at node:internal/deps/undici/undici:14976:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async SP (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:14:3932)
+    at async aLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392593)
+    at async Iee (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392882)
+    at async rLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:393398)
+    at async xHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:396700)
+[2026-11-11 16:36:56.310] [WARN ] [pid=16236] [slide-version] no editor for filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_r3.pptx, trigger reopen
+[2026-11-11 16:36:56.318] [ERROR] [pid=16236] [http] editorStatus network error url=http://127.0.0.1:39099/localapi/editor/status ms=3 TypeError: fetch failed
+    at node:internal/deps/undici/undici:14976:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async SP (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:14:3932)
+    at async KPe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391398)
+    at async hHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391615)
+    at async eLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391293)
+    at async Iee (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392961)
+    at async rLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:393398)
+    at async xHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:396700)
+[2026-11-11 16:36:56.321] [INFO ] [pid=16236] [open-file] open send url=http://127.0.0.1:39099/localapi/open filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_r3.pptx
+[2026-11-11 16:36:56.326] [ERROR] [pid=16236] [http] openFile network error url=http://127.0.0.1:39099/localapi/open ms=3 TypeError: fetch failed
+    at node:internal/deps/undici/undici:14976:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async SP (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:14:3932)
+    at async hHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391825)
+    at async eLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391293)
+    at async Iee (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392961)
+    at async rLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:393398)
+    at async xHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:396700)
+=== boot pid=19268 ts=2026-11-11 16:36:59.818 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl .cache_r3.pptx --dsl-file slides/15.slide ===
+[2026-11-11 16:36:59.817] [INFO ] [pid=19268] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-11 16:36:59.868] [ERROR] [pid=19268] [http] editorStatus network error url=http://127.0.0.1:39099/localapi/editor/status ms=44 TypeError: fetch failed
+    at node:internal/deps/undici/undici:14976:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async SP (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:14:3932)
+    at async aLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392593)
+    at async Iee (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392882)
+    at async rLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:393398)
+    at async xHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:396700)
+[2026-11-11 16:36:59.927] [WARN ] [pid=19268] [slide-version] no editor for filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_r3.pptx, trigger reopen
+[2026-11-11 16:36:59.934] [ERROR] [pid=19268] [http] editorStatus network error url=http://127.0.0.1:39099/localapi/editor/status ms=3 TypeError: fetch failed
+    at node:internal/deps/undici/undici:14976:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async SP (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:14:3932)
+    at async KPe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391398)
+    at async hHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391615)
+    at async eLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391293)
+    at async Iee (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392961)
+    at async rLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:393398)
+    at async xHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:396700)
+[2026-11-11 16:36:59.937] [INFO ] [pid=19268] [open-file] open send url=http://127.0.0.1:39099/localapi/open filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_r3.pptx
+[2026-11-11 16:36:59.941] [ERROR] [pid=19268] [http] openFile network error url=http://127.0.0.1:39099/localapi/open ms=2 TypeError: fetch failed
+    at node:internal/deps/undici/undici:14976:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async SP (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:14:3932)
+    at async hHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391825)
+    at async eLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391293)
+    at async Iee (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392961)
+    at async rLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:393398)
+    at async xHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:396700)
+=== boot pid=16836 ts=2026-11-11 16:37:03.600 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl .cache_r3.pptx --dsl-file slides/16.slide ===
+[2026-11-11 16:37:03.598] [INFO ] [pid=16836] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-11 16:37:03.659] [ERROR] [pid=16836] [http] editorStatus network error url=http://127.0.0.1:39099/localapi/editor/status ms=52 TypeError: fetch failed
+    at node:internal/deps/undici/undici:14976:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async SP (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:14:3932)
+    at async aLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392593)
+    at async Iee (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392882)
+    at async rLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:393398)
+    at async xHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:396700)
+[2026-11-11 16:37:03.725] [WARN ] [pid=16836] [slide-version] no editor for filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_r3.pptx, trigger reopen
+[2026-11-11 16:37:03.732] [ERROR] [pid=16836] [http] editorStatus network error url=http://127.0.0.1:39099/localapi/editor/status ms=4 TypeError: fetch failed
+    at node:internal/deps/undici/undici:14976:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async SP (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:14:3932)
+    at async KPe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391398)
+    at async hHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391615)
+    at async eLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391293)
+    at async Iee (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392961)
+    at async rLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:393398)
+    at async xHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:396700)
+[2026-11-11 16:37:03.736] [INFO ] [pid=16836] [open-file] open send url=http://127.0.0.1:39099/localapi/open filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_r3.pptx
+[2026-11-11 16:37:03.742] [ERROR] [pid=16836] [http] openFile network error url=http://127.0.0.1:39099/localapi/open ms=3 TypeError: fetch failed
+    at node:internal/deps/undici/undici:14976:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async SP (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:14:3932)
+    at async hHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391825)
+    at async eLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391293)
+    at async Iee (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392961)
+    at async rLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:393398)
+    at async xHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:396700)
+=== boot pid=2316 ts=2026-11-11 16:37:07.219 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl .cache_r3.pptx --dsl-file slides/17.slide ===
+[2026-11-11 16:37:07.217] [INFO ] [pid=2316] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-11 16:37:07.259] [ERROR] [pid=2316] [http] editorStatus network error url=http://127.0.0.1:39099/localapi/editor/status ms=35 TypeError: fetch failed
+    at node:internal/deps/undici/undici:14976:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async SP (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:14:3932)
+    at async aLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392593)
+    at async Iee (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392882)
+    at async rLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:393398)
+    at async xHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:396700)
+[2026-11-11 16:37:07.319] [WARN ] [pid=2316] [slide-version] no editor for filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_r3.pptx, trigger reopen
+[2026-11-11 16:37:07.325] [ERROR] [pid=2316] [http] editorStatus network error url=http://127.0.0.1:39099/localapi/editor/status ms=3 TypeError: fetch failed
+    at node:internal/deps/undici/undici:14976:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async SP (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:14:3932)
+    at async KPe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391398)
+    at async hHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391615)
+    at async eLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391293)
+    at async Iee (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392961)
+    at async rLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:393398)
+    at async xHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:396700)
+[2026-11-11 16:37:07.327] [INFO ] [pid=2316] [open-file] open send url=http://127.0.0.1:39099/localapi/open filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_r3.pptx
+[2026-11-11 16:37:07.332] [ERROR] [pid=2316] [http] openFile network error url=http://127.0.0.1:39099/localapi/open ms=2 TypeError: fetch failed
+    at node:internal/deps/undici/undici:14976:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async SP (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:14:3932)
+    at async hHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391825)
+    at async eLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391293)
+    at async Iee (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392961)
+    at async rLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:393398)
+    at async xHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:396700)
+=== boot pid=20044 ts=2026-11-11 16:37:10.718 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl .cache_r3.pptx --dsl-file slides/18.slide ===
+[2026-11-11 16:37:10.716] [INFO ] [pid=20044] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-11 16:37:10.761] [ERROR] [pid=20044] [http] editorStatus network error url=http://127.0.0.1:39099/localapi/editor/status ms=38 TypeError: fetch failed
+    at node:internal/deps/undici/undici:14976:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async SP (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:14:3932)
+    at async aLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392593)
+    at async Iee (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392882)
+    at async rLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:393398)
+    at async xHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:396700)
+[2026-11-11 16:37:10.827] [WARN ] [pid=20044] [slide-version] no editor for filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_r3.pptx, trigger reopen
+[2026-11-11 16:37:10.833] [ERROR] [pid=20044] [http] editorStatus network error url=http://127.0.0.1:39099/localapi/editor/status ms=3 TypeError: fetch failed
+    at node:internal/deps/undici/undici:14976:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async SP (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:14:3932)
+    at async KPe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391398)
+    at async hHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391615)
+    at async eLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391293)
+    at async Iee (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392961)
+    at async rLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:393398)
+    at async xHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:396700)
+[2026-11-11 16:37:10.836] [INFO ] [pid=20044] [open-file] open send url=http://127.0.0.1:39099/localapi/open filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_r3.pptx
+[2026-11-11 16:37:10.841] [ERROR] [pid=20044] [http] openFile network error url=http://127.0.0.1:39099/localapi/open ms=2 TypeError: fetch failed
+    at node:internal/deps/undici/undici:14976:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async SP (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:14:3932)
+    at async hHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391825)
+    at async eLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391293)
+    at async Iee (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392961)
+    at async rLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:393398)
+    at async xHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:396700)
+=== boot pid=19304 ts=2026-11-11 16:37:14.393 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl .cache_r3.pptx --dsl-file slides/19.slide ===
+[2026-11-11 16:37:14.392] [INFO ] [pid=19304] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-11 16:37:14.433] [ERROR] [pid=19304] [http] editorStatus network error url=http://127.0.0.1:39099/localapi/editor/status ms=35 TypeError: fetch failed
+    at node:internal/deps/undici/undici:14976:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async SP (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:14:3932)
+    at async aLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392593)
+    at async Iee (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392882)
+    at async rLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:393398)
+    at async xHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:396700)
+[2026-11-11 16:37:14.482] [WARN ] [pid=19304] [slide-version] no editor for filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_r3.pptx, trigger reopen
+[2026-11-11 16:37:14.490] [ERROR] [pid=19304] [http] editorStatus network error url=http://127.0.0.1:39099/localapi/editor/status ms=4 TypeError: fetch failed
+    at node:internal/deps/undici/undici:14976:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async SP (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:14:3932)
+    at async KPe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391398)
+    at async hHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391615)
+    at async eLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391293)
+    at async Iee (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392961)
+    at async rLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:393398)
+    at async xHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:396700)
+[2026-11-11 16:37:14.492] [INFO ] [pid=19304] [open-file] open send url=http://127.0.0.1:39099/localapi/open filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_r3.pptx
+[2026-11-11 16:37:14.497] [ERROR] [pid=19304] [http] openFile network error url=http://127.0.0.1:39099/localapi/open ms=2 TypeError: fetch failed
+    at node:internal/deps/undici/undici:14976:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async SP (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:14:3932)
+    at async hHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391825)
+    at async eLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391293)
+    at async Iee (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392961)
+    at async rLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:393398)
+    at async xHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:396700)
+=== boot pid=2492 ts=2026-11-11 16:37:17.909 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js upsert-dsl .cache_r3.pptx --dsl-file slides/20.slide ===
+[2026-11-11 16:37:17.908] [INFO ] [pid=2492] [server-url] baseUrl=http://127.0.0.1:39099 source=env
+[2026-11-11 16:37:17.947] [ERROR] [pid=2492] [http] editorStatus network error url=http://127.0.0.1:39099/localapi/editor/status ms=32 TypeError: fetch failed
+    at node:internal/deps/undici/undici:14976:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async SP (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:14:3932)
+    at async aLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392593)
+    at async Iee (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392882)
+    at async rLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:393398)
+    at async xHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:396700)
+[2026-11-11 16:37:18.002] [WARN ] [pid=2492] [slide-version] no editor for filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_r3.pptx, trigger reopen
+[2026-11-11 16:37:18.009] [ERROR] [pid=2492] [http] editorStatus network error url=http://127.0.0.1:39099/localapi/editor/status ms=3 TypeError: fetch failed
+    at node:internal/deps/undici/undici:14976:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async SP (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:14:3932)
+    at async KPe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391398)
+    at async hHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391615)
+    at async eLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391293)
+    at async Iee (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392961)
+    at async rLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:393398)
+    at async xHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:396700)
+[2026-11-11 16:37:18.011] [INFO ] [pid=2492] [open-file] open send url=http://127.0.0.1:39099/localapi/open filePath=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册\.cache_r3.pptx
+[2026-11-11 16:37:18.015] [ERROR] [pid=2492] [http] openFile network error url=http://127.0.0.1:39099/localapi/open ms=2 TypeError: fetch failed
+    at node:internal/deps/undici/undici:14976:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async SP (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:14:3932)
+    at async hHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391825)
+    at async eLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:391293)
+    at async Iee (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:392961)
+    at async rLe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:393398)
+    at async xHe (C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\slidep.js:5817:396700)
+=== boot pid=1860 ts=2026-11-11 16:37:29.998 cwd=E:\workbody data\记账软件开发\artifacts\手册\体检中心台账-使用手册 argv=C:\Users\admin\.workbuddy\binaries\node\versions\22.22.2-6\node_modules\@tencent\slidep\dist\index.js create .cache_r4.pptx ===
+[2026-11-11 16:37:29.997] [INFO ] [pid=1860] [server-url] baseUrl=http://127.0.0.1:39099 source=env

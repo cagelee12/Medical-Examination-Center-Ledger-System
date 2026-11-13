@@ -90,19 +90,22 @@ class AccountBookTests(unittest.TestCase):
         self.assertEqual(finding.diff_cents, 1)
         self.assertIn("0.01", finding.message)
 
-    def test_tampered_item_final_is_reported_with_item_id(self):
+    def test_negative_item_final_is_reported_with_item_id(self):
+        """v1.12 起折后是人工填写的，不再校验「= 每份返款 × 数量」；
+        自检只拦真正不成立的金额：负数。"""
         record_id = self.db.create_record("2026-10-09", "钱条", "A单位", "李四",
                                           [line("doppler", 2, 10000, 3000)])
         item_id = self.db.get_record(record_id)["items"][0]["id"]
         with self.db.session() as conn:
             conn.execute("UPDATE record_items SET final_amount_cents=? WHERE id=?",
-                         (6000 + 1, item_id))
+                         (-1, item_id))
 
         result = check_books(self.db)
         self.assertFalse(result.ok)
         finding = next(f for f in result.findings if f.code == "ITEM_FINAL")
         self.assertEqual(finding.item_id, item_id)
         self.assertEqual(finding.record_id, record_id)
+        self.assertIn("负", finding.message)
 
     def test_record_without_items_but_with_money_is_failure(self):
         with self.db.session() as conn:
@@ -181,7 +184,11 @@ class LineMathTests(unittest.TestCase):
 
 
 class EntryAmountEditTests(unittest.TestCase):
-    """改折后金额后，界面显示的必须就是入库值（曾静默把 100 存成 99.99）。"""
+    """折后金额由人直接填：界面显示多少就入库多少，不再反推每份返款。
+
+    v1.12 之前折后 = 每份返款 × 数量，数量除不尽时会把 100 元改成 99.99；
+    现在折后是人工填写的诊断费，填 100 就是 100，一分不差。
+    """
 
     @classmethod
     def setUpClass(cls):
@@ -193,38 +200,40 @@ class EntryAmountEditTests(unittest.TestCase):
         window = MainWindow(Database(Path(temp) / "ui.db"))
         return window
 
-    def test_undivisible_final_is_shown_and_stored_identically(self):
+    def test_final_is_stored_exactly_as_typed(self):
         with tempfile.TemporaryDirectory() as temp:
             window = self._window(temp)
             window.quantity_spin.setValue(3)
             window.final_spin.setValue(100.00)
 
-            self.assertEqual(round(window.refund_spin.value(), 2), 33.33)
-            self.assertEqual(round(window.final_spin.value(), 2), 99.99)
-            self.assertIn("差", window.line_preview.text())
+            # 3 份共 100 元：不再被拆成 33.33×3=99.99
+            self.assertEqual(round(window.final_spin.value(), 2), 100.00)
+            self.assertIn("100.00", window.line_preview.text())
 
-            window.name_edit.setText("测试人")
             line_data = window._current_line()
-            self.assertEqual(line_data["refund_cents"], 3333)
-            self.assertEqual(calculate_refund_cents(line_data["refund_cents"], 3), 9999)
+            self.assertEqual(line_data["final_amount_cents"], 10000)
+            self.assertNotIn("refund_cents", line_data)
 
-    def test_divisible_final_keeps_round_trip(self):
-        with tempfile.TemporaryDirectory() as temp:
-            window = self._window(temp)
-            window.quantity_spin.setValue(4)
-            window.final_spin.setValue(120.00)
-            self.assertEqual(round(window.refund_spin.value(), 2), 30.00)
-            self.assertEqual(round(window.final_spin.value(), 2), 120.00)
-            self.assertNotIn("差", window.line_preview.text())
-
-    def test_quantity_change_recomputes_final(self):
+    def test_quantity_change_does_not_touch_final(self):
         with tempfile.TemporaryDirectory() as temp:
             window = self._window(temp)
             window.quantity_spin.setValue(2)
-            window.refund_spin.setValue(18.20)
-            self.assertEqual(round(window.final_spin.value(), 2), 36.40)
+            window.final_spin.setValue(18.20)
             window.quantity_spin.setValue(3)
-            self.assertEqual(round(window.final_spin.value(), 2), 54.60)
+            # 折后是手填值，改数量不重算
+            self.assertEqual(round(window.final_spin.value(), 2), 18.20)
+
+    def test_entry_total_is_sum_of_typed_finals(self):
+        with tempfile.TemporaryDirectory() as temp:
+            window = self._window(temp)
+            window.entry_lines = [
+                {"code": "chest", "quantity": 1, "unit_price_cents": 8000,
+                 "final_amount_cents": 3000},
+                {"code": "lab", "quantity": 2, "unit_price_cents": 5000,
+                 "final_amount_cents": 2500},
+            ]
+            self.assertEqual(window.entry_total_cents(), 5500)
+            self.assertEqual(window.entry_gross_cents(), 18000)
 
 
 class VerifyButtonTests(unittest.TestCase):
@@ -242,45 +251,46 @@ class VerifyButtonTests(unittest.TestCase):
         window.stats_end.setDate(window.stats_end.date().fromString("2026-10-31", "yyyy-MM-dd"))
         return window
 
-    def test_button_reports_consistency(self):
-        from PySide6.QtWidgets import QMessageBox
+    def test_dialog_lists_records_by_operator(self):
+        """自检弹窗：按记账人列出账目，金额只统计实收。"""
+        from ledger.main_window import AuditByOperatorDialog
         with tempfile.TemporaryDirectory() as temp:
             db = Database(Path(temp) / "ui.db")
             db.create_record("2026-10-08", "钱条", "", "甲",
-                             [line("doppler", 2, 10000, 3000)])
-            window = self._window(temp, db)
-            captured = {}
-            original = QMessageBox.information
-            QMessageBox.information = staticmethod(
-                lambda parent, title, text: captured.update(title=title, text=text))
+                             [line("doppler", 2, 10000, 3000)], operator="李刻勤")
+            db.create_record("2026-10-09", "钱条", "", "乙",
+                             [line("doppler", 1, 10000, 3000)], operator="王梦")
+            dialog = AuditByOperatorDialog(db, "2026-10-01", "2026-10-31", "")
             try:
-                window.verify_button.click()
-            finally:
-                QMessageBox.information = original
-            self.assertEqual(captured.get("title"), "账目自检")
-            self.assertIn("一致", captured.get("text", ""))
-            self.assertIn("60.00", captured.get("text", ""))
+                self.assertEqual(dialog.table.rowCount(), 2, "默认列出全部记账人的账")
+                self.assertIn("实收合计", dialog.summary.text())
 
-    def test_button_flags_inconsistency(self):
-        from PySide6.QtWidgets import QMessageBox
+                dialog.operator_combo.setCurrentIndex(
+                    dialog.operator_combo.findData("李刻勤"))
+                self.assertEqual(dialog.table.rowCount(), 1)
+                self.assertEqual(dialog.table.item(0, 4).text(), "甲")
+                # 实收 = 单价 × 数量 = 100 × 2 = 200（没有套餐打包价）
+                self.assertEqual(dialog.table.item(0, 5).text(), "¥200.00")
+                self.assertIn("¥200.00", dialog.summary.text())
+            finally:
+                dialog.close()
+
+    def test_dialog_uses_package_charge(self):
+        """有套餐打包价时按打包价算实收，不用标价。"""
+        from ledger.main_window import AuditByOperatorDialog
         with tempfile.TemporaryDirectory() as temp:
             db = Database(Path(temp) / "ui.db")
-            record_id = db.create_record("2026-10-08", "钱条", "", "甲",
-                                         [line("doppler", 2, 10000, 3000)])
-            with db.session() as conn:
-                conn.execute("UPDATE records SET total_cents = 1 WHERE id=?", (record_id,))
-            window = self._window(temp, db)
-            captured = {}
-            original = QMessageBox.warning
-            QMessageBox.warning = staticmethod(
-                lambda parent, title, text: captured.update(title=title, text=text))
+            db.create_record("2026-10-08", "钱条", "", "甲",
+                             [line("doppler", 2, 10000, 3000)],
+                             operator="李刻勤", charge_cents=8000, package_name="健康证")
+            dialog = AuditByOperatorDialog(db, "2026-10-01", "2026-10-31", "")
             try:
-                window.verify_button.click()
+                self.assertEqual(dialog.table.item(0, 3).text(), "健康证",
+                                 "单位为空时显示套餐名")
+                self.assertEqual(dialog.table.item(0, 5).text(), "¥80.00")
+                self.assertIn("¥80.00", dialog.summary.text())
             finally:
-                QMessageBox.warning = original
-            self.assertIn("不一致", captured.get("text", ""))
-            self.assertIn(f"记录 #{record_id}", captured.get("text", ""))
-
+                dialog.close()
 
 if __name__ == "__main__":
     unittest.main()

@@ -24,6 +24,7 @@ import faulthandler
 import logging
 import os
 import sys
+import tempfile
 import threading
 from datetime import date, datetime, timedelta
 from logging.handlers import RotatingFileHandler
@@ -37,6 +38,22 @@ KEEP_DAYS = 30
 _logger = logging.getLogger("ledger")
 _fatal_handle = None
 _crash_dialog_open = False
+
+
+def _write_fallback(message: str) -> None:
+    """日志落盘失败时的最后一条退路。
+
+    打包后 ``sys.stderr`` 是 None，``print`` 等于扔进黑洞。于是"程序起不来"
+    在现场表现为：没有窗口、没有日志、什么都查不到。这里往系统临时目录补一行，
+    至少能回答"它到底走到哪一步了"。本身失败也不允许影响启动。
+    """
+    try:
+        fallback = Path(tempfile.gettempdir()) / "体检中心台账-启动错误.log"
+        stamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        with fallback.open("a", encoding="utf-8") as handle:
+            handle.write(f"{stamp} {message}\n")
+    except OSError:
+        pass
 
 
 def log_directory() -> Path:
@@ -93,7 +110,9 @@ def setup_logging(version: str = "", level: int = logging.INFO) -> Path:
             stream.setFormatter(logging.Formatter("%(levelname)-7s %(message)s"))
             root.addHandler(stream)
     except OSError as exc:  # 目录只读、磁盘满、权限不足
-        print(f"[日志不可用] {exc}", file=sys.stderr or sys.__stdout__)
+        message = f"[日志不可用] {exc}"
+        print(message, file=sys.stderr or sys.__stdout__)
+        _write_fallback(f"{message}（预期日志 {target}）")
         return target
 
     _purge_old_logs()

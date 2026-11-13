@@ -46,9 +46,14 @@ from PySide6.QtWidgets import (
 
 from .accounts import AccountManagerDialog, LoginDialog
 from .backup import backup_directory, latest_backup, list_backups
-from .books import check_books
 from .constants import APP_NAME, APP_VERSION, CHANNELS
-from .database import Database, calculate_refund_cents
+from .database import (
+    Database,
+    charge_from_lines,
+    line_charge_cents,
+    line_final_cents,
+)
+from .entry_draft import EntryDraft
 from .units import search_text
 
 # 注意：不要在这里导入 .exporter。它会把 openpyxl 一起拉进来（约 1.8 秒），
@@ -485,38 +490,46 @@ class DuplicateCustomerDialog(QDialog):
         self.choice = "cancel"
         first = matches[0]
         self.setWindowTitle("发现同客户台账")
+        # 七列（含「项目摘要」）挤在默认宽度里会被截掉，给个够用的初始尺寸
+        self.resize(900, 420)
         layout = QVBoxLayout(self)
         layout.setSpacing(10)
         unit = first["unit"] or "（未填单位）"
+        # 文案必须写清是哪一天：以前写"今天"，补录历史日期时用户会以为
+        # 系统拿当天的数据来比对，误判成"不同天也弹窗"。
         layout.addWidget(QLabel(
-            f'今天「{unit} / {first["name"]}」已有 {len(matches)} 条台账记录：'))
-        table = QTableWidget(len(matches), 6)
-        table.setHorizontalHeaderLabels(("台账", "类型", "记账人", "项目", "金额", "项目摘要"))
+            f'{first["record_date"]}「{unit} / {first["name"]}」这一天已有 {len(matches)} 条台账记录：'))
+        table = QTableWidget(len(matches), 7)
+        table.setHorizontalHeaderLabels(
+            ("台账", "日期", "类型", "记账人", "项目数", "金额", "项目摘要"))
         table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         table.setSelectionBehavior(QAbstractItemView.SelectRows)
         table.setSelectionMode(QAbstractItemView.SingleSelection)
         table.verticalHeader().setVisible(False)
         table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
-        table.horizontalHeader().setSectionResizeMode(5, QHeaderView.Stretch)
+        table.horizontalHeader().setSectionResizeMode(6, QHeaderView.Stretch)
         for row, match in enumerate(matches):
             owner = match["created_by"] or "—"
             if match["updated_by"] and match["updated_by"] != owner:
                 owner = f'{owner}（{match["updated_by"]} 追加过）'
             values = (
-                f'#{match["id"]}', match["channel"], owner, str(match["item_count"]),
-                money(match["total_cents"]), match["item_summary"],
+                f'#{match["id"]}', match["record_date"], match["channel"], owner,
+                str(match["item_count"]), money(match["total_cents"]), match["item_summary"],
             )
             for col, value in enumerate(values):
                 item = QTableWidgetItem(value)
                 item.setData(Qt.UserRole, match["id"])
-                if col != 5:
+                if col != 6:
                     item.setTextAlignment(Qt.AlignCenter)
                 table.setItem(row, col, item)
         table.selectRow(0)
         table.itemSelectionChanged.connect(
             lambda: setattr(self, "target_id", table.item(table.currentRow(), 0).data(Qt.UserRole)))
         layout.addWidget(table)
-        tip = QLabel("提示：如果这是两笔分开结算的业务，请选择“另开一条新台账”。")
+        tip = QLabel(
+            "提示：只有「同一天 + 同单位 + 同姓名」才会出现这个提示。\n"
+            "如果这是同一个人的同一笔业务、只是要加项目，选「补录到选中记录」；\n"
+            "如果是两个人同名（或两笔分开结算的业务），选「另开一条新台账」。")
         tip.setStyleSheet(f"color:{TEXT_DISABLED};")
         tip.setWordWrap(True)
         layout.addWidget(tip)
@@ -636,7 +649,8 @@ class PackageDialog(QDialog):
     """新建 / 编辑套餐模板。
 
     一行一个项目，同一个项目允许出现多行：彩超按部位、化验按组套的价格常常
-    不一样，所以单价和每份返款可以逐行填写；留空表示跟随价格表当前值。
+    不一样，所以单价和折后金额可以逐行填写。折后是给科室的诊断费/返款，
+    每个人的折扣比例不同，套餐里留空就等套用时再按人填。
     """
 
     def __init__(self, database, parent=None, package=None):
@@ -659,12 +673,20 @@ class PackageDialog(QDialog):
         self.name_edit.setPlaceholderText("例如：健康证、入职体检、XX 公司年度体检")
         self.note_edit = QLineEdit(package["note"] if package else "")
         self.note_edit.setPlaceholderText("可选，例如：固定胸片 + 普检 + 化验")
+        # 备注一分为二：另一个格填这个套餐的打包实收金额（病人实际交的钱）。
+        # 它与明细单价合计可以不等，导出时直接写进「金额」列。
+        self.charge_edit = QLineEdit()
+        self.charge_edit.setPlaceholderText("可选，这个套餐一共收多少钱，例如 80")
+        self.charge_edit.setValidator(QDoubleValidator(0.0, 9999999.99, 2, self))
+        if package and package.get("charge_cents") is not None:
+            self.charge_edit.setText(f'{package["charge_cents"] / 100:.2f}')
         form.addRow("套餐名称", self.name_edit)
         form.addRow("备注", self.note_edit)
+        form.addRow("实收金额（元）", self.charge_edit)
         layout.addLayout(form)
 
         self.table = QTableWidget(0, 5)
-        self.table.setHorizontalHeaderLabels(("项目", "数量", "单价（元）", "每份返款（元）", "操作"))
+        self.table.setHorizontalHeaderLabels(("项目", "数量", "单价（元）", "折后金额（元）", "操作"))
         self.table.verticalHeader().setVisible(False)
         self.table.verticalHeader().setDefaultSectionSize(TABLE_ROW_HEIGHT)
         self.table.setSelectionMode(QAbstractItemView.NoSelection)
@@ -676,9 +698,12 @@ class PackageDialog(QDialog):
         layout.addWidget(self.table, 1)
 
         hint = QLabel(
-            "单价 / 每份返款已按当前默认价填好，可以直接改成这个套餐的价——"
+            "单价已按当前默认价填好，可以直接改成这个套餐的价——"
             "只对当前套餐生效，不会改动「体检项目与默认价格」，默认价调整也不会反过来改这里。"
-            "清空则改为跟随默认价；同一个项目可以加多行（例如彩超按部位分别定价）。")
+            "清空则改为跟随默认价；同一个项目可以加多行（例如彩超按部位分别定价）。"
+            "「折后金额」是给检查科室的诊断费/返款，每个人的折扣比例不同，"
+            "套餐里留空就等套用时再按人填。「实收金额」是这个套餐打包收的钱"
+            "（如健康证 80 元），登记套用后它就是这一单的真实金额，导出时写进「金额」列。")
         hint.setWordWrap(True)
         hint.setStyleSheet("color: #46586E;")
         layout.addWidget(hint)
@@ -698,12 +723,13 @@ class PackageDialog(QDialog):
 
         for line in (package["items"] if package else []):
             self._add_row(code=line["code"], quantity=line["quantity"],
-                          price=line["unit_price_cents"], refund=line["refund_cents"])
+                          price=line["unit_price_cents"],
+                          final=line.get("final_amount_cents"))
         if not self.rows:
             self._add_row()
         self.name_edit.setFocus()
 
-    def _add_row(self, code=None, quantity=1, price=None, refund=None, focus=False):
+    def _add_row(self, code=None, quantity=1, price=None, final=None, focus=False):
         combo = QComboBox()
         enabled_codes = set()
         for item in self.item_map.values():
@@ -730,15 +756,15 @@ class PackageDialog(QDialog):
         if price is not None:
             price_edit.setText(f"{price / 100:.2f}")
 
-        refund_edit = QLineEdit()
-        refund_edit.setPlaceholderText("默认")
-        refund_edit.setAlignment(Qt.AlignCenter)
-        refund_edit.setValidator(QDoubleValidator(0.0, 9999999.99, 2, self))
-        if refund is not None:
-            refund_edit.setText(f"{refund / 100:.2f}")
+        final_edit = QLineEdit()
+        final_edit.setPlaceholderText("套用时填")
+        final_edit.setAlignment(Qt.AlignCenter)
+        final_edit.setValidator(QDoubleValidator(0.0, 9999999.99, 2, self))
+        if final is not None:
+            final_edit.setText(f"{final / 100:.2f}")
 
         row = {"combo": combo, "quantity": quantity_spin,
-               "price": price_edit, "refund": refund_edit}
+               "price": price_edit, "final": final_edit}
         remove_button = QPushButton("移除")
         remove_button.setObjectName("dangerButton")
         remove_button.clicked.connect(lambda _checked=False, r=row: self._remove_row(r))
@@ -748,7 +774,7 @@ class PackageDialog(QDialog):
         self.table.setCellWidget(index, 0, combo)
         self.table.setCellWidget(index, 1, quantity_spin)
         self.table.setCellWidget(index, 2, price_edit)
-        self.table.setCellWidget(index, 3, refund_edit)
+        self.table.setCellWidget(index, 3, final_edit)
         self.table.setCellWidget(index, 4, remove_button)
         self.rows.append(row)
         combo.currentIndexChanged.connect(lambda _i, r=row: self._refresh_placeholders(r))
@@ -768,22 +794,19 @@ class PackageDialog(QDialog):
         if not item:
             return
         price_default = f'{item["price_cents"] / 100:.2f}'
-        refund_default = f'{item["refund_cents"] / 100:.2f}'
         row["price"].setPlaceholderText(f'默认 {price_default}')
-        row["refund"].setPlaceholderText(f'默认 {refund_default}')
-        # 选好项目就把默认价直接填进框里，而不是只放在占位符里。
+        # 选好项目就把默认单价直接填进框里，而不是只放在占位符里。
         # 用户要的是"新建套餐时能直接改价"，空着等于每次都得多敲一遍。
         # 只在"还空着"或"当前值仍是上次自动填的价"时才覆盖：用户改过的一律不动。
         # 编辑已有套餐不预填——那会把当初"跟随默认价"的行悄悄改成固定价。
+        # 折后金额没有默认值：它按每个人的折扣比例而定，必须人手填。
         if self.package is not None:
             return
-        for key, default in (("price", price_default), ("refund", refund_default)):
-            edit = row[key]
-            auto_key = f"auto_{key}"
-            current = edit.text().strip()
-            if not current or current == row.get(auto_key):
-                edit.setText(default)
-                row[auto_key] = default
+        edit = row["price"]
+        current = edit.text().strip()
+        if not current or current == row.get("auto_price"):
+            edit.setText(price_default)
+            row["auto_price"] = price_default
 
     @staticmethod
     def _parse_money(edit):
@@ -800,7 +823,7 @@ class PackageDialog(QDialog):
                 "code": code,
                 "quantity": row["quantity"].value(),
                 "unit_price_cents": self._parse_money(row["price"]),
-                "refund_cents": self._parse_money(row["refund"]),
+                "final_amount_cents": self._parse_money(row["final"]),
             })
         return items
 
@@ -813,8 +836,131 @@ class PackageDialog(QDialog):
         if not items:
             QMessageBox.warning(self, "没有项目", "套餐至少要包含一个项目。")
             return
-        self.result = {"name": name, "note": self.note_edit.text().strip(), "items": items}
+        self.result = {
+            "name": name,
+            "note": self.note_edit.text().strip(),
+            "charge_cents": self._parse_money(self.charge_edit),
+            "items": items,
+        }
         self.accept()
+
+
+class AuditByOperatorDialog(QDialog):
+    """账目自检：按记账人核对某个时间段里的账，只统计实收金额。
+
+    原来自检弹的是一串口径结论（账面合计 / 明细合计 / 返款合计 …），前台看不懂，
+    也不关心"给科室的返款"这条线。现在直接回答两个问题：
+    这个人在这段时间记了哪些账、一共收了多少钱。
+    """
+
+    COLUMNS = ("序号", "日期", "台账类型", "单位 / 套餐", "姓名", "实收（元）", "折后（元）")
+
+    def __init__(self, database, start_date, end_date, channel, parent=None):
+        super().__init__(parent)
+        self.db = database
+        self.records = database.list_records(
+            start_date=start_date, end_date=end_date, channel=channel)
+        self.setWindowTitle("账目自检 · 按记账人核对")
+        self.setMinimumSize(1000, 620)
+        self.resize(1060, 680)
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(18, 16, 18, 16)
+        layout.setSpacing(10)
+
+        title = QLabel("账目自检")
+        title.setObjectName("sectionTitle")
+        layout.addWidget(title)
+
+        range_text = (f"区间：{start_date} ~ {end_date}    台账类型：{channel or '全部'}"
+                      f"    共 {len(self.records)} 笔")
+        hint = QLabel(range_text)
+        hint.setObjectName("subtitle")
+        layout.addWidget(hint)
+
+        pick_row = QHBoxLayout()
+        pick_row.setSpacing(8)
+        pick_row.addWidget(QLabel("记账人"))
+        self.operator_combo = QComboBox()
+        self.operator_combo.setFixedWidth(180)
+        self.operator_combo.currentIndexChanged.connect(self._reload)
+        pick_row.addWidget(self.operator_combo)
+        note = QLabel("选一个记账人，核对他在这个区间里记的全部账目；金额只统计实收。")
+        note.setObjectName("subtitle")
+        pick_row.addWidget(note)
+        pick_row.addStretch()
+        layout.addLayout(pick_row)
+
+        self.table = QTableWidget(0, len(self.COLUMNS))
+        self.table.setHorizontalHeaderLabels(self.COLUMNS)
+        self.table.verticalHeader().setVisible(False)
+        self.table.verticalHeader().setDefaultSectionSize(TABLE_ROW_HEIGHT)
+        self.table.setAlternatingRowColors(True)
+        self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.table.setVerticalScrollMode(QAbstractItemView.ScrollPerPixel)
+        header = self.table.horizontalHeader()
+        header.setSectionResizeMode(3, QHeaderView.Stretch)
+        for col in (0, 1, 2, 4, 5, 6):
+            header.setSectionResizeMode(col, QHeaderView.ResizeToContents)
+        header.setStretchLastSection(False)
+        layout.addWidget(self.table, 1)
+
+        footer = QHBoxLayout()
+        self.summary = QLabel("共 0 笔  ·  实收合计 ¥0.00")
+        self.summary.setObjectName("summaryLabel")
+        footer.addWidget(self.summary)
+        footer.addStretch()
+        close_button = QPushButton("关闭")
+        close_button.setObjectName("primaryButton")
+        close_button.clicked.connect(self.accept)
+        footer.addWidget(close_button)
+        layout.addLayout(footer)
+
+        self._fill_operators()
+        self._reload()
+
+    def _fill_operators(self):
+        names = sorted({(r["created_by"] or "").strip() for r in self.records})
+        self.operator_combo.blockSignals(True)
+        self.operator_combo.addItem("全部记账人", None)
+        for name in names:
+            self.operator_combo.addItem(name or "（未署名）", name)
+        self.operator_combo.blockSignals(False)
+
+    @staticmethod
+    def _real_cents(record):
+        """这条账的实收：套餐打包价 + 套餐之外手工加的项目（SQL 里已算好）。"""
+        return int(record["real_cents"] or 0)
+
+    def _reload(self, *_args):
+        who = self.operator_combo.currentData()
+        if who is None:
+            rows = list(self.records)
+        else:
+            rows = [r for r in self.records if (r["created_by"] or "").strip() == who]
+
+        self.table.setRowCount(len(rows))
+        total = 0
+        for index, record in enumerate(rows):
+            real_cents = self._real_cents(record)
+            total += real_cents
+            unit_text = (record["unit"] or "").strip()
+            package_text = (record["package_name"] or "").strip()
+            if unit_text and package_text:
+                place = f"{unit_text} · {package_text}"
+            else:
+                place = unit_text or package_text or "—"
+            values = (
+                str(index + 1), record["record_date"], record["channel"], place,
+                record["name"], money(real_cents), money(record["total_cents"]),
+            )
+            for col, value in enumerate(values):
+                cell = money_item(value) if col in (5, 6) else QTableWidgetItem(value)
+                if col in (0, 1, 2, 4):
+                    cell.setTextAlignment(Qt.AlignCenter)
+                self.table.setItem(index, col, cell)
+        self.summary.setText(f"共 {len(rows)} 笔  ·  实收合计 {money(total)}")
 
 
 class MainWindow(QMainWindow):
@@ -822,17 +968,15 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.db = database or Database()
         self.current_user = current_user  # {"id", "name", "is_admin"}，测试可为 None
-        self.current_record_id = None
-        # 本次登记页是不是「从空页新录的一笔」。自动保存会先把 current_record_id
-        # 填上，光靠它判断新建会把「点立即保存」误判成修改已有记录。
-        self.entry_is_new_session = True
+        # 一单的全部状态收在 EntryDraft 里：明细行的增删改、待删 id、保存后的行 id
+        # 回填都走它，界面层不再直接动列表（见 ledger/entry_draft.py 的说明）。
+        # 下面几个 @property 只是名字兼容，真实值都在 self.draft 里，不存在两份状态。
+        self.draft = EntryDraft()
         self.original_channel = None
-        self.entry_lines = []
         self.entry_dirty = False
         self.syncing_line = False
         self.entry_locked = False  # True=当前记录由他人录入，已有内容不可改
         self.entry_can_append = False  # 他人记录：可追加新项目行（方案 B）
-        self.entry_deleted_ids = []  # 追加模式下被删掉的行 id（只能是本人录入的）
         self.entry_record_owner = ""
         self.dup_declined_key = None  # 用户选择"取消"的查重键，避免反复弹窗
         self.entry_last_error = ""    # 最近一次保存失败的原因，关窗提示要用
@@ -957,24 +1101,33 @@ class MainWindow(QMainWindow):
         layout.setSpacing(12)
 
         basic = make_card()
-        basic_layout = QGridLayout(basic)
+        # 两行各自一条横向布局：原来用网格，两行共享列宽，加了「检索套餐」之后
+        # 姓名框被迫跟着变宽。分行以后套餐行吃满宽度，姓名框收窄到自己该有的宽度。
+        basic_layout = QVBoxLayout(basic)
         basic_layout.setContentsMargins(16, 13, 16, 13)
-        basic_layout.setHorizontalSpacing(14)
+        basic_layout.setSpacing(8)
         self.entry_title = QLabel("新增台账")
         self.entry_title.setObjectName("sectionTitle")
-        basic_layout.addWidget(self.entry_title, 0, 0, 1, 4)
+        basic_layout.addWidget(self.entry_title)
         self.date_edit = TodayJumpDateEdit(QDate.currentDate())
         self.date_edit.setDisplayFormat("yyyy-MM-dd")
+        # 日期 / 台账类型 / 姓名三个框统一 150，第一行三组等距排开，右端与第二行对齐
+        self.date_edit.setFixedWidth(150)
         self.channel_combo = QComboBox()
         self.channel_combo.addItems(CHANNELS)
+        self.channel_combo.setFixedWidth(150)
         self.unit_edit = QLineEdit()
         self.unit_edit.setPlaceholderText("请输入单位名称")
         self.name_edit = QLineEdit()
         self.name_edit.setPlaceholderText("请输入姓名")
+        # 姓名两三个字就够，固定 150 把宽度让给上面的套餐行
+        self.name_edit.setFixedWidth(150)
         # 套餐模板跟着单位一起上移：前台的录入顺序是「先选套餐带出项目 → 填姓名 →
         # 点保存」，把套餐留在下方明细区等于每次都要往回找。
         self.package_combo = QComboBox()
-        self.package_combo.setMinimumWidth(210)
+        # 260 = 原 340 让出「取消套餐」按钮的 72 + 间距 8，两行右端仍然齐平；
+        # 改这三处宽度时要一起调
+        self.package_combo.setFixedWidth(260)
         self.package_combo.addItem("选择套餐模板…", None)
         self.package_combo.setItemData(0, "", Qt.UserRole + 1)   # 占位项不参与检索
         self.package_combo.currentIndexChanged.connect(self._sync_apply_package_button)
@@ -982,22 +1135,49 @@ class MainWindow(QMainWindow):
         self.apply_package_button.setEnabled(False)
         self.apply_package_button.setToolTip("把选中套餐里的项目按当前价格表加入明细")
         self.apply_package_button.clicked.connect(self.apply_package)
+        # 取消套餐价：只在有打包价时出现，平时不占版面
+        self.cancel_package_button = QPushButton("取消套餐")
+        self.cancel_package_button.setFixedWidth(72)
+        self.cancel_package_button.setToolTip(
+            "取消这一单的套餐打包价，改按明细单价结算（明细项目都保留）")
+        self.cancel_package_button.clicked.connect(self._cancel_package)
+        self.cancel_package_button.setVisible(False)
+        # 套餐检索框：和「检索项目」一样，输入即筛下拉列表。
+        # 名字带 entry_ 前缀，避免和套餐模板页那个过滤表格的 package_search 撞车。
+        self.entry_package_search = QLineEdit()
+        self.entry_package_search.setPlaceholderText("检索套餐…")
+        self.entry_package_search.setClearButtonEnabled(True)
+        self.entry_package_search.setFixedWidth(150)
+        self.entry_package_search.textChanged.connect(self._refresh_entry_packages)
         self._setup_package_completer()
-        basic_layout.addWidget(QLabel("日期"), 1, 0)
-        basic_layout.addWidget(self.date_edit, 1, 1)
-        basic_layout.addWidget(QLabel("台账类型"), 1, 2)
-        basic_layout.addWidget(self.channel_combo, 1, 3)
+        # 两行都从左排起、长度接近（约 620 / 610），右端自然收尾：
+        # 之前用 stretch 把两组顶到两边，中间留出一大片空白，看着像断开的两块。
+        # 现在三个单值框统一 150，行尾各留 stretch 兜住多余宽度，两行左对齐、右端基本齐平。
+        head_row = QHBoxLayout()
+        head_row.setSpacing(8)
+        head_row.addWidget(QLabel("日期"))
+        head_row.addWidget(self.date_edit)
+        head_row.addSpacing(16)
+        head_row.addWidget(QLabel("台账类型"))
+        head_row.addWidget(self.channel_combo)
+        head_row.addSpacing(16)
+        head_row.addWidget(QLabel("姓名"))
+        head_row.addWidget(self.name_edit)
+        head_row.addStretch(1)
+        basic_layout.addLayout(head_row)
+
         package_row = QHBoxLayout()
         package_row.setSpacing(8)
         package_row.setContentsMargins(0, 0, 0, 0)
-        package_row.addWidget(self.package_combo, 1)
+        package_row.addWidget(QLabel("套餐模板"))
+        package_row.addWidget(self.package_combo, 0)
         package_row.addWidget(self.apply_package_button, 0)
-        basic_layout.addWidget(QLabel("套餐模板"), 2, 0)
-        basic_layout.addLayout(package_row, 2, 1)
-        basic_layout.addWidget(QLabel("姓名"), 2, 2)
-        basic_layout.addWidget(self.name_edit, 2, 3)
-        basic_layout.setColumnStretch(1, 1)
-        basic_layout.setColumnStretch(3, 1)
+        package_row.addWidget(self.cancel_package_button, 0)
+        # 检索套餐：紧跟在「套用」后面，规则与明细区的「检索项目」一致——
+        # 输入汉字或拼音首字母都能筛，只留下匹配的套餐，命中就直接停在第一项。
+        package_row.addWidget(self.entry_package_search, 0)
+        package_row.addStretch(1)
+        basic_layout.addLayout(package_row)
         layout.addWidget(basic)
 
         items_card = make_card()
@@ -1013,19 +1193,19 @@ class MainWindow(QMainWindow):
         self.line_preview.setObjectName("amountPreview")
         section.addWidget(self.line_preview)
         section.addStretch()
-        section.addWidget(QLabel("折后 = 每份返款 × 数量；本页可针对当前记录临时调整"))
+        section.addWidget(QLabel("折后金额按每个人的折扣比例手填，本页可针对当前记录临时调整"))
         items_layout.addLayout(section)
 
         picker = QGridLayout()
         picker.setHorizontalSpacing(8)
         picker.setVerticalSpacing(8)
         picker.setColumnStretch(1, 1)  # 只有"项目"下拉可伸展，其余字段按内容宽度
-        for col in (0, 2, 4, 6, 8, 10):
+        for col in (0, 2, 4, 6, 8):
             picker.setColumnStretch(col, 0)
         picker.setColumnMinimumWidth(3, 80)   # 数量
-        picker.setColumnMinimumWidth(5, 120)  # 单价
-        picker.setColumnMinimumWidth(7, 130)  # 每份返款
-        picker.setColumnMinimumWidth(9, 120)  # 折后金额
+        picker.setColumnMinimumWidth(5, 120)  # 单价（医保/标准定价）
+        picker.setColumnMinimumWidth(7, 130)  # 实收（实际收多少）
+        picker.setColumnMinimumWidth(9, 130)  # 折后金额
         label_align = Qt.AlignRight | Qt.AlignVCenter  # 标签右对齐，紧贴右侧输入框
         self.item_combo = QComboBox()
         self.quantity_spin = QSpinBox()
@@ -1035,22 +1215,34 @@ class MainWindow(QMainWindow):
         self.price_spin.setRange(0, 9999999.99)
         self.price_spin.setDecimals(2)
         self.price_spin.setSuffix(" 元")
-        self.refund_spin = QDoubleSpinBox()
-        self.refund_spin.setRange(0, 9999999.99)
-        self.refund_spin.setDecimals(2)
-        self.refund_spin.setSuffix(" 元/份")
+        # 折后金额＝给检查科室的诊断费/返款，由人直接填：
+        # 每个人的折扣比例不同，软件算不出来，也不该拿它反推单价。
         self.final_spin = QDoubleSpinBox()
         self.final_spin.setRange(0, 9999999.99)
         self.final_spin.setDecimals(2)
         self.final_spin.setSuffix(" 元")
+        # 实收：这一行实际收多少钱。单价是价格表里的定价（医保/标准价），
+        # 不参与医保的检查实际收费更低，所以实收不能由单价推出来，要能单独改。
+        # 默认跟着「单价 × 数量」走，人一旦改过就不再自动跟随。
+        self.charge_spin = QDoubleSpinBox()
+        self.charge_spin.setRange(0, 9999999.99)
+        self.charge_spin.setDecimals(2)
+        self.charge_spin.setSuffix(" 元")
+        self.charge_spin.setToolTip(
+            "这一行实际收多少钱。默认等于单价×数量；不走医保的项目可以改低，改过之后不再自动跟随。")
+        self._charge_manual = False
+        self._syncing_charge = False
+        self.charge_spin.valueChanged.connect(self._on_charge_value_changed)
+        self.price_spin.valueChanged.connect(self._sync_charge_from_price)
+        self.quantity_spin.valueChanged.connect(self._sync_charge_from_price)
         picker.addWidget(QLabel("项目"), 0, 0, label_align)
         picker.addWidget(self.item_combo, 0, 1)
         picker.addWidget(QLabel("数量"), 0, 2, label_align)
         picker.addWidget(self.quantity_spin, 0, 3)
         picker.addWidget(QLabel("单价"), 0, 4, label_align)
         picker.addWidget(self.price_spin, 0, 5)
-        picker.addWidget(QLabel("每份返款"), 0, 6, label_align)
-        picker.addWidget(self.refund_spin, 0, 7)
+        picker.addWidget(QLabel("实收"), 0, 6, label_align)
+        picker.addWidget(self.charge_spin, 0, 7)
         picker.addWidget(QLabel("折后金额"), 0, 8, label_align)
         picker.addWidget(self.final_spin, 0, 9)
         # 检索项目紧跟折后金额：录完一项可以直接接着筛下一项，不必把视线挪到按钮行
@@ -1083,7 +1275,10 @@ class MainWindow(QMainWindow):
 
         self.entry_table = QTableWidget(0, 6)
         self.entry_table.setHorizontalHeaderLabels(
-            ("项目", "数量", "单价", "每份返款", "折后金额", "录入人"))
+            ("项目", "数量", "单价", "实收", "折后金额", "录入人"))
+        self.entry_table.horizontalHeaderItem(2).setToolTip("价格表里的定价（医保/标准价）")
+        self.entry_table.horizontalHeaderItem(3).setToolTip(
+            "这一行实际收的钱。套餐内的行含在套餐价里，不单独计。")
         self.entry_table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.entry_table.setSelectionMode(QAbstractItemView.SingleSelection)
         self.entry_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
@@ -1101,7 +1296,7 @@ class MainWindow(QMainWindow):
         footer = make_card()
         footer_layout = QHBoxLayout(footer)
         footer_layout.setContentsMargins(16, 10, 16, 10)
-        self.total_label = QLabel("合计：¥0.00")
+        self.total_label = QLabel("实收 ¥0.00 ｜ 折后 ¥0.00")
         self.total_label.setObjectName("totalAmount")
         footer_layout.addWidget(self.total_label)
         self.autosave_label = QLabel("自动保存：已开启")
@@ -1119,7 +1314,7 @@ class MainWindow(QMainWindow):
         self.item_combo.currentIndexChanged.connect(self.on_entry_item_changed)
         self.quantity_spin.valueChanged.connect(self.update_line_preview)
         self.price_spin.valueChanged.connect(self.update_line_preview)
-        self.refund_spin.valueChanged.connect(self.update_line_preview)
+        self.final_spin.valueChanged.connect(self.update_line_preview)
         self.final_spin.valueChanged.connect(self.on_final_amount_edited)
         self.date_edit.dateChanged.connect(self.mark_entry_dirty)
         self.channel_combo.currentIndexChanged.connect(self.mark_entry_dirty)
@@ -1128,7 +1323,7 @@ class MainWindow(QMainWindow):
         self.item_combo.currentIndexChanged.connect(self.mark_entry_dirty)
         self.quantity_spin.valueChanged.connect(self.mark_entry_dirty)
         self.price_spin.valueChanged.connect(self.mark_entry_dirty)
-        self.refund_spin.valueChanged.connect(self.mark_entry_dirty)
+        self.final_spin.valueChanged.connect(self.mark_entry_dirty)
         self.final_spin.valueChanged.connect(self.mark_entry_dirty)
         return tab
 
@@ -1191,15 +1386,29 @@ class MainWindow(QMainWindow):
         table_layout = QVBoxLayout(table_card)
         table_card_layout = table_layout
         table_card_layout.setContentsMargins(18, 16, 18, 16)
-        self.query_table = QTableWidget(0, 9)
-        self.query_table.setHorizontalHeaderLabels(("编号", "日期", "台账类型", "单位", "姓名", "项目数", "返款合计", "记账人", "最近修改"))
+        self.query_table = QTableWidget(0, 10)
+        self.query_table.setHorizontalHeaderLabels(
+            ("编号", "日期", "台账类型", "单位 / 套餐", "姓名", "项目数",
+             "实收", "折后合计", "记账人", "最近修改"))
+        self.query_table.horizontalHeaderItem(3).setToolTip(
+            "登记时填的单位；单位为空时显示这一步套用的套餐名，两者都有时写成「单位（套餐）」。")
+        self.query_table.horizontalHeaderItem(6).setToolTip(
+            "病人实际交的钱：套了带实收金额的套餐就按套餐价，否则是各项目「单价 × 数量」合计。")
+        # 过去叫「返款合计」，前台看不出是哪笔钱：它就是各行折后金额之和，
+        # 也就是给检查科室的诊断费/返款，与病人交的「实收」不是一回事。
+        self.query_table.horizontalHeaderItem(7).setToolTip(
+            "各行折后金额之和 = 给检查科室的诊断费/返款，与「实收」不是一回事。")
         self.query_table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.query_table.setSelectionMode(QAbstractItemView.SingleSelection)
         self.query_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.query_table.setAlternatingRowColors(True)
         self.query_table.verticalHeader().setVisible(False)
-        self.query_table.horizontalHeader().setSectionResizeMode(3, QHeaderView.Stretch)
-        self.query_table.horizontalHeader().setSectionResizeMode(8, QHeaderView.Stretch)
+        # 只有「单位 / 套餐」吃剩余宽度；「最近修改」按内容给足，否则
+        # "李刻勤 2026-11-09 18:05:44" 会被截成省略号，看不出谁什么时候改的。
+        query_header = self.query_table.horizontalHeader()
+        query_header.setSectionResizeMode(3, QHeaderView.Stretch)
+        query_header.setSectionResizeMode(9, QHeaderView.ResizeToContents)
+        query_header.setStretchLastSection(False)
         self.query_table.doubleClicked.connect(lambda _index: self.edit_selected_record())
         table_card_layout.addLayout(self._table_title_row("记录列表", self.query_table))
         table_card_layout.addWidget(self.query_table, 1)
@@ -1262,7 +1471,8 @@ class MainWindow(QMainWindow):
         filter_row.addWidget(QLabel("台账类型"))
         filter_row.addWidget(self.stats_channel)
         quick = QHBoxLayout()
-        for text, days in (("近 7 天", 7), ("近 30 天", 30), ("本月", None), ("上月", "last"), ("全部", 0)):
+        for text, days in (("今日", "today"), ("近 7 天", 7), ("近 30 天", 30),
+                           ("上月", "last"), ("全部", 0)):
             button = QPushButton(text)
             button.clicked.connect(lambda _checked=False, d=days: self.apply_stats_range(d))
             quick.addWidget(button)
@@ -1277,7 +1487,7 @@ class MainWindow(QMainWindow):
         summary_card = make_card()
         summary_layout = QHBoxLayout(summary_card)
         summary_layout.setContentsMargins(18, 10, 18, 10)
-        self.stats_summary = QLabel("共 0 笔  ·  项目原价合计 ¥0.00  ·  返款合计 ¥0.00")
+        self.stats_summary = QLabel("共 0 笔  ·  实收合计 ¥0.00  ·  折后合计 ¥0.00")
         self.stats_summary.setObjectName("summaryLabel")
         summary_layout.addWidget(self.stats_summary)
         summary_layout.addStretch()
@@ -1289,7 +1499,7 @@ class MainWindow(QMainWindow):
         self.pending_button.clicked.connect(self.open_pending_records)
         summary_layout.addWidget(self.pending_button)
         self.verify_button = QPushButton("账目自检")
-        self.verify_button.setToolTip("核对明细之和与汇总金额是否完全一致")
+        self.verify_button.setToolTip("按记账人核对这段时间的账目，只统计实收金额")
         self.verify_button.clicked.connect(self.verify_books)
         summary_layout.addWidget(self.verify_button)
         layout.addWidget(summary_card)
@@ -1299,8 +1509,12 @@ class MainWindow(QMainWindow):
         item_layout.setContentsMargins(18, 12, 18, 12)
         self.stats_item_table = QTableWidget(0, 5)
         self.stats_item_table.setHorizontalHeaderLabels(
-            ("项目", "笔数", "数量合计", "项目原价合计（元）", "返款合计（元）")
+            ("项目", "笔数", "数量合计", "实收合计（元）", "折后合计（元）")
         )
+        # 「实收」是记录级金额（套餐打包价），落到项目上按标价占比分摊；
+        # 加总与按月、总计完全相等，这张表不再是"标价合计"。
+        self.stats_item_table.horizontalHeaderItem(3).setToolTip(
+            "按各项目标价占比分摊这条账的实收金额；列加总 = 总计实收。")
         self.stats_item_table.verticalHeader().setVisible(False)
         self.stats_item_table.verticalHeader().setDefaultSectionSize(TABLE_ROW_HEIGHT)
         self.stats_item_table.setAlternatingRowColors(True)
@@ -1313,16 +1527,33 @@ class MainWindow(QMainWindow):
             self.stats_item_table.horizontalHeader().setSectionResizeMode(col, QHeaderView.ResizeToContents)
         self.stats_item_table.setMinimumHeight(60)
         self.stats_item_table.itemSelectionChanged.connect(self.refresh_stats_details)
-        item_layout.addLayout(self._table_title_row(
-            "各项目汇总（点击一行查看该项目明细）", self.stats_item_table, "各项目汇总"))
+        # 合计放在标题行而不是表格最后一行：项目一多，表格里那行合计总被裁在框外，
+        # 放到标题上就永远看得见，也省出一行给项目。
+        self.stats_item_total = QLabel("合计 实收 ¥0.00 ｜ 折后 ¥0.00")
+        self.stats_item_total.setObjectName("summaryLabel")
+        item_title = QHBoxLayout()
+        item_title_label = QLabel("各项目汇总（点击一行查看该项目明细）")
+        item_title_label.setObjectName("sectionTitle")
+        item_title.addWidget(item_title_label)
+        item_title.addStretch()
+        item_title.addWidget(self.stats_item_total)
+        item_title.addSpacing(12)
+        item_title.addWidget(fullscreen_button(
+            lambda: self.open_fullscreen_table(self.stats_item_table, "各项目汇总")))
+        item_layout.addLayout(item_title)
         item_layout.addWidget(self.stats_item_table, 1)
-        layout.addWidget(item_card, 2)
+        # 项目表要能放下「若干项目 + 合计行」：2:1:2 时它只分到 2 行，
+        # 合计行被裁在框外（看起来像没有合计）。给到 3，让它多拿一行的位置。
+        layout.addWidget(item_card, 4)
 
         month_card = make_card()
         month_layout = QVBoxLayout(month_card)
         month_layout.setContentsMargins(18, 12, 18, 12)
         self.stats_month_table = QTableWidget(0, 4)
-        self.stats_month_table.setHorizontalHeaderLabels(("月份", "笔数", "项目原价合计（元）", "返款合计（元）"))
+        self.stats_month_table.setHorizontalHeaderLabels(
+            ("月份", "笔数", "实收合计（元）", "折后合计（元）"))
+        self.stats_month_table.horizontalHeaderItem(2).setToolTip(
+            "当月各条账实收金额之和（套餐打包价优先，没有则按单价 × 数量）。")
         self.stats_month_table.verticalHeader().setVisible(False)
         self.stats_month_table.verticalHeader().setDefaultSectionSize(TABLE_ROW_HEIGHT)
         self.stats_month_table.setAlternatingRowColors(True)
@@ -1345,15 +1576,18 @@ class MainWindow(QMainWindow):
         detail_layout.setContentsMargins(18, 12, 18, 12)
         self.stats_detail_table = QTableWidget(0, 8)
         self.stats_detail_table.setHorizontalHeaderLabels(
-            ("日期", "台账类型", "单位", "姓名", "数量", "单价（元）", "每份返款（元）", "返款合计（元）")
+            ("日期", "台账类型", "单位", "姓名", "数量", "单价（元）",
+             "实收（元）", "折后金额（元）")
         )
+        self.stats_detail_table.horizontalHeaderItem(6).setToolTip(
+            "这一行分摊到的实收金额（按标价占比切分）；整列加总 = 该项目实收合计。")
         self.stats_detail_table.verticalHeader().setVisible(False)
         self.stats_detail_table.verticalHeader().setDefaultSectionSize(TABLE_ROW_HEIGHT)
         self.stats_detail_table.setAlternatingRowColors(True)
         self.stats_detail_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.stats_detail_table.setVerticalScrollMode(QAbstractItemView.ScrollPerPixel)
         # 8 列里只有"单位"需要吃剩余宽度，其余按内容+表头自适应：
-        # 固定 100px 时"每份返款（元）"这类长表头会被截掉十来个像素。
+        # 固定 100px 时"折后金额（元）"这类长表头会被截掉十来个像素。
         detail_header_view = self.stats_detail_table.horizontalHeader()
         detail_header_view.setMinimumSectionSize(72)
         detail_header_view.setSectionResizeMode(2, QHeaderView.Stretch)
@@ -1418,15 +1652,15 @@ class MainWindow(QMainWindow):
             lambda: self.open_fullscreen_table(self.price_table, "体检项目与默认价格")))
         price_layout.addLayout(price_title_row)
         price_hint = QLabel(
-            "折后价 = 每份返款 × 数量（部位/次数），也就是要返给做检查科室的钱。"
-            "三项都能改：改数量或每份返款会自动算折后价，也可以直接填折后价。"
-            "这里改的是默认价，已记录的账和历史价都不受影响。"
+            "这里维护项目的默认单价与默认数量，用于登记时自动带出。"
+            "给检查科室的折后金额（诊断费/返款）每人折扣比例不同，不再设默认值，"
+            "登记时在明细里直接填。这里改的是默认价，已记录的账和历史价都不受影响。"
         )
         price_hint.setWordWrap(True)
         price_layout.addWidget(price_hint)
-        self.price_table = QTableWidget(0, 7)
+        self.price_table = QTableWidget(0, 5)
         self.price_table.setHorizontalHeaderLabels(
-            ("项目", "默认单价（元）", "数量（份/次）", "每份返款（元）", "默认折后价（元）", "状态", "操作")
+            ("项目", "默认单价（元）", "数量（份/次）", "状态", "操作")
         )
         self.price_table.verticalHeader().setVisible(False)
         self.price_table.verticalHeader().setDefaultSectionSize(TABLE_ROW_HEIGHT)
@@ -1435,12 +1669,12 @@ class MainWindow(QMainWindow):
         self.price_table.setVerticalScrollMode(QAbstractItemView.ScrollPerPixel)
         header = self.price_table.horizontalHeader()
         header.setSectionResizeMode(0, QHeaderView.Fixed)
-        for col in range(1, 6):
+        for col in (1, 2, 3):
             header.setSectionResizeMode(col, QHeaderView.ResizeToContents)
-        header.setSectionResizeMode(6, QHeaderView.Fixed)
+        header.setSectionResizeMode(4, QHeaderView.Fixed)
         header.setStretchLastSection(False)
         self.price_table.setColumnWidth(0, 200)
-        self.price_table.setColumnWidth(6, 208)
+        self.price_table.setColumnWidth(4, 208)
         # 最小高 300：小屏下布局会把表格压到最小高，240 时最后一行只露半截
         self.price_table.setMinimumHeight(300)
         price_layout.addWidget(self.price_table, 1)
@@ -1532,13 +1766,14 @@ class MainWindow(QMainWindow):
         card_layout.addLayout(title_row)
         package_hint = QLabel(
             "把常用项目组合存成套餐，登记时选套餐点「套用」就能一次带入全部项目。"
-            "套餐里的单价与每份返款是套餐自己的价，改这里或改默认价都互不影响；"
+            "套餐里的单价与折后金额是套餐自己的价，改这里或改默认价都互不影响；"
             "留空才跟随默认价。改套餐、停用、删除都不会影响已记录的账目。"
         )
         package_hint.setWordWrap(True)
         card_layout.addWidget(package_hint)
-        self.package_table = QTableWidget(0, 4)
-        self.package_table.setHorizontalHeaderLabels(("套餐名称", "包含项目", "状态", "操作"))
+        self.package_table = QTableWidget(0, 5)
+        self.package_table.setHorizontalHeaderLabels(
+            ("套餐名称", "包含项目", "实收金额", "状态", "操作"))
         self.package_table.verticalHeader().setVisible(False)
         self.package_table.verticalHeader().setDefaultSectionSize(TABLE_ROW_HEIGHT)
         self.package_table.setAlternatingRowColors(True)
@@ -1549,10 +1784,11 @@ class MainWindow(QMainWindow):
         package_header.setSectionResizeMode(0, QHeaderView.Fixed)
         package_header.setSectionResizeMode(1, QHeaderView.Stretch)
         package_header.setSectionResizeMode(2, QHeaderView.ResizeToContents)
-        package_header.setSectionResizeMode(3, QHeaderView.Fixed)
+        package_header.setSectionResizeMode(3, QHeaderView.ResizeToContents)
+        package_header.setSectionResizeMode(4, QHeaderView.Fixed)
         package_header.setStretchLastSection(False)
         self.package_table.setColumnWidth(0, 220)
-        self.package_table.setColumnWidth(3, 232)
+        self.package_table.setColumnWidth(4, 232)
         self.package_table.setMinimumHeight(320)
         card_layout.addWidget(self.package_table, 1)
         # 搜索一个都不匹配时，光看空表格会以为套餐被删光了，给一句提示
@@ -1679,32 +1915,32 @@ class MainWindow(QMainWindow):
         self.on_entry_item_changed()
 
     def on_entry_item_changed(self):
+        # 换了项目就回到默认跟随：实收 = 单价 × 数量（用户可以再改）
+        self._charge_manual = False
         code = self.item_combo.currentData()
         item = next((x for x in self.db.get_items() if x["code"] == code), None)
         if item:
             self.price_spin.setValue(item["price_cents"] / 100)
-            self.refund_spin.setValue(item["refund_cents"] / 100)
             default_quantity = int(item.get("default_quantity", 1) or 1)
             if default_quantity > 0:
                 self.quantity_spin.setValue(default_quantity)
         self.update_line_preview()
 
     def update_line_preview(self):
-        """数量或每份返款变化时自动算出折后金额（给科室的返款合计）。"""
+        """折后金额由人直接填，这里只把当前值显示出来，不做任何换算。"""
         if self.syncing_line:
             return
-        self.syncing_line = True
-        amount = calculate_refund_cents(cents(self.refund_spin.value()), self.quantity_spin.value())
-        self.final_spin.setValue(amount / 100)
-        self.syncing_line = False
-        self._set_line_hint(f"折后 {money(amount)}",
-                            tip="折后金额 = 每份返款 × 数量。可手动修改，改后按每份返款 × 数量重算。")
+        amount = cents(self.final_spin.value())
+        self._set_line_hint(
+            f"折后 {money(amount)}",
+            tip="折后金额＝给检查科室的诊断费/返款。每个人的折扣比例不同，"
+                "填多少入库就是多少；软件不按单价或数量反算。")
 
     def _set_line_hint(self, text, warning=False, tip=""):
         """折后金额栏旁的提示：平时显示实时数值，反推不整除时说明差额。
 
         这里刻意只放短文本：网格第 10 列实测只有 145px，而
-        「折后 = 每份返款 × 数量 = ¥1,234.56」需要 308px，一旦字数超了
+        「折后 = ¥1,234.56」这类文案要留足宽度，一旦字数超了
         QLabel 会把尾巴裁掉（不是省略号，是硬切）。完整算法写在页面右上角
         说明与 tooltip 里，标签本身只负责"现在折后是多少"。
         """
@@ -1713,41 +1949,52 @@ class MainWindow(QMainWindow):
         self.line_preview.setToolTip(tip)
 
     def on_final_amount_edited(self):
-        """直接改折后金额时，反推每份返款 = 折后金额 ÷ 数量。
+        """折后金额直接采用输入值。
 
-        每份返款只保留到分，数量除不尽时（100 元 ÷ 3 份）反推的单价乘回去
-        不等于输入值。这里以「每份返款 × 数量」为唯一准绳，把真实入库金额
-        写回折后框并说明差额，绝不让界面显示一个、库里存另一个。
+        v1.12 起不再「÷数量反推每份返款」，也就不存在"除不尽"的差额——
+        填 100 就存 100，界面显示多少库里就是多少。
         """
         if self.syncing_line:
             return
-        quantity = max(1, self.quantity_spin.value())
-        target = cents(self.final_spin.value())
-        refund_cents = int((Decimal(target) / Decimal(quantity)).quantize(
-            Decimal("1"), rounding=ROUND_HALF_UP))
-        actual = refund_cents * quantity
-        self.syncing_line = True
-        self.refund_spin.setValue(refund_cents / 100)
-        self.final_spin.setValue(actual / 100)
-        self.syncing_line = False
-        if actual != target:
-            self._set_line_hint(
-                f"不能整除 差{money(abs(actual - target))}",
-                warning=True,
-                tip=f"每份返款只保留到分，{quantity} 份 × {money(refund_cents)} = {money(actual)}，"
-                    f"与你输入的 {money(target)} 差 {money(abs(actual - target))}。"
-                    "入库金额以界面显示为准；如需精确请调整数量或每份返款。")
-        else:
-            self._set_line_hint(f"折后 {money(actual)}",
-                                tip="折后金额 = 每份返款 × 数量。可手动修改，改后按每份返款 × 数量重算。")
+        self.update_line_preview()
+
+    def _on_charge_value_changed(self, _value):
+        """用户手改实收：从此不再跟着单价自动变。"""
+        if not self._syncing_charge:
+            self._charge_manual = True
+            self.update_line_preview()
+
+    def _sync_charge_from_price(self, _value=None):
+        """单价或数量变了：实收若没被手改过，就跟着重算。"""
+        if self._charge_manual:
+            return
+        blocker = QSignalBlocker(self.charge_spin)
+        self._syncing_charge = True
+        try:
+            self.charge_spin.setValue(self.price_spin.value() * self.quantity_spin.value())
+        finally:
+            self._syncing_charge = False
+            del blocker
+        self.update_line_preview()
+
+    def _apply_default_charge(self):
+        """换项目后回到"实收 = 单价 × 数量"的跟随状态。"""
+        self._charge_manual = False
+        self._sync_charge_from_price()
 
     def _current_line(self):
         return {
             "code": self.item_combo.currentData(),
             "quantity": self.quantity_spin.value(),
             "unit_price_cents": cents(self.price_spin.value()),
-            "refund_cents": cents(self.refund_spin.value()),
+            # 这一行实收：默认跟「单价 × 数量」，但允许单独改低
+            # （不走医保的检查，实际收费比医保定价便宜）。
+            "charge_cents": cents(self.charge_spin.value()),
+            "final_amount_cents": cents(self.final_spin.value()),
             "created_by": self._operator_name(),
+            # 手工加的行一律算"套餐外"：不显式写这一项的话，数据库会按
+            # "有打包价就当套餐内"兜底，加的项目会被套餐价吞掉、一分钱不收。
+            "from_package": False,
         }
 
     def _line_owner(self, line):
@@ -1755,7 +2002,7 @@ class MainWindow(QMainWindow):
 
     @staticmethod
     def _same_line(first, second):
-        """两行是否"项目、数量、单价、每份返款"完全一致。
+        """两行是否"项目、数量、单价、折后"完全一致。
 
         同一项目允许不同价多行（彩超按部位、化验按组套），所以不能只比项目编码；
         只有四项全同才算误点两次。
@@ -1764,7 +2011,8 @@ class MainWindow(QMainWindow):
             first.get("code") == second.get("code")
             and int(first.get("quantity") or 0) == int(second.get("quantity") or 0)
             and int(first.get("unit_price_cents") or 0) == int(second.get("unit_price_cents") or 0)
-            and int(first.get("refund_cents") or 0) == int(second.get("refund_cents") or 0)
+            and int(first.get("final_amount_cents") or 0)
+            == int(second.get("final_amount_cents") or 0)
         )
 
     def _line_editable(self, row):
@@ -1827,16 +2075,54 @@ class MainWindow(QMainWindow):
         if not hasattr(self, "apply_package_button"):
             return
         self.apply_package_button.setEnabled(bool(self.package_combo.currentData()))
+        # 只有这一单还有打包价时才显示「取消套餐」
+        if hasattr(self, "cancel_package_button"):
+            self.cancel_package_button.setVisible(self.entry_charge_cents is not None)
 
-    def _refresh_entry_packages(self):
-        """刷新登记页的套餐下拉：只列启用中的套餐。"""
+    def _cancel_package(self):
+        """手动取消套餐打包价。"""
+        if self.entry_charge_cents is None:
+            return
+        self.draft.clear_package()
+        self.refresh_entry_table()
+        self._sync_apply_package_button()
+        self.statusBar().showMessage("已取消套餐打包价，这一单改按明细单价结算。", 6000)
+
+    def _maybe_clear_package(self):
+        """套餐项目被删光后，打包价必须一起失效。
+
+        写库时 `Database._line_from_package` 保证"有打包价就有套餐行"，
+        所以"有打包价却一行套餐内明细都不剩"只可能是用户把套餐项目删光了——
+        这时还按打包价结算就是少收（80 元的单改成 200 元手加项目仍收 80）。
+        """
+        if self.entry_charge_cents is None:
+            return False
+        if self.draft.has_package_line():
+            return False
+        self.draft.clear_package()
+        self.statusBar().showMessage(
+            "套餐项目已全部删除，已取消套餐打包价，改按明细单价结算。", 8000)
+        return True
+
+    def _refresh_entry_packages(self, *_args):
+        """刷新登记页的套餐下拉：只列启用中的套餐，并按「检索套餐」框过滤。
+
+        过滤规则与明细区的「检索项目」一致：关键词包含匹配（汉字和拼音首字母都行），
+        只留下匹配的套餐；命中后直接停在第一项，少点一次下拉。
+        """
         if not hasattr(self, "package_combo"):
             return
         current = self.package_combo.currentData()
+        keyword = (self.entry_package_search.text().strip().lower()
+                   if hasattr(self, "entry_package_search") else "")
         packages = self.db.get_packages(include_disabled=False)
+        if keyword:
+            # search_text 返回「名称 + 拼音首字母」，所以 jkz / 健康 都能命中
+            packages = [p for p in packages if keyword in search_text(p["name"])]
+        placeholder = "没有匹配的套餐" if keyword and not packages else "选择套餐模板…"
         self.package_combo.blockSignals(True)
         self.package_combo.clear()
-        self.package_combo.addItem("选择套餐模板…", None)
+        self.package_combo.addItem(placeholder, None)
         self.package_combo.setItemData(0, "", Qt.UserRole + 1)   # 占位项不参与检索
         for package in packages:
             self.package_combo.addItem(
@@ -1846,6 +2132,9 @@ class MainWindow(QMainWindow):
                 self.package_combo.count() - 1,
                 search_text(package["name"]), Qt.UserRole + 1)
         index = self.package_combo.findData(current)
+        # 关键词命中时停在第一个匹配的套餐上（index 0 是占位项，等于"还没选"）
+        if keyword and packages and index <= 0:
+            index = 1
         self.package_combo.setCurrentIndex(max(0, index))
         self.package_combo.blockSignals(False)
         self._sync_apply_package_button()
@@ -1882,25 +2171,31 @@ class MainWindow(QMainWindow):
             quantity = int(line["quantity"] or item.get("default_quantity") or 1)
             price = (line["unit_price_cents"] if line["unit_price_cents"] is not None
                      else item["price_cents"])
-            refund = (line["refund_cents"] if line["refund_cents"] is not None
-                      else item["refund_cents"])
+            # 套餐里没预设折后就留 0，套用后由前台当场按这个人的折扣填。
+            final = line.get("final_amount_cents") or 0
             candidate = {
                 "code": item["code"], "quantity": quantity,
-                "unit_price_cents": price, "refund_cents": refund,
+                "unit_price_cents": price, "final_amount_cents": final,
                 "created_by": self._operator_name(),
+                # 套餐带出来的行算在打包价里，事后手工加的不算（见 entry_charge_total_cents）。
+                # 只有真带打包价的套餐才这么标：没定价的套餐，各项目本来就该按单价收。
+                "from_package": package.get("charge_cents") is not None,
             }
             try:
-                Database._check_line(item["code"], quantity, price, refund,
+                Database._check_line(item["code"], quantity, price, final,
                                      index, item["name"])
             except ValueError as exc:
                 ignored.append(f'{item["name"]}：{exc}')
                 continue
-            if any(self._same_line(existing, candidate) for existing in self.entry_lines):
+            if not self.draft.add(candidate):     # 重复行由 EntryDraft 拦下
                 skipped.append(item["name"])
                 continue
-            self.entry_lines.append(candidate)
             added.append(item["name"])
         if added:
+            # 套餐打包价：套用后这一单的真实金额就按套餐实收记，而不是各项单价合计。
+            # 手工台账里收费总额与分项价格本来就常常对不上，导出「金额」列按这个值写。
+            self.entry_charge_cents = package.get("charge_cents")
+            self.entry_package_name = package["name"]
             self.refresh_entry_table()
         parts = [f'套餐「{package["name"]}」：新增 {len(added)} 项']
         if skipped:
@@ -1936,7 +2231,7 @@ class MainWindow(QMainWindow):
         if not self.item_enabled.get(line["code"], True):
             QMessageBox.information(self, "项目已停用", "该项目已停用，如需继续使用请在“价格与项目设置”中启用。")
             return
-        self.entry_lines.append(line)
+        self.draft.add(line)
         self.refresh_entry_table()
         self.entry_table.selectRow(len(self.entry_lines) - 1)
 
@@ -1954,12 +2249,12 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, "项目重复", "同一项目、数量和价格的行已经存在，不能改成完全一样的两行。")
             return
         old_code = self.entry_lines[row]["code"]
-        # 保留原录入人：改内容不等于抢归属（他人追加的行改完仍记在他名下）
-        line["created_by"] = self.entry_lines[row].get("created_by") or self._operator_name()
         if not self.item_enabled.get(line["code"], True) and line["code"] != old_code:
             QMessageBox.information(self, "项目已停用", "该项目已停用，不能替换为新的停用项目。")
             return
-        self.entry_lines[row] = line
+        # 行 id、来源标记、原录入人由 EntryDraft.replace 统一保住：
+        # 丢 id 会让保存多插一行，丢 from_package 会让套餐行被重复计价（80→174）。
+        self.draft.replace(row, line)
         self.refresh_entry_table()
         self.entry_table.selectRow(row)
 
@@ -1971,10 +2266,8 @@ class MainWindow(QMainWindow):
             QMessageBox.information(
                 self, "不能删除", "该明细行由他人录入，你只能删除自己追加的项目；如需调整请联系原记账人或管理员。")
             return
-        line = self.entry_lines[row]
-        if line.get("id") is not None:
-            self.entry_deleted_ids.append(line["id"])
-        del self.entry_lines[row]
+        self.draft.remove(row)          # 已入库的行自动记进待删列表
+        self._maybe_clear_package()     # 套餐行删光了，打包价跟着失效
         self.refresh_entry_table()
 
     def load_selected_entry_line(self):
@@ -1986,14 +2279,19 @@ class MainWindow(QMainWindow):
         # 触发自动保存，关闭窗口时还会追问要不要保存一条根本没改过的台账。
         dirty_before, timer_before = self.entry_dirty, self.autosave_timer.isActive()
         blockers = [QSignalBlocker(widget) for widget in
-                    (self.item_combo, self.quantity_spin, self.price_spin, self.refund_spin)]
+                    (self.item_combo, self.quantity_spin, self.price_spin,
+                     self.charge_spin, self.final_spin)]
         try:
             self.item_combo.setCurrentIndex(self.item_combo.findData(line["code"]))
             self.quantity_spin.setValue(line["quantity"])
             self.price_spin.setValue(line["unit_price_cents"] / 100)
-            self.refund_spin.setValue(line["refund_cents"] / 100)
+            # 这一行原本填的实收优先；没填过才按单价×数量回显
+            self.charge_spin.setValue(line_charge_cents(line) / 100)
+            self.final_spin.setValue(line_final_cents(line) / 100)
         finally:
             del blockers  # 释放即恢复信号
+        # 从已有行回填的实收算"人定的值"，之后改数量不该把它冲掉
+        self._charge_manual = True
         self.update_line_preview()
         self.entry_dirty = dirty_before
         if not timer_before:
@@ -2004,31 +2302,77 @@ class MainWindow(QMainWindow):
         self.entry_table.setRowCount(len(self.entry_lines))
         item_names = {x["code"]: x["name"] for x in self.db.get_items()}
         for row, line in enumerate(self.entry_lines):
-            refund_cents = line.get("refund_cents", 0)
-            final = calculate_refund_cents(refund_cents, line["quantity"])
+            final = line_final_cents(line)
+            if line.get("from_package"):
+                charge_text = "套餐内"          # 这一项的钱已经含在套餐打包价里
+            else:
+                charge_text = money(line_charge_cents(line))
             values = (
-                item_names.get(line["code"], "未知项目"), str(line["quantity"]), money(line["unit_price_cents"]),
-                money(refund_cents), money(final), self._line_owner(line) or "—",
+                item_names.get(line["code"], "未知项目"), str(line["quantity"]),
+                money(line["unit_price_cents"]), charge_text, money(final),
+                self._line_owner(line) or "—",
             )
             editable = self._line_editable(row)
             for col, value in enumerate(values):
                 # v2：金额与数量列用等宽字体右对齐，账本能竖着比大小
-                item = money_item(value, disabled=not editable) if col in (1, 2, 3, 4) else QTableWidgetItem(value)
-                if col == 5:
+                if col in (1, 2, 4):
+                    item = money_item(value, disabled=not editable)
+                elif col == 3 and charge_text != "套餐内":
+                    item = money_item(value, disabled=not editable)
+                else:
+                    item = QTableWidgetItem(value)
+                if col == 4:
                     item.setTextAlignment(Qt.AlignCenter)
                 if not editable:
                     item.setForeground(QColor(TEXT_DISABLED))
                     item.setToolTip("该明细行由他人录入，不可修改。")
                 self.entry_table.setItem(row, col, item)
-        self.total_label.setText(f"合计：{money(self.entry_total_cents())}")
+        # 合计条只放两个总数：套餐/加项的拆分写在悬停提示里，明细表的「实收」列
+        # 也已经标了"套餐内"或具体金额，一句话塞不下反而会被截断。
+        self.total_label.setText(
+            f"实收 {money(self.entry_charge_total_cents())} ｜ 折后 {money(self.entry_total_cents())}")
+        gross = self.entry_gross_cents()
+        charge = self.entry_charge_total_cents()
+        if self.entry_charge_cents is not None:
+            extra = charge - int(self.entry_charge_cents)
+            if extra > 0:
+                self.total_label.setToolTip(
+                    f"实收 = 套餐打包价 {money(int(self.entry_charge_cents))} + "
+                    f"套餐外新增 {money(extra)}；各项单价合计 {money(gross)}。")
+            else:
+                self.total_label.setToolTip(
+                    f"实收按套餐打包价 {money(int(self.entry_charge_cents))} 记；"
+                    f"各项单价合计 {money(gross)}，导出「金额」列写实收金额。")
+        else:
+            self.total_label.setToolTip(
+                "实收＝单价 × 数量合计（套用打包价套餐时取套餐实收）；"
+                "折后＝各行人工填写的诊断费/返款之和。")
         self._sync_line_buttons()
         self._schedule_autosave_if_ready()
 
     def entry_total_cents(self):
+        """折后合计：各行给检查科室的诊断费/返款之和（人工填写，不派生）。"""
+        return sum(line_final_cents(x) for x in self.entry_lines)
+
+    def entry_gross_cents(self):
+        """收费合计：这个人交了多少钱（单价 × 数量 求和），与导出表「金额」列同口径。"""
         return sum(
-            calculate_refund_cents(x.get("refund_cents", 0), x["quantity"])
+            int(x.get("unit_price_cents", 0)) * int(x["quantity"])
             for x in self.entry_lines
         )
+
+    def entry_charge_total_cents(self):
+        """这一单真实收的钱 = 套餐打包价 + 套餐之外手工加的项目。
+
+        套了健康证（打包 80）之后又加一项化验（113），这一单就是 193：
+        套餐里那几项已经算在 80 里了，不能再按单价重复加；
+        但后加的项目本来就不在套餐内，该按单价收。
+        没设打包价时，整个式子退化成"全部明细合计"。
+
+        判断本身不写在这里：走 database.charge_from_lines，与查询页、统计页、
+        导出、账目自检是同一个函数，避免"界面一个数、导出另一个数"。
+        """
+        return charge_from_lines(self.entry_charge_cents, self.entry_lines)
 
     def _entry_valid(self):
         return bool(
@@ -2076,7 +2420,7 @@ class MainWindow(QMainWindow):
         for widget in (self.update_line_button, self.remove_line_button):
             widget.setEnabled(compose)
         for widget in (self.item_combo, self.quantity_spin, self.price_spin,
-                       self.refund_spin, self.final_spin, self.add_line_button,
+                       self.final_spin, self.add_line_button,
                        self.save_entry_button):
             widget.setEnabled(compose)
         self.unit_edit.setReadOnly(locked)
@@ -2142,11 +2486,8 @@ class MainWindow(QMainWindow):
     def new_record(self):
         self.autosave_timer.stop()
         self._set_entry_locked(False)
-        self.current_record_id = None
-        self.entry_is_new_session = True
+        self.draft.reset()          # 记录 id、明细、打包价、待删列表一次清干净
         self.original_channel = None
-        self.entry_lines = []
-        self.entry_deleted_ids = []
         self.entry_record_owner = ""
         self.dup_declined_key = None
         self.entry_title.setText("新增台账")
@@ -2169,6 +2510,58 @@ class MainWindow(QMainWindow):
         self.autosave_timer.stop()
         self.autosave_label.setText("自动保存：输入完整后自动保存")
         self.name_edit.setFocus()
+
+    # ---------- 一单状态的代理：真实值都在 self.draft，避免出现两份状态 ----------
+
+    @property
+    def current_record_id(self):
+        return self.draft.record_id
+
+    @current_record_id.setter
+    def current_record_id(self, value):
+        self.draft.record_id = value
+
+    @property
+    def entry_is_new_session(self):
+        return self.draft.is_new_session
+
+    @entry_is_new_session.setter
+    def entry_is_new_session(self, value):
+        self.draft.is_new_session = value
+
+    @property
+    def entry_lines(self):
+        return self.draft.lines
+
+    @entry_lines.setter
+    def entry_lines(self, value):
+        # 保留写入入口是为了测试和少量整体替换；日常增删改请用 self.draft 的方法，
+        # 那样才会自动维护行 id 与 from_package。
+        self.draft.lines = value
+
+    @property
+    def entry_charge_cents(self):
+        return self.draft.charge_cents
+
+    @entry_charge_cents.setter
+    def entry_charge_cents(self, value):
+        self.draft.charge_cents = value
+
+    @property
+    def entry_package_name(self):
+        return self.draft.package_name
+
+    @entry_package_name.setter
+    def entry_package_name(self, value):
+        self.draft.package_name = value
+
+    @property
+    def entry_deleted_ids(self):
+        return self.draft.deleted_ids
+
+    @entry_deleted_ids.setter
+    def entry_deleted_ids(self, value):
+        self.draft.deleted_ids = value
 
     def _setup_unit_completer(self):
         """单位名自动补全：候选取自历史录入值，按使用频次排序。
@@ -2252,7 +2645,9 @@ class MainWindow(QMainWindow):
         if not self._entry_valid():
             self.autosave_label.setText("自动保存：等待姓名和项目")
             return
-        self._save_record_now()
+        # 自动保存是后台行为：遇到同日同客户只提示、不弹窗。
+        # 弹窗会抢在前台改日期/改名之前跳出来（500ms 防抖），而且会打断录入。
+        self._save_record_now(interactive=False)
 
     def manual_save_record(self):
         if not self._entry_valid():
@@ -2274,7 +2669,7 @@ class MainWindow(QMainWindow):
             self.new_record()
             info(self, "保存成功", f"台账 #{saved_id} 已保存，可以录下一笔了。")
 
-    def _save_record_now(self):
+    def _save_record_now(self, interactive=True):
         """保存当前登记页，返回三态之一（见 SAVE_OK / SAVE_FAIL / SAVE_CANCEL）。
 
         区分"失败"和"用户主动取消"很关键：失败要提示检查数据，取消是用户自己
@@ -2292,6 +2687,10 @@ class MainWindow(QMainWindow):
         if not is_new and self.entry_locked:
             return SAVE_OK if self._save_appended_lines() else SAVE_FAIL
         record_date = self.date_edit.date().toString("yyyy-MM-dd")
+        # 兜底：任何路径（直接改列表、以后新增的操作）漏清了套餐价，
+        # 这里在写库前再对一次，避免"套餐项目没了还按打包价收钱"。
+        if self._maybe_clear_package():
+            self.update_line_preview()
         if is_new and not self.channel_enabled.get(channel, True):
             self.autosave_label.setText("自动保存：台账类型已停用")
             self.statusBar().showMessage("该台账类型已停用，请先在“价格与项目设置”中启用。", 5000)
@@ -2302,23 +2701,33 @@ class MainWindow(QMainWindow):
             return SAVE_FAIL
         record_date = self.date_edit.date().toString("yyyy-MM-dd")
         if is_new:
-            handled = self._handle_duplicate_customer(record_date, self.unit_edit.text(),
-                                                      self.name_edit.text())
+            handled = self._handle_duplicate_customer(
+                record_date, self.unit_edit.text(), self.name_edit.text(),
+                interactive=interactive)
             if handled == "append":
                 return SAVE_OK
             if handled == "cancel":
                 return SAVE_CANCEL
+            if handled == "defer":
+                return SAVE_FAIL
         args = (record_date, channel, self.unit_edit.text(), self.name_edit.text(), self.entry_lines,
                 self._operator_name())
         try:
             if is_new:
-                self.current_record_id = self.db.create_record(*args)
+                self.current_record_id = self.db.create_record(
+                    *args, charge_cents=self.entry_charge_cents,
+                    package_name=self.entry_package_name)
                 self._sync_entry_line_ids()
                 self.entry_title.setText(f'自动保存  #{self.current_record_id}')
             else:
                 self.db.update_record(self.current_record_id, *args, actor=self.current_user,
-                                      deleted_ids=list(self.entry_deleted_ids))
-            self.entry_deleted_ids = []
+                                      deleted_ids=list(self.entry_deleted_ids),
+                                      charge_cents=self.entry_charge_cents,
+                                      package_name=self.entry_package_name)
+                # 编辑已存在的账时新加的行，同样要把库里的行 id 回填到界面。
+                # 漏了这一步，用户多点几次「立即保存」就会多插几行（实测点 3 次涨 3 行）。
+                self._sync_entry_line_ids()
+            self.draft.clear_deleted()
             self.original_channel = channel
             self.entry_dirty = False
             self.entry_last_error = ""
@@ -2339,11 +2748,13 @@ class MainWindow(QMainWindow):
             return SAVE_FAIL
 
     def _sync_entry_line_ids(self):
-        """新建记录后，把库里的明细行 id 回填到界面行上。
+        """保存后把库里的行 id 回填到界面行上。新建和编辑分支都要调。
 
-        不回填的后果很直接：下一次自动保存会把同样的行当成"新增"再插一遍，
-        合计翻倍（增量更新不再无条件删表重插，所以必须让界面知道这些行已存在）。
-        插入顺序与 entry_lines 一致，按位置配对即可。
+        不回填的后果：下一轮保存会把同样的行当成"新增"再插一遍——用户双击
+        一条账、加个项目、连点几次「立即保存」，账目就多出几行。
+
+        匹配规则在 EntryDraft.mark_saved 里：按「项目+数量+单价+折后」配，
+        不按位置（库里按 id 排、界面按录入顺序，位置经常对不上）。
         """
         if self.current_record_id is None:
             return
@@ -2351,16 +2762,16 @@ class MainWindow(QMainWindow):
             items = self.db.get_record(self.current_record_id)["items"]
         except (ValueError, sqlite3.Error):
             return
-        # strict=False 是历史行为：数量不一致时按短的配，宁可漏回填也不抛异常打断保存
-        for line, row in zip(self.entry_lines, items, strict=False):
-            if line.get("id") is None:
-                line["id"] = row["id"]
-                line["created_by"] = row.get("created_by") or line.get("created_by") or ""
+        self.draft.mark_saved(items)
 
-    def _handle_duplicate_customer(self, record_date, unit, name):
-        """新建台账前命中同客户（同日期+同单位+同姓名）时弹窗让用户选。
+    def _handle_duplicate_customer(self, record_date, unit, name, interactive=True):
+        """新建台账前命中同客户（同日 + 同单位 + 同姓名）时处理。
 
-        返回 "new"（继续新建）/ "append"（改为补录到已有记录）/ "cancel"。
+        只匹配**同一天**的账：`find_similar_records` 用 record_date 精确比对，
+        昨天/前天的同名同单位记录不会命中。
+
+        返回 "new"（继续新建）/ "append"（改为补录到已有记录）/
+        "cancel"（本次不保存）/ "defer"（自动保存遇到同客户，先不写库）。
         """
         if not self.current_user:
             return "new"
@@ -2370,10 +2781,26 @@ class MainWindow(QMainWindow):
         matches = self.db.find_similar_records(record_date, unit, name)
         if not matches:
             return "new"
+        if not interactive:
+            # 自动保存遇到同客户：不弹窗、也不静默新建（否则用户点「立即保存」时
+            # 已经不算新建，就再也不会问"新建还是补录"了）。停在这里等人工确认。
+            self.autosave_label.setText("自动保存：同日同客户已有账，请点「立即保存」确认")
+            self.statusBar().showMessage(
+                f"{record_date} 这天「{unit or '未填单位'} / {name}」已有 {len(matches)} 条账，"
+                "点「立即保存」可选择补录或另开一条。", 10000)
+            return "defer"
         dialog = DuplicateCustomerDialog(matches, self)
         dialog.exec()
         if dialog.choice == "append":
-            pending = [dict(line) for line in self.entry_lines]
+            # 只把「还没入库的新行」带过去。带 id 的行表示它已经是库里某行明细，
+            # 多半是上一条记录（甚至刚删掉那条）残留在页面上的——跟着搬进目标
+            # 台账就会变成"重新登记却带出旧项目"。
+            pending = [dict(line) for line in self.entry_lines if line.get("id") is None]
+            if not pending:
+                QMessageBox.information(
+                    self, "没有可补录的项目",
+                    "当前页面没有新加的项目。要修改这条已有的账，请到「记录查询」里双击它。")
+                return "cancel"
             if not self._open_record(dialog.target_id, pending_lines=pending):
                 return "cancel"
             # _open_record 会停掉自动保存定时器：这里必须立即写库，
@@ -2401,7 +2828,11 @@ class MainWindow(QMainWindow):
                 updated_items.append({
                     "id": line["id"], "code": line["code"], "quantity": line["quantity"],
                     "unit_price_cents": line["unit_price_cents"],
-                    "refund_cents": line.get("refund_cents", 0),
+                    "final_amount_cents": line_final_cents(line),
+                    # 行实收与套餐标记必须带上：漏了这两项，补录时把实收改低
+                    # 保存后库里还是旧值，钱一分没变且不报错。
+                    "charge_cents": line.get("charge_cents"),
+                    "from_package": bool(line.get("from_package")),
                 })
         if not new_items and not updated_items and not self.entry_deleted_ids:
             self.entry_dirty = False
@@ -2419,7 +2850,7 @@ class MainWindow(QMainWindow):
             self.autosave_label.setText("自动保存：失败，请检查数据")
             self.statusBar().showMessage(f"追加保存失败：{exc}", 8000)
             return False
-        self.entry_deleted_ids = []
+        self.draft.clear_deleted()
         self.entry_dirty = False
         saved_at = datetime.now().strftime("%H:%M:%S")
         self.autosave_label.setText(f"自动保存：{saved_at} 已保存")
@@ -2442,31 +2873,28 @@ class MainWindow(QMainWindow):
         except (ValueError, sqlite3.Error) as exc:
             QMessageBox.warning(self, "无法打开记录", str(exc))
             return False
-        self.entry_deleted_ids = []
-        self.current_record_id = record_id
-        # 从查询页/查重追加载入的是已有台账，点保存不能清空页面
-        self.entry_is_new_session = False
+        # 一次性接住记录 id、明细行、打包价、套餐名，并清空待删列表；
+        # 载入的是已有台账，entry_is_new_session 会被置为 False（保存时不清空页面）
+        self.draft.load(record)
         self.original_channel = record["channel"]
         self.entry_record_owner = record["created_by"] or ""
         self.date_edit.setDate(QDate.fromString(record["record_date"], "yyyy-MM-dd"))
         self.channel_combo.setCurrentIndex(self.channel_combo.findData(record["channel"]))
         self.unit_edit.setText(record["unit"])
         self.name_edit.setText(record["name"])
-        self.entry_lines = [
-            {
-                "id": line["id"], "code": line["item_code"], "quantity": line["quantity"],
-                "unit_price_cents": line["unit_price_cents"],
-                "refund_cents": line["refund_cents"] if "refund_cents" in line.keys() else 0,
-                "created_by": (line["created_by"] if "created_by" in line.keys() else "")
-                or record["created_by"] or "",
-            }
-            for line in record["items"]
-        ]
         if pending_lines:
-            existing = {line["code"] for line in self.entry_lines}
-            carried = [line for line in pending_lines if line["code"] not in existing]
-            skipped = [line for line in pending_lines if line["code"] in existing]
-            self.entry_lines.extend(carried)
+            # 去重按「项目 + 数量 + 单价 + 折后 + 实收」整行比对，不再只比项目代码：
+            # 本软件本身就允许同一项目多行（彩超按部位、化验按组套，价格不同），
+            # 只比代码会把「彩超（腹部）」当成「彩超（甲状腺）」已存在而丢掉一行。
+            carried, skipped = [], []
+            for line in pending_lines:
+                if any(EntryDraft.same_line(line, existing) for existing in self.entry_lines):
+                    skipped.append(line)
+                else:
+                    carried.append(line)
+            # 待追加的行一律按新行处理：清掉原记录的行 id 和套餐标记
+            # （带 id 会被认成已有明细、带套餐标记会被目标记录的打包价吞掉）
+            self.draft.extend_pending(carried)
             for line in self.entry_lines:
                 line.setdefault("created_by", self._operator_name())
             if skipped:
@@ -2551,23 +2979,42 @@ class MainWindow(QMainWindow):
         my_name = (me.get("name") or "").strip()
         i_am_admin = bool(me.get("is_admin"))
         appended_map = self.db.foreign_appended_counts()
+        real_total = 0
         for row, record in enumerate(records):
             creator = (record["created_by"] or "").strip()
             editor = (record["updated_by"] or "").strip()
-            updated_at = record["updated_at"].replace("T", " ")
+            # 精确到分钟即可：带秒的那一长串会把「单位 / 套餐」列挤到显示不下
+            updated_at = record["updated_at"].replace("T", " ")[:16]
+            # 修改人与记账人相同时不重复写名字（记账人已有单独一列）
+            if editor and editor == creator:
+                editor = ""
             editable = i_am_admin or not creator or creator == my_name
             foreign = appended_map.get(record["id"], 0)
+            # 实收由 SQL 一处算好：套餐价 + 套餐外手工加的项目（与导出「金额」列同口径）
+            real_cents = int(record["real_cents"] or 0)
+            real_total += real_cents
+            # 单位列：单位优先，没有就显示这一步套的套餐名，两者都有时并列
+            unit_text = (record["unit"] or "").strip()
+            package_text = (record["package_name"] or "").strip()
+            # 套餐名自己常带括号（"健康证（食品）"），再用括号包一层就成了
+            # "自来水公司（健康证（食品））"，又长又难读。改用间隔号分隔。
+            if unit_text and package_text:
+                unit_display = f"{unit_text} · {package_text}"
+            else:
+                unit_display = unit_text or package_text or "—"
             values = (
-                f'#{record["id"]}', record["record_date"], record["channel"], record["unit"],
+                # 编号是"本次筛选结果里的第几条"，不是数据库 id：
+                # 选某一天时从 1 开始，选一段日期时按时间从远到近往下编。
+                str(row + 1), record["record_date"], record["channel"], unit_display,
                 record["name"], f'{record["item_count"]}（+{foreign}）' if foreign
                 else str(record["item_count"]),
-                money(record["total_cents"]),
+                money(real_cents), money(record["total_cents"]),
                 creator or "—", f'{editor} {updated_at}' if editor else updated_at,
             )
             for col, value in enumerate(values):
-                item = money_item(value, disabled=not editable) if col == 6 else QTableWidgetItem(value)
+                item = money_item(value, disabled=not editable) if col in (6, 7) else QTableWidgetItem(value)
                 item.setData(Qt.UserRole, record["id"])
-                if col in (0, 1, 2, 4, 5, 7):
+                if col in (0, 1, 2, 4, 5, 8):
                     item.setTextAlignment(Qt.AlignCenter)
                 if not editable:
                     item.setToolTip(f'该台账由 {creator} 录入，只有本人或管理员可以修改。')
@@ -2575,13 +3022,19 @@ class MainWindow(QMainWindow):
                 elif foreign and col == 5:
                     item.setToolTip(f'其中 {foreign} 个项目由他人追加录入。')
                 self.query_table.setItem(row, col, item)
-        self.query_summary.setText(f"共 {len(records)} 条，合计 {money(sum(x['total_cents'] for x in records))}")
+        self.query_summary.setText(
+            f"共 {len(records)} 条，实收合计 {money(real_total)}"
+            f" ｜ 折后合计 {money(sum(x['total_cents'] for x in records))}")
         if hasattr(self, "stats_item_table"):
             self.refresh_stats()
 
     def apply_stats_range(self, days):
         today = QDate.currentDate()
-        if days == 0:
+        if days == "today":
+            # 只看今天：前台每天下班前用这一档对当天的账，比"本月"更常用
+            self.stats_start.setDate(today)
+            self.stats_end.setDate(today)
+        elif days == 0:
             self.stats_start.setDate(QDate(1900, 1, 1))
             self.stats_end.setDate(QDate(9999, 12, 31))
         elif days is None:
@@ -2607,117 +3060,100 @@ class MainWindow(QMainWindow):
         )
 
     def refresh_stats(self):
+        """统计页三张表：金额一律按「实收」口径（病人实际交的钱）。
+
+        项目维度没有自己的实收数据，只能按标价占比把记录实收分摊下去；
+        分摊在 `stats_charge_overview` 里做，并保证
+
+            Σ 项目实收 == Σ 按月实收 == Σ 明细实收 == 总计实收
+
+        页面三张表因此不会互相打架。
+        """
         start, end, channel = self._stats_range()
-        rows = self.db.stats_by_item(start, end, channel)
-        months = self.db.stats_by_month(start, end, channel)
-        totals = self.db.stats_totals(start, end, channel)
+        data = self.db.stats_charge_overview(start, end, channel)
+        self._stats_charge = data
+        rows = data["items"]
+        months = data["months"]
+        totals = data["totals"]
         self._stats_rows = rows
 
         self.stats_item_table.blockSignals(True)
         self.stats_item_table.setRowCount(len(rows))
-        for row, data in enumerate(rows):
+        for row, item_data in enumerate(rows):
             values = (
-                data["item_name"], str(data["record_count"]), str(data["total_quantity"]),
-                money(data["total_price_cents"]), money(data["total_refund_cents"]),
+                item_data["item_name"], str(item_data["record_count"]),
+                str(item_data["total_quantity"]),
+                money(item_data["charge_cents"]), money(item_data["final_cents"]),
             )
             for col, value in enumerate(values):
-                item = money_item(value) if col in (3, 4) else QTableWidgetItem(value)
+                cell = money_item(value) if col in (3, 4) else QTableWidgetItem(value)
                 if col in (1, 2):
-                    item.setTextAlignment(Qt.AlignCenter)
-                self.stats_item_table.setItem(row, col, item)
-        self.stats_item_table.setRowCount(len(rows) + 1)
-        total_values = (
-            "合计", str(totals["record_count"]), str(totals["total_quantity"]),
-            money(totals["total_price_cents"]), money(totals["total_refund_cents"]),
-        )
-        for col, value in enumerate(total_values):
-            item = money_item(value) if col in (3, 4) else QTableWidgetItem(value)
-            item.setFlags(item.flags() & ~Qt.ItemIsEditable)
-            if col in (1, 2):
-                item.setTextAlignment(Qt.AlignCenter)
-            self.stats_item_table.setItem(len(rows), col, item)
+                    cell.setTextAlignment(Qt.AlignCenter)
+                self.stats_item_table.setItem(row, col, cell)
         self.stats_item_table.blockSignals(False)
+        self.stats_item_total.setText(
+            f'合计 {totals["record_count"]} 笔 ｜ 实收 {money(totals["charge_cents"])}'
+            f' ｜ 折后 {money(totals["final_cents"])}')
 
         self.stats_month_table.setRowCount(len(months))
-        for row, data in enumerate(months):
+        for row, month_data in enumerate(months):
             values = (
-                data["month"], str(data["record_count"]),
-                money(data["total_price_cents"]), money(data["total_refund_cents"]),
+                month_data["month"], str(month_data["record_count"]),
+                money(month_data["charge_cents"]), money(month_data["final_cents"]),
             )
             for col, value in enumerate(values):
-                item = money_item(value) if col in (2, 3) else QTableWidgetItem(value)
+                cell = money_item(value) if col in (2, 3) else QTableWidgetItem(value)
                 if col == 1:
-                    item.setTextAlignment(Qt.AlignCenter)
-                self.stats_month_table.setItem(row, col, item)
+                    cell.setTextAlignment(Qt.AlignCenter)
+                self.stats_month_table.setItem(row, col, cell)
 
         self.stats_summary.setText(
-            f'共 {totals["record_count"]} 笔  ·  项目原价合计 {money(totals["total_price_cents"])}'
-            f'  ·  返款合计 {money(totals["total_refund_cents"])}'
+            f'共 {totals["record_count"]} 笔  ·  实收合计 {money(totals["charge_cents"])}'
+            f'  ·  折后合计 {money(totals["final_cents"])}'
         )
         self.refresh_stats_details()
 
     def refresh_stats_details(self):
         row = self.stats_item_table.currentRow()
         rows = getattr(self, "_stats_rows", [])
+        data = getattr(self, "_stats_charge", None) or {"lines": []}
         if not 0 <= row < len(rows):
             self.stats_detail_table.setRowCount(0)
             self.stats_detail_title.setText("项目明细（先在上方表格选择一个项目）")
             return
         item_code = rows[row]["item_code"]
         item_name = rows[row]["item_name"]
-        start, end, channel = self._stats_range()
-        details = self.db.stats_item_details(item_code, start, end, channel)
+        # 直接从上面那次查询的明细缓存里筛，保证明细之和 == 该项目的实收合计
+        details = [x for x in data["lines"] if x["item_code"] == item_code]
         self.stats_detail_table.setRowCount(len(details))
         for row_index, line in enumerate(details):
             values = (
                 line["record_date"], line["channel"], line["unit"], line["person_name"],
                 str(line["quantity"]), money(line["unit_price_cents"]),
-                money(line["refund_cents"]), money(line["final_amount_cents"]),
+                money(line.get("share_cents", 0)), money(line["final_amount_cents"]),
             )
             for col, value in enumerate(values):
-                item = money_item(value) if col in (5, 6, 7) else QTableWidgetItem(value)
+                cell = money_item(value) if col in (5, 6, 7) else QTableWidgetItem(value)
                 if col in (0, 1, 4):
-                    item.setTextAlignment(Qt.AlignCenter)
-                self.stats_detail_table.setItem(row_index, col, item)
-        detail_total = sum(x["final_amount_cents"] for x in details)
+                    cell.setTextAlignment(Qt.AlignCenter)
+                self.stats_detail_table.setItem(row_index, col, cell)
+        # 这里要用分摊额 share_cents：charge_cents 是"这一行自己填的实收"，
+        # 没填过就是 None，直接相加会抛 TypeError（异常在 Qt 槽里被吞掉，
+        # 前台只看到"点了没反应"）。项目实收 = 各行分摊额之和。
+        detail_total = sum(x.get("share_cents", 0) for x in details)
         self.stats_detail_title.setText(
-            f'{item_name} 明细：{len(details)} 条  ·  返款合计 {money(detail_total)}'
+            f'{item_name} 明细：{len(details)} 条  ·  实收合计 {money(detail_total)}'
         )
 
     def verify_books(self):
-        """对账：当前统计区间内，明细之和是否等于各条汇总口径，有没有待查的钱。"""
+        """账目自检：按记账人核对这段时间的账，只统计实收金额。
+
+        以前这里弹的是一串口径结论（账面合计 / 明细合计 / 返款合计 …），
+        前台既看不懂也不需要知道"返款"那条线。现在改成选一个记账人，
+        直接列出他在这个区间记的全部账目和实收合计。
+        """
         start, end, channel = self._stats_range()
-        result = check_books(self.db, start, end, channel)
-        lines = [f"区间：{start} ~ {end}    渠道：{channel or '全部'}",
-                 f"记录 {result.record_count} 笔，明细 {result.item_count} 行", ""]
-        for label, value in result.totals():
-            lines.append(f"{label}：{money(value)}")
-        lines.append("")
-        if result.pending_count:
-            lines.append(f"待查：{result.pending_count} 笔，合计 {money(result.pending_cents)}"
-                         "（金额已入账，但还没人核过）")
-            lines.append("")
-        if result.ok:
-            lines.append("结论：一致，明细与汇总完全对得上，且没有待查记录。")
-            if result.warn_count:
-                lines.append(f"另有 {result.warn_count} 条不影响金额的提示（可用命令行查看）。")
-            QMessageBox.information(self, "账目自检", "\n".join(lines))
-            return
-        if result.fail_count:
-            lines.append(f"结论：发现 {result.fail_count} 处金额不一致，需逐条核对：")
-            shown = 0
-            for finding in result.findings:
-                if finding.level == "FAIL":
-                    lines.append(f"· {finding.message}")
-                    shown += 1
-                    if shown >= 8:
-                        break
-            if result.fail_count > shown:
-                lines.append(f"…… 另有 {result.fail_count - shown} 处，请用命令行核对全量。")
-        else:
-            lines.append("结论：金额口径一致，但还有待查记录未核对，核对完才算真正通过。")
-            lines.append("可点击统计页的「待查核对」逐笔确认。")
-        QMessageBox.warning(self, "账目自检", "\n".join(lines))
+        AuditByOperatorDialog(self.db, start, end, channel, self).exec()
 
     def open_pending_records(self):
         """列出本区间内金额可疑、尚未核对的记录，供人工逐笔确认。"""
@@ -2904,21 +3340,34 @@ class MainWindow(QMainWindow):
             parts = []
             for line in package["items"]:
                 label = line["name"] if line["quantity"] == 1 else f'{line["name"]}×{line["quantity"]}'
-                if line["unit_price_cents"] is not None or line["refund_cents"] is not None:
+                if line["unit_price_cents"] is not None or line["final_amount_cents"] is not None:
                     label += "（专用价）"
                 parts.append(label)
             summary = "、".join(parts) or "（空套餐）"
             summary_item = QTableWidgetItem(summary)
             summary_item.setToolTip(summary)
+            if package.get("charge_cents") is None:
+                charge_item = QTableWidgetItem("—")
+                charge_item.setToolTip("未设打包价，按各项单价合计")
+            else:
+                charge_item = QTableWidgetItem(f'¥{package["charge_cents"] / 100:,.2f}')
+                detail = sum(
+                    (line["unit_price_cents"] or 0) * line["quantity"]
+                    for line in package["items"])
+                charge_item.setToolTip(
+                    f'套用后这一单记 ¥{package["charge_cents"] / 100:,.2f}；'
+                    f'各项单价合计 ¥{detail / 100:,.2f}（导出「金额」列按实收金额写）')
+            charge_item.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
             status_item = QTableWidgetItem("启用" if package["enabled"] else "已停用")
             status_item.setTextAlignment(Qt.AlignCenter)
             if not package["enabled"]:
-                for widget_item in (name_item, summary_item, status_item):
+                for widget_item in (name_item, summary_item, charge_item, status_item):
                     widget_item.setForeground(QColor(TEXT_DISABLED))
             self.package_table.setItem(row, 0, name_item)
             self.package_table.setItem(row, 1, summary_item)
-            self.package_table.setItem(row, 2, status_item)
-            self.package_table.setCellWidget(row, 3, self._package_action_widget(package))
+            self.package_table.setItem(row, 2, charge_item)
+            self.package_table.setItem(row, 3, status_item)
+            self.package_table.setCellWidget(row, 4, self._package_action_widget(package))
         # 增删改之后重新载入，若搜索框里有词则继续过滤，避免列表"跳回全量"
         self._filter_package_table()
 
@@ -2963,7 +3412,8 @@ class MainWindow(QMainWindow):
         try:
             self.db.save_package(
                 result["name"], result["items"], result["note"],
-                operator=self._operator_name(), package_id=package_id)
+                operator=self._operator_name(), package_id=package_id,
+                charge_cents=result.get("charge_cents"))
         except (ValueError, sqlite3.Error) as exc:
             QMessageBox.warning(self, "无法保存套餐", str(exc))
             return
@@ -3089,21 +3539,8 @@ class MainWindow(QMainWindow):
             quantity.setValue(int(item.get("default_quantity", 1) or 1))
             quantity.setSuffix(" 份")
             quantity.setAlignment(Qt.AlignCenter)
-            refund = QDoubleSpinBox()
-            refund.setRange(0, 9999999.99)
-            refund.setDecimals(2)
-            refund.setValue(item["refund_cents"] / 100)
-            refund.setSuffix(" 元")
-            refund.setAlignment(Qt.AlignCenter)
-            final = QDoubleSpinBox()
-            final.setRange(0, 9999999.99)
-            final.setDecimals(2)
-            final.setSuffix(" 元")
-            final.setAlignment(Qt.AlignCenter)
             self.price_table.setCellWidget(row, 1, price)
             self.price_table.setCellWidget(row, 2, quantity)
-            self.price_table.setCellWidget(row, 3, refund)
-            self.price_table.setCellWidget(row, 4, final)
             disabled_color = QColor(TEXT_DISABLED)
             # 停用状态优先于"模板固定"：否则固定项目停用后状态列仍写着"模板固定"，
             # 用户看不出到底停没停。
@@ -3124,13 +3561,9 @@ class MainWindow(QMainWindow):
             if not item["enabled"]:
                 name_item.setForeground(disabled_color)
                 status_item.setForeground(disabled_color)
-            self.price_table.setItem(row, 5, status_item)
-            self.price_table.setCellWidget(row, 6, self._item_action_widget(item))
-            self.price_widgets[item["code"]] = (price, quantity, refund, final)
-            quantity.valueChanged.connect(lambda _=None, code=item["code"]: self.update_price_preview(code))
-            refund.valueChanged.connect(lambda _=None, code=item["code"]: self.update_price_preview(code))
-            final.valueChanged.connect(lambda _=None, code=item["code"]: self.on_default_final_edited(code))
-            self.update_price_preview(item["code"])
+            self.price_table.setItem(row, 3, status_item)
+            self.price_table.setCellWidget(row, 4, self._item_action_widget(item))
+            self.price_widgets[item["code"]] = (price, quantity)
         self._filter_name_table(self.price_table, self.item_search.text())
 
     def add_item_dialog(self):
@@ -3149,15 +3582,10 @@ class MainWindow(QMainWindow):
         quantity.setRange(1, 999)
         quantity.setValue(1)
         quantity.setSuffix(" 份/次")
-        refund = QDoubleSpinBox()
-        refund.setRange(0, 9999999.99)
-        refund.setDecimals(2)
-        refund.setValue(0)
-        refund.setSuffix(" 元/份")
         layout.addRow("项目名称", name_edit)
         layout.addRow("默认单价（收费）", price)
         layout.addRow("默认数量（部位/次数）", quantity)
-        layout.addRow("每份返款（给科室）", refund)
+        layout.addRow(QLabel("折后金额（给科室的诊断费）每人折扣不同，登记时再填。"))
         buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         buttons.button(QDialogButtonBox.Ok).setText("添加")
         buttons.button(QDialogButtonBox.Cancel).setText("取消")
@@ -3168,7 +3596,7 @@ class MainWindow(QMainWindow):
         if dialog.exec() == QDialog.Accepted:
             try:
                 code = self.db.add_item(
-                    name_edit.text(), cents(price.value()), cents(refund.value()), quantity.value()
+                    name_edit.text(), cents(price.value()), 0, quantity.value()
                 )
                 self._load_price_settings()
                 self._refresh_entry_item_prices()
@@ -3224,43 +3652,12 @@ class MainWindow(QMainWindow):
         quantity.setRange(1, 999)
         quantity.setValue(int(item["default_quantity"] or 1))
         quantity.setSuffix(" 份/次")
-        refund = QDoubleSpinBox()
-        refund.setRange(0, 9999999.99)
-        refund.setDecimals(2)
-        refund.setValue(item["refund_cents"] / 100)
-        refund.setSuffix(" 元/份")
-        final = QDoubleSpinBox()
-        final.setRange(0, 9999999.99)
-        final.setDecimals(2)
-        final.setSuffix(" 元")
-
-        syncing = {"on": False}
-
-        def refresh_final():
-            if syncing["on"]:
-                return
-            syncing["on"] = True
-            final.setValue(refund.value() * max(1, quantity.value()))
-            syncing["on"] = False
-
-        def final_edited():
-            if syncing["on"]:
-                return
-            syncing["on"] = True
-            refund.setValue(final.value() / max(1, quantity.value()))
-            syncing["on"] = False
-
-        quantity.valueChanged.connect(refresh_final)
-        refund.valueChanged.connect(refresh_final)
-        final.valueChanged.connect(final_edited)
-        refresh_final()
 
         layout.addRow("项目名称", name_edit)
         layout.addRow("默认单价（收费）", price)
         layout.addRow("默认数量（部位/次数）", quantity)
-        layout.addRow("每份返款（给科室）", refund)
-        layout.addRow("默认折后价（返款合计）", final)
-        note = QLabel("折后价 = 每份返款 × 数量，可直接填写折后价反推每份返款。"
+        note = QLabel("折后金额（给科室的诊断费）不再设默认值——每个人的折扣比例不同，"
+                      "登记时在明细里直接填。"
                       "\n保存后立即生效并刷新列表；列表里尚未保存的改动会被这里的值覆盖。")
         note.setWordWrap(True)
         layout.addRow(note)
@@ -3278,7 +3675,7 @@ class MainWindow(QMainWindow):
                 code,
                 name=None if item["is_fixed"] else name_edit.text(),
                 price_cents=cents(price.value()),
-                refund_cents=cents(refund.value()),
+                refund_cents=0,
                 default_quantity=quantity.value(),
             )
             self._load_price_settings()
@@ -3287,8 +3684,8 @@ class MainWindow(QMainWindow):
             self.statusBar().showMessage(f'项目“{new_name}”已更新。', 6000)
             QMessageBox.information(
                 self, "保存成功",
-                f'项目“{new_name}”已更新：单价 ¥{price.value():,.2f}、数量 {quantity.value()}、'
-                f'每份返款 ¥{refund.value():,.2f}。\n历史台账金额不受影响。',
+                f'项目“{new_name}”已更新：单价 ¥{price.value():,.2f}、数量 {quantity.value()}。'
+                f'\n历史台账金额不受影响。',
             )
         except (ValueError, sqlite3.Error) as exc:
             QMessageBox.warning(self, "无法保存", str(exc))
@@ -3346,32 +3743,14 @@ class MainWindow(QMainWindow):
         except (ValueError, sqlite3.Error) as exc:
             QMessageBox.warning(self, "操作失败", str(exc))
 
-    def update_price_preview(self, code):
-        """数量或每份返款变化时，折后价（返款合计）= 每份返款 × 数量。"""
-        _price, quantity, refund, final = self.price_widgets[code]
-        if self.price_syncing:
-            return
-        self.price_syncing = True
-        final.setValue(refund.value() * max(1, quantity.value()))
-        self.price_syncing = False
-
-    def on_default_final_edited(self, code):
-        """直接改默认折后价时，反推每份返款 = 折后价 ÷ 数量。"""
-        _price, quantity, refund, final = self.price_widgets[code]
-        if self.price_syncing:
-            return
-        self.price_syncing = True
-        refund.setValue(final.value() / max(1, quantity.value()))
-        self.price_syncing = False
-
     def save_prices(self):
         try:
             values = []
-            for code, (price, quantity, refund, _final) in self.price_widgets.items():
+            for code, (price, quantity) in self.price_widgets.items():
                 values.append({
                     "code": code,
                     "price_cents": cents(price.value()),
-                    "refund_cents": cents(refund.value()),
+                    "refund_cents": 0,
                     "default_quantity": quantity.value(),
                 })
             self.db.update_prices(values)
@@ -3379,7 +3758,7 @@ class MainWindow(QMainWindow):
             self.statusBar().showMessage("价格设置已保存，历史记录未受影响。", 6000)
             QMessageBox.information(
                 self, "保存成功",
-                "默认单价、数量和返款金额已保存。\n之后添加的项目将使用新设置，历史台账金额保持不变。",
+                "默认单价和数量已保存。\n之后添加的项目将使用新设置，历史台账金额保持不变。",
             )
         except (ValueError, sqlite3.Error) as exc:
             QMessageBox.warning(self, "无法保存", str(exc))

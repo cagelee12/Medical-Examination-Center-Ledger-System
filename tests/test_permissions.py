@@ -141,14 +141,14 @@ class PermissionTests(unittest.TestCase):
 
             li = {"id": 2, "name": "李四", "is_admin": False}
             window = MainWindow(db, li)
-            self.assertEqual(window.query_table.item(0, 7).text(), "张三")
-            self.assertIn("只有本人或管理员", window.query_table.item(0, 7).toolTip())
+            self.assertEqual(window.query_table.item(0, 8).text(), "张三")
+            self.assertIn("只有本人或管理员", window.query_table.item(0, 8).toolTip())
             window.close()
 
             admin = {"id": 3, "name": "王管理", "is_admin": True}
             window_admin = MainWindow(db, admin)
-            self.assertEqual(window_admin.query_table.item(0, 7).text(), "张三")
-            self.assertEqual(window_admin.query_table.item(0, 7).toolTip(), "")
+            self.assertEqual(window_admin.query_table.item(0, 8).text(), "张三")
+            self.assertEqual(window_admin.query_table.item(0, 8).toolTip(), "")
             window_admin.close()
 
 

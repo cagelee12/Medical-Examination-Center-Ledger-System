@@ -2,7 +2,7 @@
     <Box style={{ display: 'flex', flexDirection: 'column', width: 1160 }}>
         <Text style={{ fontSize: 14, color: '#46586E' }}>05　数据与安全</Text>
         <Box style={{ height: 8 }} />
-        <Text style={{ fontSize: 34, color: '#0F1B2B', fontWeight: 'bold' }}>遇到这五种情况怎么办</Text>
+        <Text style={{ fontSize: 34, color: '#0F1B2B', fontWeight: 'bold' }}>遇到这六种情况怎么办</Text>
         <Box style={{ height: 14 }} />
         <Box style={{ width: '100%', height: 1, background: '#D8E2EE' }} />
         <Box style={{ height: 6 }} />
@@ -25,13 +25,17 @@
                 a: '账户会自动建好（25 个，初始密码 1234）；记录要按使用说明第四节，把旧电脑的 ledger.db 放到新电脑同一位置。',
             },
             {
+                q: '双击没反应，或提示「不是有效的程序」',
+                a: '这台电脑是 32 位系统，而程序是 64 位的，装不上。换一台 64 位电脑，或让维护人员装 32 位专用版。',
+            },
+            {
                 q: '软件突然关掉，或提示「程序遇到问题」',
                 a: '把 AppData\\Local\\体检中心台账\\logs 里最新的 app 开头文件发给维护人员。已保存的数据不会丢。',
             },
         ].map((item) => (
             <Box key={item.q} style={{
                 display: 'flex', flexDirection: 'row', alignItems: 'flex-start',
-                borderTop: '1px solid #D8E2EE', paddingTop: 16, paddingBottom: 16,
+                borderTop: '1px solid #D8E2EE', paddingTop: 12, paddingBottom: 12,
             }}>
                 <Text style={{ width: 350, fontSize: 18, color: '#16283F', fontWeight: 'bold', lineHeight: 1.45 }}>
                     {item.q}

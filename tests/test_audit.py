@@ -53,8 +53,8 @@ class AuditTests(unittest.TestCase):
     def test_clean_database_has_no_failures(self):
         a = audit.run(self.db_path)
         self.assertEqual(a.fails, [], "干净库不应出现不一致项")
-        # 逐条金额都能对上
-        self.assertIn("① 明细行金额自洽（折后价 = 每份返款 × 数量）",
+        # v1.12 起折后是人工填的，自检只看金额是否合法（非负整数分）
+        self.assertIn("① 明细行折后金额合法（非负整数分）",
                       [r["title"] for r in a.rows if r["level"] == "PASS"])
 
     def test_global_total_check_is_exact(self):
@@ -72,9 +72,10 @@ class AuditTests(unittest.TestCase):
         self.assertIn("② 记录合计 = 明细合计", fails)
         self.assertIn("③ 全局总额两条路径一致（表头汇总 vs 明细汇总）", fails)
 
-    def test_detects_line_amount_mismatch(self):
-        self._exec("UPDATE record_items SET final_amount_cents = final_amount_cents + 1 WHERE id = 1")
-        self.assertIn("① 明细行金额自洽（折后价 = 每份返款 × 数量）", self._titles("FAIL"))
+    def test_detects_negative_line_amount(self):
+        """折后改成负数必须被抓到（派生关系已取消，只校验金额本身合法）。"""
+        self._exec("UPDATE record_items SET final_amount_cents = -1 WHERE id = 1")
+        self.assertIn("① 明细行折后金额合法（非负整数分）", self._titles("FAIL"))
 
     def test_detects_orphan_lines(self):
         self._exec("UPDATE record_items SET record_id = 999 WHERE id = 1")
@@ -92,17 +93,16 @@ class AuditTests(unittest.TestCase):
 
     # -- 提示级：不当成 BUG，但要报出来 --
 
-    def test_refund_over_price_is_warning_not_failure(self):
-        # 同步改表头合计，只留下"返款>单价"这一个问题，避免连带触发②
-        self._exec("UPDATE record_items SET refund_cents = 99999, "
-                   "final_amount_cents = 99999 WHERE id = 1")
+    def test_final_over_price_is_warning_not_failure(self):
+        # 同步改表头合计，只留下"折后 > 单价×数量"这一个问题，避免连带触发②
+        self._exec("UPDATE record_items SET final_amount_cents = 99999 WHERE id = 1")
         self._exec("UPDATE records SET total_cents = "
                    "(SELECT SUM(final_amount_cents) FROM record_items WHERE record_id = 1) "
                    "WHERE id = 1")
         a = audit.run(self.db_path)
         self.assertEqual(a.fails, [])
         warns = [r["title"] for r in a.rows if r["level"] == "WARN"]
-        self.assertIn("⑧ 返款不超过收费单价", warns)
+        self.assertIn("⑧ 折后大于该项收费", warns)
 
     def test_exit_codes(self):
         # 新库的记录没有记账人，会有一条 WARN，退出码 3；关键是不能报 2

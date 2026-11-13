@@ -109,23 +109,22 @@ def run(db_path: Path) -> Audit:
     a.info("数据规模",
            f"记录 {n_rec} 条 / 明细 {n_it} 行 / 项目 {n_item} 个 / 台账类型 {n_ch} 个 / 套餐 {n_pkg} 个")
 
-    # ---------- 1. 明细行自洽：final = refund × quantity ----------
+    # ---------- 1. 明细行折后金额合法（v1.12 起人工填写，不做派生换算） ----------
     bad = q("""
-        SELECT id, record_id, item_name, quantity, refund_cents, final_amount_cents
+        SELECT id, record_id, item_name, final_amount_cents
         FROM record_items
-        WHERE final_amount_cents <> refund_cents * quantity
+        WHERE final_amount_cents < 0 OR final_amount_cents IS NULL
         ORDER BY id
     """)
     if bad:
-        a.fail("① 明细行金额自洽（折后价 = 每份返款 × 数量）",
+        a.fail("① 明细行折后金额合法（非负整数分）",
                f"{len(bad)} 行不成立",
                "全部成立",
-               "; ".join(f"明细#{r['id']} {r['item_name']} "
-                         f"{r['refund_cents']}×{r['quantity']}≠{r['final_amount_cents']}"
+               "; ".join(f"明细#{r['id']} {r['item_name']} 折后 {r['final_amount_cents']}"
                          for r in bad[:5]))
     else:
-        a.ok("① 明细行金额自洽（折后价 = 每份返款 × 数量）",
-             f"{n_it} 行逐行验算，无一行例外", "全部成立", "全部成立")
+        a.ok("① 明细行折后金额合法（非负整数分）",
+             f"{n_it} 行逐行检查，无一行例外", "全部成立", "全部成立")
 
     # ---------- 2. 记录合计 = 其明细合计 ----------
     bad = q("""
@@ -200,7 +199,7 @@ def run(db_path: Path) -> Audit:
         ("数量 ≥ 1", "SELECT COUNT(*) FROM record_items WHERE quantity < 1"),
         ("数量为整数", "SELECT COUNT(*) FROM record_items WHERE quantity <> CAST(quantity AS INTEGER)"),
         ("单价非负", "SELECT COUNT(*) FROM record_items WHERE unit_price_cents < 0"),
-        ("每份返款非负", "SELECT COUNT(*) FROM record_items WHERE refund_cents < 0"),
+        ("折后金额非空", "SELECT COUNT(*) FROM record_items WHERE final_amount_cents IS NULL"),
         ("折后价非负", "SELECT COUNT(*) FROM record_items WHERE final_amount_cents < 0"),
         ("金额为整数分", """SELECT COUNT(*) FROM record_items
                             WHERE final_amount_cents <> CAST(final_amount_cents AS INTEGER)"""),
@@ -209,19 +208,19 @@ def run(db_path: Path) -> Audit:
         n = scalar(sql)
         (a.ok if n == 0 else a.fail)(f"⑦ 明细数值边界：{title}", "", "0 行", f"{n} 行")
 
-    # ---------- 7. 返款 > 单价（业务异常，只提示） ----------
+    # ---------- 7. 折后 > 单价（v1.12 起是正常业务，仅提示） ----------
     over = q("""
-        SELECT id, record_id, item_name, quantity, unit_price_cents, refund_cents
-        FROM record_items WHERE refund_cents > unit_price_cents ORDER BY id
+        SELECT id, record_id, item_name, quantity, unit_price_cents, final_amount_cents
+        FROM record_items WHERE final_amount_cents > unit_price_cents * quantity ORDER BY id
     """)
     if over:
-        a.warn("⑧ 返款不超过收费单价",
-               f"{len(over)} 行返款大于单价（历史导入或人工确认为特例）",
+        a.warn("⑧ 折后大于该项收费",
+               f"{len(over)} 行折后大于「单价 × 数量」（每人折扣比例不同，属正常业务，仅提示）",
                "0 行",
-               "; ".join(f"明细#{r['id']} {r['item_name']} 单价 {y(r['unit_price_cents'])} "
-                         f"返款 {y(r['refund_cents'])}" for r in over[:5]))
+               "; ".join(f"明细#{r['id']} {r['item_name']} 收费 {y(r['unit_price_cents'] * r['quantity'])} "
+                         f"折后 {y(r['final_amount_cents'])}" for r in over[:5]))
     else:
-        a.ok("⑧ 返款不超过收费单价", "逐行比较每份返款与收费单价", "0 行", "0 行")
+        a.ok("⑧ 折后未超过该项收费", "逐行比较折后与单价 × 数量", "0 行", "0 行")
 
     # ---------- 8. 按渠道汇总两条路径 ----------
     ch_head = dict(con.execute(

@@ -310,6 +310,52 @@ class SingleInstanceTests(unittest.TestCase):
         self.assertIsNotNone(single_instance.acquire())
         self.assertIsNotNone(single_instance.acquire())
 
+    def test_detail_reports_holder(self):
+        """被占用时要能说清是"谁"占着——不能只有一句"已经在运行"。"""
+        first = single_instance.acquire()
+        try:
+            lock, kind, reason = single_instance.acquire_detail()
+            self.assertIsNone(lock)
+            self.assertEqual(kind, "held")
+            self.assertIn(str(os.getpid()), reason)
+        finally:
+            first.unlock()
+
+    def test_detail_distinguishes_creation_failure(self):
+        """锁文件建不起来 ≠ 已有实例在跑。
+
+        以前两种情况都返回 None，界面一律提示"程序已经在运行"，前台去任务栏
+        永远找不到那个窗口。这里把"创建失败"单独标成 failed，好让界面说实话。
+        """
+        class _BrokenLock:
+            def __init__(self, _path):
+                pass
+
+            def setStaleLockTime(self, _ms):
+                pass
+
+            def tryLock(self, _wait):
+                return False
+
+            def error(self):
+                return "permission"
+
+        with mock.patch.object(single_instance, "QLockFile", _BrokenLock):
+            lock, kind, reason = single_instance.acquire_detail()
+        self.assertIsNone(lock)
+        self.assertEqual(kind, "failed")
+        self.assertIn("permission", reason)
+        self.assertIn("创建失败", reason)
+
+    def test_detail_degrades_when_directory_unusable(self):
+        """数据目录建不出来时退化启动，不能因此打不开软件。"""
+        blocked = Path(self.temp.name) / "not_a_dir"
+        blocked.write_text("x", encoding="utf-8")   # 用文件占住目录名，mkdir 必失败
+        lock, kind, reason = single_instance.acquire_detail(blocked / "app.lock")
+        self.assertIsNotNone(lock, "退化时仍要返回可用对象，否则程序打不开")
+        self.assertEqual(kind, "ok")
+        self.assertIn("数据目录不可用", reason)
+
 
 if __name__ == "__main__":
     unittest.main()

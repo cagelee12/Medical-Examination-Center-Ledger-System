@@ -24,8 +24,8 @@
                 <Text style={{ fontSize: 20, color: '#16283F', fontWeight: 'bold' }}>套餐能定自己的价</Text>
                 <Box style={{ height: 8 }} />
                 <Text style={{ fontSize: 17, color: '#46586E', lineHeight: 1.55 }}>
-                    新建或编辑套餐时，单价与每份返款已经按默认价填好，
-                    可以直接改成这个套餐的价，不影响价格页的默认价。
+                    新建或编辑套餐时，单价已经按默认价填好，可以改成这个套餐的价，
+                    不影响价格页的默认价；折后金额按每个人的折扣另填。
                 </Text>
 
                 <Box style={{ height: 18 }} />
@@ -58,7 +58,8 @@
             borderLeft: '3px solid #B98E4E',
         }}>
             <Text style={{ fontSize: 17, color: '#16283F', lineHeight: 1.55 }}>
-                登记页的套餐下拉可以直接打字找：输入「jkzt」也能找到「健康证套餐」，选中后点「套用」。
+                新建套餐时可以填「实收金额」（如健康证 80 元），套用后这一单就记 80。
+                登记页套餐下拉旁还有「检索套餐」框，输入 jkz 就只剩健康证。
             </Text>
         </Box>
     </Box>

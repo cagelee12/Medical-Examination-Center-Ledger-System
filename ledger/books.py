@@ -3,7 +3,7 @@
 
 三层校验，逐层收口
 ------------------
-1. 返款准确  明细行 final_amount_cents == refund_cents × quantity
+1. 明细合法  明细行 final_amount_cents 非负、为整数分（v1.12 起折后人工填写，不再派生）
 2. 单项准确  记录 total_cents == Σ 该记录明细的 final_amount_cents
 3. 汇总对得上 Σ records.total == Σ 明细 final == 统计页汇总 == Σ 按项目 == Σ 按月
 
@@ -88,7 +88,15 @@ def _where(clause, extra=""):
 
 
 def check_books(db, start="", end="", channel=""):
-    """按区间（可到某个月、某个渠道）做一次全量自检，返回 BookCheck。"""
+    """按区间做一次全量自检，返回 BookCheck。
+
+    【已不再被界面调用】v1.13 起「账目自检」改成按记账人对账（AuditByOperatorDialog），
+    只统计实收，不再弹这一串口径结论。本函数只被历史测试引用。
+
+    注意它的五条口径全部基于 final_amount_cents（折后），**完全不校验实收**——
+    想用"自检通过"证明金额没问题是不成立的。需要核对实收请用
+    `Database.list_records()['real_cents']` 或 `stats_charge_overview()`。
+    """
     result = BookCheck(start=start, end=end, channel=channel)
     clause, params = db._range_conditions(start, end, channel)
 
@@ -129,22 +137,23 @@ def check_books(db, start="", end="", channel=""):
                                            record_date=row["record_date"],
                                            channel=row["channel"], diff_cents=diff))
 
-        # 第 1 层：返款合计 vs 每份返款 × 数量
+        # 第 1 层：明细折后金额本身是否成立。
+        # v1.12 起「折后」由人工填写——它是给检查科室的诊断费/返款，按每个人的
+        # 折扣比例而定，软件不推导它，所以这里不再校验「= 每份返款 × 数量」，
+        # 只保证金额本身合法（不能为负）。
         for row in conn.execute(
-            "SELECT ri.id, ri.record_id, ri.item_name, ri.quantity, ri.refund_cents, "
-            "ri.final_amount_cents, r.record_date, r.channel "
+            "SELECT ri.id, ri.record_id, ri.item_name, ri.final_amount_cents, "
+            "r.record_date, r.channel "
             "FROM record_items ri JOIN records r ON r.id = ri.record_id "
-            f"{_where(clause, 'ri.final_amount_cents <> ri.refund_cents * ri.quantity')}",
+            f"{_where(clause, 'ri.final_amount_cents < 0')}",
             params):
-            expected = row["refund_cents"] * row["quantity"]
             result.findings.append(Finding(
                 "ITEM_FINAL", FAIL,
                 f"明细 #{row['id']}（{row['record_date']} {row['channel']} {row['item_name']}）"
-                f"每份返款 {row['refund_cents'] / 100:,.2f} × {row['quantity']} "
-                f"= {expected / 100:,.2f}，但记录为 {row['final_amount_cents'] / 100:,.2f}",
+                f"折后金额为负 {row['final_amount_cents'] / 100:,.2f}",
                 record_id=row["record_id"], item_id=row["id"],
                 record_date=row["record_date"], channel=row["channel"],
-                diff_cents=row["final_amount_cents"] - expected))
+                diff_cents=row["final_amount_cents"]))
 
         # 孤儿明细：记录已删但明细残留（外键未生效的历史库），会让明细虚多。
         # 孤儿行不带 record_date，没法按区间过滤——只有"全库"口径下这条检查才成立，

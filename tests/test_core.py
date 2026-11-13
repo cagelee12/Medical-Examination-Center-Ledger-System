@@ -229,7 +229,9 @@ class ExportTests(unittest.TestCase):
             self.assertEqual(wb.sheetnames, list(CHANNELS))
             ws = wb["单位刷卡"]
             self.assertEqual([ws.cell(1, c).value for c in range(1, 56)], list(TEMPLATE_HEADERS))
-            self.assertEqual(ws["D2"].value, 210)
+            # 「金额」= 收费合计（这个人交了多少钱）= 10000 + 2×5000 + 20000 = 40000 分
+            # 返款合计 210 元只出现在各项目「折后」列，不再写进「金额」列
+            self.assertEqual(ws["D2"].value, 400)
             self.assertEqual(ws["F2"].value, 100)
             self.assertEqual(ws["G2"].value, 80)
             self.assertEqual(ws["V2"].value, 200)
@@ -251,7 +253,9 @@ class ExportTests(unittest.TestCase):
             export_excel(db, path)
             wb = load_workbook(path)
             ws = wb["禾连"]
-            self.assertEqual(ws["D2"].value, 865.8)
+            # 26 个项目各 1 份、单价 100 元：金额列 = 2600 元收费合计，
+            # 返款合计 865.8 元只在各「折后」列
+            self.assertEqual(ws["D2"].value, 2600)
             for item in ITEM_SPECS:
                 original_col, second_col, mode = EXPORT_LAYOUT[item.code]
                 if second_col is None:
@@ -259,8 +263,8 @@ class ExportTests(unittest.TestCase):
                     self.assertEqual(ws.cell(2, original_col).value, 1, item.name)
                     continue
                 self.assertEqual(ws.cell(2, original_col).value, 100, item.name)
-                expected = 33.3 if mode == "refund" else 33.3
-                self.assertAlmostEqual(ws.cell(2, second_col).value, expected, msg=item.name)
+                # 数量 1 时「每份返款」与「返款合计」同值，两种模式结果一致
+                self.assertAlmostEqual(ws.cell(2, second_col).value, 33.3, msg=item.name)
 
     def test_custom_item_and_channel_export(self):
         with tempfile.TemporaryDirectory() as temp:

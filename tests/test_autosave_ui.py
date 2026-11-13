@@ -23,9 +23,10 @@ class AutosaveUiTests(unittest.TestCase):
             window.name_edit.setText("自动保存测试")
             window.unit_edit.setText("自动保存单位")
             window.item_combo.setCurrentIndex(window.item_combo.findData("doppler"))
+            # v1.12 起折后金额由人直接填，不再从价格表带出每份返款
+            window.final_spin.setValue(40.00)
             window.add_entry_line()
-            # 期望金额跟着价格表的默认返款走，价格调整时这条测试不需要改
-            expected = next(x for x in db.get_items() if x["code"] == "doppler")["refund_cents"]
+            expected = 4000
 
             window._autosave_timeout()
             self.assertEqual(window.current_record_id, 1)

@@ -38,7 +38,14 @@ CREATE TABLE IF NOT EXISTS records (
     channel TEXT NOT NULL,
     unit TEXT NOT NULL DEFAULT '',
     name TEXT NOT NULL,
+    -- total_cents：返款合计（每份返款 × 数量），五口径自检以它为准。
+    -- charge_cents：实收金额，病人这一单实际交了多少钱。为空表示按明细
+    -- （单价 × 数量）计算；套餐是打包价时两者可以不等，这是业务常态。
     total_cents INTEGER NOT NULL,
+    charge_cents INTEGER DEFAULT NULL,
+    -- 登记时套用的套餐名（没套套餐为空）。查询页的「单位」列在单位为空时显示它，
+    -- 前台常把套餐当单位用（散客只有"健康证""入职体检"这种说法）。
+    package_name TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
     created_by TEXT NOT NULL DEFAULT '',
@@ -61,7 +68,14 @@ CREATE TABLE IF NOT EXISTS record_items (
     quantity INTEGER NOT NULL,
     unit_price_cents INTEGER NOT NULL,
     refund_cents INTEGER NOT NULL DEFAULT 0,
-    final_amount_cents INTEGER NOT NULL
+    final_amount_cents INTEGER NOT NULL,
+    -- 这一行是不是"套用套餐时带出来的"。带出来的算在套餐打包价里，
+    -- 之后前台手工加的项目不计入套餐、要按单价另收：实收 = 套餐价 + Σ(非套餐行)。
+    from_package INTEGER NOT NULL DEFAULT 0,
+    -- 这一行实际收多少钱。NULL = 按「单价 × 数量」，有值就以它为准。
+    -- 为什么不直接用单价：不参与医保的检查，实际收费比医保定价低，
+    -- 单价是价格表（医保/标准价），实收是当场谈定的钱，两者不能绑定。
+    charge_cents INTEGER DEFAULT NULL
 );
 
 -- 一次导入 = 一个批次，用于来源追溯、差额核对与整批回滚
@@ -117,6 +131,8 @@ CREATE TABLE IF NOT EXISTS packages (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL UNIQUE,
     note TEXT NOT NULL DEFAULT '',
+    -- 实收金额：这个套餐打包卖多少钱（例如健康证 80 元）。为空表示不设打包价。
+    charge_cents INTEGER DEFAULT NULL,
     enabled INTEGER NOT NULL DEFAULT 1,
     sort_order INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL DEFAULT '',
@@ -125,7 +141,9 @@ CREATE TABLE IF NOT EXISTS packages (
 );
 
 -- 套餐明细：同一个项目允许出现多行（彩超按部位、化验按组套，价格各不相同）。
--- unit_price_cents / refund_cents 为 NULL 表示"跟随当前价格表"，非空表示该套餐专用价。
+-- unit_price_cents 为 NULL 表示"跟随当前价格表"，非空表示该套餐专用价。
+-- final_amount_cents：这个套餐里该项目的折后金额（给科室的诊断费），NULL 表示套用时留空待填。
+-- refund_cents：v1.12 起不再使用（每份返款概念取消），保留列只为兼容旧库。
 CREATE TABLE IF NOT EXISTS package_items (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     package_id INTEGER NOT NULL REFERENCES packages(id) ON DELETE CASCADE,
@@ -134,6 +152,7 @@ CREATE TABLE IF NOT EXISTS package_items (
     quantity INTEGER NOT NULL DEFAULT 1,
     unit_price_cents INTEGER DEFAULT NULL,
     refund_cents INTEGER DEFAULT NULL,
+    final_amount_cents INTEGER DEFAULT NULL,
     sort_order INTEGER NOT NULL DEFAULT 0
 );
 
@@ -156,8 +175,79 @@ def calculate_line_cents(unit_price_cents: int, quantity: int, discount_percent:
 
 
 def calculate_refund_cents(refund_cents: int, quantity: int) -> int:
-    """折后价（给科室的返款合计）= 每份返款金额 × 数量（部位/次数）。"""
+    """旧的派生口径：折后合计 = 每份返款 × 数量。
+
+    v1.12 起「折后」改为人工填写，这个函数只保留给历史数据换算与旧调用兼容。
+    """
     return int(refund_cents) * int(quantity)
+
+
+def line_final_cents(line) -> int:
+    """取一条明细的折后金额（给科室的诊断费/返款）。
+
+    v1.12 起由人直接填 `final_amount_cents`——每个人的折扣比例不同，软件算不出来。
+    为兼容旧调用（只给 refund_cents 的脚本与导入数据），缺 final 时仍按
+    「每份返款 × 数量」换算一次，结果与改动前一致。
+    """
+    final = line.get("final_amount_cents")
+    if final is not None:
+        return int(final)
+    return calculate_refund_cents(line.get("refund_cents", 0), line.get("quantity", 0))
+
+
+def line_charge_cents(line):
+    """一行的实收：填了就用填的，没填按「单价 × 数量」。
+
+    单价是价格表里的定价（医保/标准价），实收是实际收的钱。不参与医保的检查
+    实际收费更低，所以两者不能互相推导，必须分开存。
+    """
+    value = line.get("charge_cents")
+    if value is None:
+        return int(line.get("unit_price_cents") or 0) * int(line.get("quantity") or 0)
+    return int(value)
+
+
+def resolve_charge_cents(charge_cents, price_sum, outside_sum, has_package_line):
+    """一条账的实收（病人实际交的钱）——**全库唯一口径**。
+
+    参数都是数，不依赖行对象，所以查询页的 SQL、导出、统计、登记页可以共用同一套
+    判断，不会各算各的（口径一旦分叉，导出跟软件对不上，财务就会错账）：
+
+        charge_cents      记录上的打包价（NULL = 没套打包价）
+        price_sum         Σ 单价 × 数量（全部明细）
+        outside_sum       Σ 套餐外明细（from_package = 0）的单价 × 数量
+        has_package_line  是否存在 from_package = 1 的明细
+
+    三分支：
+      · 没有打包价            → 全部明细合计；
+      · 有打包价 + 有套餐行   → 打包价 + 套餐外项目（后来手工加的，该另收）；
+      · 有打包价、一行都没标   → 就是打包价（1.13.4 之前的历史账、直接写库的导入行），
+                                不能把明细再加一遍，否则老账凭空多钱。
+    """
+    if charge_cents is None:
+        return int(price_sum)
+    if not has_package_line:
+        return int(charge_cents)
+    return int(charge_cents) + int(outside_sum)
+
+
+def charge_from_lines(charge_cents, lines):
+    """同 resolve_charge_cents，直接吃明细行对象。
+
+    行里只需要 `unit_price_cents` / `quantity` / `from_package` 三个键，
+    所以数据库查出来的行、登记页的 entry_lines 都能直接传进来。
+    """
+    price_sum = 0
+    outside_sum = 0
+    has_package_line = False
+    for line in lines:
+        amount = line_charge_cents(line)
+        price_sum += amount
+        if line.get("from_package"):
+            has_package_line = True
+        else:
+            outside_sum += amount
+    return resolve_charge_cents(charge_cents, price_sum, outside_sum, has_package_line)
 
 
 USERNAME_PATTERN = re.compile(r"^[\u4e00-\u9fff]{2,10}$")
@@ -336,6 +426,38 @@ class Database:
             if "check_status" not in record_columns:
                 conn.execute("ALTER TABLE records ADD COLUMN check_status TEXT NOT NULL DEFAULT 'ok'")
                 conn.execute("CREATE INDEX IF NOT EXISTS idx_records_check ON records(check_status)")
+            # 实收金额：病人实际交的钱。老库补列后留空，导出口径退回"按明细分价合计"，
+            # 不猜测历史值（旧账本来就只记了返款）。
+            if "charge_cents" not in record_columns:
+                conn.execute("ALTER TABLE records ADD COLUMN charge_cents INTEGER DEFAULT NULL")
+            item_columns = {row[1] for row in conn.execute("PRAGMA table_info(record_items)")}
+            if "charge_cents" not in item_columns:
+                # 老数据的行实收就是「单价 × 数量」，留 NULL 即可，不用回填。
+                conn.execute("ALTER TABLE record_items ADD COLUMN charge_cents INTEGER DEFAULT NULL")
+            if "from_package" not in item_columns:
+                conn.execute(
+                    "ALTER TABLE record_items ADD COLUMN from_package INTEGER NOT NULL DEFAULT 0")
+                # 历史数据的明细全算"套餐内"：否则老账的实收会被算成
+                # 「套餐价 + 明细合计」，凭空多出一笔。只在加列这一次执行。
+                conn.execute(
+                    "UPDATE record_items SET from_package = 1 WHERE record_id IN "
+                    "(SELECT id FROM records WHERE charge_cents IS NOT NULL)")
+            if "package_name" not in record_columns:
+                conn.execute(
+                    "ALTER TABLE records ADD COLUMN package_name TEXT NOT NULL DEFAULT ''")
+            package_columns = {row["name"] for row in conn.execute("PRAGMA table_info(packages)")}
+            if "charge_cents" not in package_columns:
+                conn.execute("ALTER TABLE packages ADD COLUMN charge_cents INTEGER DEFAULT NULL")
+            # 套餐明细的「折后」：v1.12 起由人填，老库补列后留 NULL（套用时留空待填）。
+            pkg_line_columns = {
+                row["name"] for row in conn.execute("PRAGMA table_info(package_items)")}
+            if "final_amount_cents" not in pkg_line_columns:
+                conn.execute(
+                    "ALTER TABLE package_items ADD COLUMN final_amount_cents INTEGER DEFAULT NULL")
+                # 旧套餐的折后是按「每份返款 × 数量」算的，搬到新列，套用效果不变。
+                conn.execute(
+                    "UPDATE package_items SET final_amount_cents = refund_cents * quantity "
+                    "WHERE final_amount_cents IS NULL AND refund_cents IS NOT NULL")
             # 问题台账关联到具体记录：关完这条记录上的所有问题，记录才能转回 ok。
             # 老库没有这列，补列后留空——历史问题无法可靠反推记录，不做猜测性回填，
             # 由「待查核对」按记录维度人工确认（见 get_pending_records）。
@@ -589,12 +711,13 @@ class Database:
                 "name": line["current_name"] or line["item_name"] or line["item_code"],
                 "quantity": line["quantity"],
                 "unit_price_cents": line["unit_price_cents"],
-                "refund_cents": line["refund_cents"],
+                "final_amount_cents": line["final_amount_cents"],
             })
         return [{
             "id": row["id"],
             "name": row["name"],
             "note": row["note"],
+            "charge_cents": row["charge_cents"],
             "enabled": bool(row["enabled"]),
             "created_by": row["created_by"],
             "items": grouped.get(row["id"], []),
@@ -606,16 +729,23 @@ class Database:
                 return package
         raise ValueError("套餐不存在，可能已被删除。")
 
-    def save_package(self, name, items, note="", operator="", package_id=None):
-        """新建或整包更新。items: [{code, quantity, unit_price_cents, refund_cents}]
+    def save_package(self, name, items, note="", operator="", package_id=None, charge_cents=None):
+        """新建或整包更新。items: [{code, quantity, unit_price_cents, final_amount_cents}]
 
-        单价/返款传 None 表示跟随当前价格表；允许同一个项目出现多行（不同部位不同价）。
+        单价传 None 表示跟随当前价格表；折后（给科室的诊断费）传 None 表示套用时留空待填。
+        允许同一个项目出现多行（不同部位不同价）。
+        charge_cents 是这个套餐的打包实收金额（例如健康证 80 元），None 表示不设打包价，
+        套用到台账后按明细单价合计。它与明细单价合计不相等是允许的——手工台账里
+        收费总额和分项价格本来就常常对不上。
         """
         name = (name or "").strip()
         if not name:
             raise ValueError("套餐名称不能为空。")
         if len(name) > 40:
             raise ValueError("套餐名称不能超过 40 个字。")
+        if charge_cents is not None and int(charge_cents) < 0:
+            raise ValueError("实收金额不能为负数。")
+        charge = None if charge_cents is None else int(charge_cents)
         if not items:
             raise ValueError("套餐至少要包含一个项目。")
         now = datetime.now().isoformat(timespec="seconds")
@@ -635,35 +765,37 @@ class Database:
                 if not 1 <= quantity <= 999:
                     raise ValueError(f"「{item['name']}」的数量必须是 1 到 999 之间的整数。")
                 price = line.get("unit_price_cents")
-                refund = line.get("refund_cents")
+                final = line.get("final_amount_cents")
                 if price is not None and int(price) < 0:
                     raise ValueError(f"「{item['name']}」的单价不能为负数。")
-                if refund is not None and int(refund) < 0:
-                    raise ValueError(f"「{item['name']}」的每份返款不能为负数。")
+                if final is not None and int(final) < 0:
+                    raise ValueError(f"「{item['name']}」的折后金额不能为负数。")
                 cleaned.append((
                     code, item["name"], quantity,
                     None if price is None else int(price),
-                    None if refund is None else int(refund),
+                    None if final is None else int(final),
                     index,
                 ))
             if package_id is not None:
                 if not conn.execute("SELECT 1 FROM packages WHERE id=?", (package_id,)).fetchone():
                     raise ValueError("套餐不存在，可能已被删除。")
                 conn.execute(
-                    "UPDATE packages SET name=?, note=?, updated_at=? WHERE id=?",
-                    (name, note or "", now, package_id))
+                    "UPDATE packages SET name=?, note=?, charge_cents=?, updated_at=? WHERE id=?",
+                    (name, note or "", charge, now, package_id))
                 conn.execute("DELETE FROM package_items WHERE package_id=?", (package_id,))
             else:
                 cur = conn.execute(
-                    "INSERT INTO packages(name, note, enabled, sort_order, created_at, created_by, updated_at) "
-                    "VALUES (?, ?, 1, 0, ?, ?, ?)", (name, note or "", now, operator, now))
+                    "INSERT INTO packages(name, note, charge_cents, enabled, sort_order, created_at, "
+                    "created_by, updated_at) "
+                    "VALUES (?, ?, ?, 1, 0, ?, ?, ?)", (name, note or "", charge, now, operator, now))
                 package_id = cur.lastrowid
                 conn.execute("UPDATE packages SET sort_order=? WHERE id=?", (package_id, package_id))
             conn.executemany(
                 "INSERT INTO package_items(package_id, item_code, item_name, quantity, "
-                "unit_price_cents, refund_cents, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                [(package_id, code, item_name, quantity, price, refund, order)
-                 for code, item_name, quantity, price, refund, order in cleaned])
+                "unit_price_cents, refund_cents, final_amount_cents, sort_order) "
+                "VALUES (?, ?, ?, ?, ?, 0, ?, ?)",
+                [(package_id, code, item_name, quantity, price, final, order)
+                 for code, item_name, quantity, price, final, order in cleaned])
         return package_id
 
     def set_package_enabled(self, package_id, enabled):
@@ -764,14 +896,16 @@ class Database:
             raise ValueError("请至少添加一个体检项目。")
 
     @staticmethod
-    def _check_line(code, quantity, price, refund, index, item_name=""):
+    def _check_line(code, quantity, price, final, index, item_name=""):
         """写库前的金额闸门，规则来自 money_guard.validate_line（与导入共用一套）。
 
-        交互录入有人在场，可疑金额一律当场拒绝、给出可执行的原因，而不是静默
-        存成"待查"——前台看见"不能保存：每份返款 120.00 大于收费单价 80.00"
-        才知道要改哪个数。批量导入走 importer 自己的路径，那边是"入库 + pending"。
+        交互录入有人在场，不成立的金额一律当场拒绝、给出可执行的原因，而不是静默
+        存成"待查"——前台看见"不能保存：折后金额为负"才知道要改哪个数。
+        批量导入走 importer 自己的路径，那边是"入库 + pending"。
+
+        v1.12 起第 4 个参数是**折后金额**（人工填的诊断费/返款），不再是每份返款。
         """
-        issues, blocked = validate_line(quantity, price, refund, row_no=index,
+        issues, blocked = validate_line(quantity, price, final, row_no=index,
                                         label=item_name or code)
         if blocked:
             raise ValueError(issues[0].message)
@@ -780,7 +914,7 @@ class Database:
             raise ValueError("金额异常，未保存：" + "；".join(i.message for i in review))
 
     @staticmethod
-    def _insert_items(conn, record_id, items, created_by=""):
+    def _insert_items(conn, record_id, items, created_by="", charge_cents=None):
         total = 0
         signatures = set()
         for index, line in enumerate(items, start=1):
@@ -791,41 +925,62 @@ class Database:
             item_name = item_row["name"]
             quantity = int(line["quantity"])
             price = int(line.get("unit_price_cents", 0))
-            refund = int(line.get("refund_cents", 0))
+            refund = int(line.get("refund_cents") or 0)
+            final = line_final_cents(line)
             # 同一项目允许出现多行（彩超按部位、化验按组套，单价各不相同），
-            # 只拦"代码+数量+单价+返款"完全一样的重复行，那才是误点两次。
-            signature = (code, quantity, price, refund)
+            # 只拦"代码+数量+单价+折后"完全一样的重复行，那才是误点两次。
+            signature = (code, quantity, price, final)
             if signature in signatures:
                 raise ValueError(f"「{item_name}」已按相同数量和价格添加过，请直接修改数量。")
             signatures.add(signature)
-            Database._check_line(code, quantity, price, refund, index, item_name)
-            final = calculate_refund_cents(refund, quantity)
+            Database._check_line(code, quantity, price, final, index, item_name)
             total += final
             conn.execute(
                 "INSERT INTO record_items(record_id, item_code, item_name, quantity, unit_price_cents, "
-                "refund_cents, final_amount_cents, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                "refund_cents, final_amount_cents, created_by, from_package, charge_cents) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (record_id, code, item_name, quantity, price, refund, final,
-                 line.get("created_by") or created_by),
+                 line.get("created_by") or created_by,
+                 Database._line_from_package(line, charge_cents),
+                 None if line.get("charge_cents") is None else int(line["charge_cents"])),
             )
         return total
+
+    @staticmethod
+    def _line_from_package(line, charge_cents):
+        """这一行算不算在打包价里。
+
+        调用方显式给了 `from_package` 就照它；没给而这一单带打包价时，按
+        "这批明细就是打包价覆盖的那些"处理（导入、脚本、旧调用都走这条）。
+        不这么兜底，打包价记录里未标来源的明细会在以后追加项目时把钱加丢：
+        实收一直停在打包价，新加的项目一分不收。
+        """
+        if "from_package" in line:
+            return 1 if line.get("from_package") else 0
+        return 1 if charge_cents is not None else 0
 
     @staticmethod
     def _ensure_channel_exists(conn, channel):
         if not conn.execute("SELECT 1 FROM channels WHERE name=?", (channel,)).fetchone():
             raise ValueError("请选择有效的台账类型。")
 
-    def create_record(self, record_date, channel, unit, name, items, operator=""):
+    def create_record(self, record_date, channel, unit, name, items, operator="",
+                      charge_cents=None, package_name=""):
         self._validate_record(record_date, channel, name, items)
         now = datetime.now().isoformat(timespec="seconds")
+        charge = None if charge_cents is None else int(charge_cents)
         with self.session() as conn:
             self._ensure_channel_exists(conn, channel)
             cur = conn.execute(
-                "INSERT INTO records(record_date, channel, unit, name, total_cents, created_at, updated_at, "
-                "created_by, updated_by) VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?)",
-                (record_date, channel, unit.strip(), name.strip(), now, now, operator, operator),
+                "INSERT INTO records(record_date, channel, unit, name, total_cents, charge_cents, "
+                "package_name, created_at, updated_at, "
+                "created_by, updated_by) VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?)",
+                (record_date, channel, unit.strip(), name.strip(), charge,
+                 (package_name or "").strip(), now, now, operator, operator),
             )
             record_id = cur.lastrowid
-            total = self._insert_items(conn, record_id, items, created_by=operator)
+            total = self._insert_items(conn, record_id, items, created_by=operator,
+                                       charge_cents=charge)
             conn.execute("UPDATE records SET total_cents=? WHERE id=?", (total, record_id))
         return record_id
 
@@ -879,7 +1034,8 @@ class Database:
             existing = {
                 row["id"]: dict(row) for row in conn.execute(
                     "SELECT id, item_code, item_name, quantity, unit_price_cents, "
-                    "refund_cents, created_by FROM record_items WHERE record_id=?",
+                    "refund_cents, final_amount_cents, created_by "
+                    "FROM record_items WHERE record_id=?",
                     (record_id,),
                 )
             }
@@ -907,24 +1063,32 @@ class Database:
                     raise ValueError(f"未知项目：{line['code']}")
                 quantity = int(line["quantity"])
                 price = int(line.get("unit_price_cents", 0))
-                refund = int(line.get("refund_cents", 0))
-                Database._check_line(line["code"], quantity, price, refund,
+                refund = int(line.get("refund_cents") or 0)
+                final = line_final_cents(line)
+                Database._check_line(line["code"], quantity, price, final,
                                      line.get("id", 0), item_row["name"])
-                final = calculate_refund_cents(refund, quantity)
+                # charge_cents / from_package 用 COALESCE：调用方没传就保留原值
+                # （导入、旧测试不传这两项），传了才覆盖。
+                charge_value = line.get("charge_cents")
+                charge_value = None if charge_value is None else int(charge_value)
+                flag_value = (None if line.get("from_package") is None
+                              else 1 if line.get("from_package") else 0)
                 conn.execute(
                     "UPDATE record_items SET item_code=?, item_name=?, quantity=?, unit_price_cents=?, "
-                    "refund_cents=?, final_amount_cents=? WHERE id=?",
-                    (line["code"], item_row["name"], quantity, price, refund, final, line["id"]),
+                    "refund_cents=?, final_amount_cents=?, charge_cents=COALESCE(?, charge_cents), "
+                    "from_package=COALESCE(?, from_package) WHERE id=?",
+                    (line["code"], item_row["name"], quantity, price, refund, final,
+                     charge_value, flag_value, line["id"]),
                 )
                 existing[line["id"]]["item_code"] = line["code"]
             # 3. 追加新行：同一项目允许不同价多行，只拦"数量和价格都一模一样"的重复追加
             for line in new_items:
                 signature = (line["code"], int(line["quantity"]),
                              int(line.get("unit_price_cents", 0)),
-                             int(line.get("refund_cents", 0)))
+                             line_final_cents(line))
                 for row in existing.values():
                     key = (row["item_code"], row["quantity"],
-                           row["unit_price_cents"], row["refund_cents"])
+                           row["unit_price_cents"], row["final_amount_cents"])
                     if key == signature:
                         owner = (row["created_by"] or "原记账人").strip() or "原记账人"
                         raise ValueError(
@@ -995,7 +1159,8 @@ class Database:
         return True, ""
 
     def update_record(self, record_id, record_date, channel, unit, name, items,
-                      operator="", actor=None, deleted_ids=None):
+                      operator="", actor=None, deleted_ids=None, charge_cents=None,
+                      package_name=""):
         """修改一条台账。默认按明细行 id 增量写入。
 
         为什么不再「先 DELETE 全表再重插」：所有者重存一次会把别人刚追加的行
@@ -1019,21 +1184,26 @@ class Database:
             self._assert_editable(conn, record_id, actor)
             if not incremental:
                 conn.execute("DELETE FROM record_items WHERE record_id=?", (record_id,))
-                total = self._insert_items(conn, record_id, items, created_by=operator)
+                total = self._insert_items(conn, record_id, items, created_by=operator,
+                                           charge_cents=charge_cents)
             else:
                 total = self._update_items_incremental(
                     conn, record_id, items, deleted_ids or [], operator, actor)
             conn.execute(
-                "UPDATE records SET record_date=?, channel=?, unit=?, name=?, total_cents=?, updated_at=?, "
+                "UPDATE records SET record_date=?, channel=?, unit=?, name=?, total_cents=?, "
+                "charge_cents=?, package_name=?, updated_at=?, "
                 "updated_by=? WHERE id=?",
-                (record_date, channel, unit.strip(), name.strip(), total, now, operator, record_id),
+                (record_date, channel, unit.strip(), name.strip(), total,
+                 None if charge_cents is None else int(charge_cents),
+                 (package_name or "").strip(), now, operator, record_id),
             )
             self._refresh_check_status(conn, record_id)
 
     def _update_items_incremental(self, conn, record_id, items, deleted_ids, operator, actor):
         existing = {
             row["id"]: dict(row) for row in conn.execute(
-                "SELECT id, item_code, item_name, quantity, unit_price_cents, refund_cents, created_by "
+                "SELECT id, item_code, item_name, quantity, unit_price_cents, refund_cents, "
+                "final_amount_cents, created_by, from_package "
                 "FROM record_items WHERE record_id=?", (record_id,))
         }
         signatures = set()
@@ -1044,41 +1214,68 @@ class Database:
                 raise ValueError(f"未知项目：{code}")
             quantity = int(line["quantity"])
             price = int(line.get("unit_price_cents", 0))
-            refund = int(line.get("refund_cents", 0))
-            signature = (code, quantity, price, refund)
+            refund = int(line.get("refund_cents") or 0)
+            final = line_final_cents(line)
+            signature = (code, quantity, price, final)
             if signature in signatures:
                 raise ValueError(f"「{item_row['name']}」已按相同数量和价格添加过，请直接修改数量。")
             signatures.add(signature)
-            Database._check_line(code, quantity, price, refund, index, item_row["name"])
-            final = calculate_refund_cents(refund, quantity)
+            Database._check_line(code, quantity, price, final, index, item_row["name"])
             line_id = line.get("id")
             row = existing.get(line_id) if line_id else None
             if row is None:
+                if line_id:
+                    # 这一行说自己来自某条明细，但那条明细不在本记录里——
+                    # 典型来源：界面残留了已删除记录（或其它记录）的明细行。
+                    # 以前这里会当成新行插进去，于是"重新登记的人带出了旧项目"。
+                    # 宁可报错让用户重加，也不要把别的账悄悄搬进来。
+                    raise ValueError(
+                        f"「{item_row['name']}」这一行的来源对不上（可能来自已删除或其它台账），"
+                        "已拒绝保存。请点「移除选中行」删掉它，再重新添加。")
                 cur = conn.execute(
                     "INSERT INTO record_items(record_id, item_code, item_name, quantity, "
-                    "unit_price_cents, refund_cents, final_amount_cents, created_by) "
-                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                    "unit_price_cents, refund_cents, final_amount_cents, created_by, from_package, "
+                    "charge_cents) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     (record_id, code, item_row["name"], quantity, price, refund, final,
-                     line.get("created_by") or operator),
+                     line.get("created_by") or operator,
+                     # 编辑已有台账时新加的行一律算"套餐外"（按单价另收）：
+                     # 套餐行是套用套餐时带进来的，事后手工加的不该被打包价吞掉。
+                     1 if line.get("from_package") else 0,
+                     None if line.get("charge_cents") is None else int(line["charge_cents"])),
                 )
                 existing[cur.lastrowid] = {
                     "id": cur.lastrowid, "item_code": code, "item_name": item_row["name"],
                     "quantity": quantity, "unit_price_cents": price,
-                    "refund_cents": refund, "created_by": line.get("created_by") or operator,
+                    "refund_cents": refund, "final_amount_cents": final,
+                    "created_by": line.get("created_by") or operator,
+                    "from_package": 1 if line.get("from_package") else 0,
+                    "charge_cents": None if line.get("charge_cents") is None
+                    else int(line["charge_cents"]),
                 }
                 continue
+            # 来源标记：调用方给了就按它改，没给就保留库里的值（None → COALESCE 不覆盖）。
+            # 少了这一步，"把某个项目改成套餐内/套餐外"这种只动标记的修改会静默丢失。
+            flag = line.get("from_package")
+            flag_value = None if flag is None else (1 if flag else 0)
             # 内容一字未改就不写库：普通用户打开他人台账时，界面会把别人的行原样
             # 一起提交，没必要产生无意义的 UPDATE。
+            charge_value = line.get("charge_cents")
+            charge_value = None if charge_value is None else int(charge_value)
             if (row["item_code"] == code and row["quantity"] == quantity
-                    and row["unit_price_cents"] == price and row["refund_cents"] == refund):
+                    and row["unit_price_cents"] == price
+                    and row["final_amount_cents"] == final
+                    and (charge_value is None or charge_value == row.get("charge_cents"))
+                    and (flag_value is None or bool(flag_value) == bool(row.get("from_package")))):
                 continue
             # 行级归属按原值保留：记录所有者整理自己这单账时，可以调整他人追加的
             # 数量，但那行仍算他名下——改内容不等于抢归属（沿用 v1.5 的口径）。
             # 谁能进这条路径已由 _assert_editable 在记录级卡过（本人或管理员）。
             conn.execute(
                 "UPDATE record_items SET item_code=?, item_name=?, quantity=?, unit_price_cents=?, "
-                "refund_cents=?, final_amount_cents=? WHERE id=?",
-                (code, item_row["name"], quantity, price, refund, final, line_id),
+                "refund_cents=?, final_amount_cents=?, from_package=COALESCE(?, from_package), "
+                "charge_cents=COALESCE(?, charge_cents) WHERE id=?",
+                (code, item_row["name"], quantity, price, refund, final, flag_value,
+                 charge_value, line_id),
             )
         for line_id in deleted_ids:
             if existing.get(line_id) is None:
@@ -1109,6 +1306,10 @@ class Database:
     def delete_record(self, record_id, actor=None):
         with self.session() as conn:
             self._assert_editable(conn, record_id, actor)
+            # 先显式删明细再删主表：外键 ON 时 CASCADE 也会做这件事，
+            # 但 PRAGMA foreign_keys 是**连接级**开关，任何没走 connect() 的连接
+            # （外部工具、旧代码）删主表都会留下孤儿明细。多写一句，不靠运气。
+            conn.execute("DELETE FROM record_items WHERE record_id=?", (record_id,))
             conn.execute("DELETE FROM records WHERE id=?", (record_id,))
 
     # ---------- 导入批次与问题台账 ----------
@@ -1273,8 +1474,11 @@ class Database:
         """
         sql = [
             "SELECT r.id AS rid, r.record_date, r.channel, r.unit, r.name, r.total_cents,",
+            "r.charge_cents,",
             "ri.id AS line_id, ri.item_code, ri.item_name, ri.quantity, ri.unit_price_cents,",
-            "ri.refund_cents, ri.final_amount_cents",
+            # 必须起别名：records 表也有 charge_cents（打包价），列名撞了会取到记录级的数
+            "ri.refund_cents, ri.final_amount_cents, ri.from_package,",
+            "ri.charge_cents AS line_charge_cents",
             "FROM records r JOIN record_items ri ON ri.record_id = r.id",
         ]
         conditions, params = [], []
@@ -1307,6 +1511,7 @@ class Database:
                         "unit": row["unit"],
                         "name": row["name"],
                         "total_cents": row["total_cents"],
+                        "charge_cents": row["charge_cents"],   # 记录级打包价，不是行实收
                         "items": [],
                     }
                     order.append(rid)
@@ -1319,19 +1524,50 @@ class Database:
                     "unit_price_cents": row["unit_price_cents"],
                     "refund_cents": row["refund_cents"],
                     "final_amount_cents": row["final_amount_cents"],
+                    # 导出「金额」列要区分套餐内/套餐外，漏了这个字段会把套餐价重复加一遍
+                    "from_package": row["from_package"],
+                    # 行实收：不填按单价 × 数量，填了照它（不走医保的项目会更低）
+                    "charge_cents": row["line_charge_cents"],
                 })
-        return [grouped[rid] for rid in order]
+        records = [grouped[rid] for rid in order]
+        # 实收在这里一次算准，导出直接照抄，不再自己写一遍判断
+        for record in records:
+            record["real_cents"] = charge_from_lines(record["charge_cents"], record["items"])
+        return records
 
     def list_records(self, keyword="", channel="", start_date="", end_date=""):
+        """记录列表。
+
+        排序固定为「日期从远到近、同日按 id 升序」：前台要按时间顺序对账，
+        查询页的编号就是按这个顺序 1、2、3 编下去的；改倒序编号会跟着乱。
+
+        `real_cents` 是这一单的实收，由 `resolve_charge_cents` 统一算，
+        查询页、账目自检、统计页、导出用的都是它（或同一个函数）。
+        """
         sql = [
-            "SELECT r.*, COUNT(ri.id) AS item_count FROM records r",
+            "SELECT r.*, COUNT(ri.id) AS item_count,",
+            # 三个原料：明细总额、套餐外金额、有没有套餐行。
+            # 真正的实收判断在 resolve_charge_cents 里，SQL 只负责把数取出来，
+            # 这样"界面/导出/统计各写一遍 CASE、慢慢长出分歧"的坑被堵死。
+            # 行金额取「行实收」优先：不参与医保的项目实际收费低于定价，
+            # 所以不能拿单价 × 数量代替。
+            "COALESCE((SELECT SUM(COALESCE(ri3.charge_cents,"
+            "                          ri3.unit_price_cents * ri3.quantity))",
+            "          FROM record_items ri3 WHERE ri3.record_id = r.id), 0) AS price_sum,",
+            "COALESCE((SELECT SUM(COALESCE(ri2.charge_cents,"
+            "                          ri2.unit_price_cents * ri2.quantity))",
+            "          FROM record_items ri2 WHERE ri2.record_id = r.id",
+            "          AND ri2.from_package = 0), 0) AS outside_sum,",
+            "EXISTS(SELECT 1 FROM record_items ri4 WHERE ri4.record_id = r.id",
+            "       AND ri4.from_package = 1) AS has_package_line",
+            "FROM records r",
             "LEFT JOIN record_items ri ON ri.record_id=r.id",
         ]
         conditions, params = [], []
         if keyword.strip():
-            conditions.append("(r.unit LIKE ? OR r.name LIKE ?)")
+            conditions.append("(r.unit LIKE ? OR r.name LIKE ? OR r.package_name LIKE ?)")
             term = f"%{keyword.strip()}%"
-            params.extend((term, term))
+            params.extend((term, term, term))
         if channel:
             conditions.append("r.channel=?")
             params.append(channel)
@@ -1343,10 +1579,14 @@ class Database:
             params.append(end_date)
         if conditions:
             sql.append("WHERE " + " AND ".join(conditions))
-        sql.append("GROUP BY r.id ORDER BY r.record_date DESC, r.id DESC")
+        sql.append("GROUP BY r.id ORDER BY r.record_date ASC, r.id ASC")
         with self.session() as conn:
-            rows = conn.execute(" ".join(sql), params).fetchall()
-        return [dict(row) for row in rows]
+            rows = [dict(row) for row in conn.execute(" ".join(sql), params)]
+        for record in rows:
+            record["real_cents"] = resolve_charge_cents(
+                record["charge_cents"], record["price_sum"],
+                record["outside_sum"], bool(record["has_package_line"]))
+        return rows
 
     def get_unit_candidates(self, limit=500):
         """历史录入过的单位名，按出现次数降序，供输入框自动补全。
@@ -1442,6 +1682,125 @@ class Database:
             row = conn.execute(sql, params).fetchone()
         return dict(row) if row else {"record_count": 0, "total_quantity": 0,
                                       "total_price_cents": 0, "total_refund_cents": 0}
+
+    def stats_charge_overview(self, start_date="", end_date="", channel=""):
+        """统计页三张表的数据，金额一律按「实收」口径。
+
+        实收是**记录级**金额：套了带打包价的套餐就取套餐实收，否则是 Σ(单价 × 数量)。
+        要落到单个项目上只能分摊——按项目标价占该记录标价合计的比例切分，
+        分位余数补给该记录的最后一行。这样
+
+            Σ 项目实收 == Σ 记录实收 == 总计实收
+
+        三张表不会互相打架；这条恒等式就是"统计页数据一致"的定义。
+
+        返回：
+            {
+              "items":  [{item_code, item_name, record_count, total_quantity,
+                          charge_cents, final_cents}],
+              "months": [{month, record_count, total_quantity, charge_cents, final_cents}],
+              "totals": {record_count, total_quantity, charge_cents, final_cents},
+              "lines":  [{line_id, record_id, record_date, channel, unit, person_name,
+                          item_code, item_name, quantity, unit_price_cents,
+                          charge_cents, final_cents}],
+            }
+        """
+        clause, params = self._range_conditions(start_date, end_date, channel)
+        with self.session() as conn:
+            records = [dict(r) for r in conn.execute(
+                "SELECT r.id, r.record_date, r.charge_cents FROM records r "
+                f"{clause} ORDER BY r.record_date, r.id", params)]
+            lines = [dict(r) for r in conn.execute(
+                "SELECT ri.id AS line_id, ri.record_id, ri.item_code, ri.item_name, "
+                "ri.quantity, ri.unit_price_cents, ri.final_amount_cents, ri.from_package, "
+                "ri.charge_cents, "
+                "r.record_date, r.channel, r.unit, r.name AS person_name "
+                "FROM record_items ri JOIN records r ON r.id = ri.record_id "
+                f"{clause} ORDER BY r.record_date, r.id, ri.id", params)]
+
+        by_record = {}
+        for line in lines:
+            by_record.setdefault(line["record_id"], []).append(line)
+
+        for record in records:
+            group = by_record.get(record["id"], [])
+            has_package_price = record["charge_cents"] is not None
+            package_price = int(record["charge_cents"]) if has_package_price else 0
+            in_package = [x for x in group if x.get("from_package")]
+            outside = [x for x in group if not x.get("from_package")]
+            # 实收先按唯一口径算准（和历史账分支一致），再往下分摊到项目行
+            record["charge_cents"] = resolve_charge_cents(
+                record["charge_cents"],
+                sum(line_charge_cents(x) for x in group),
+                sum(line_charge_cents(x) for x in outside),
+                bool(in_package))
+            if has_package_price and not in_package:
+                # 历史账：有打包价但明细没标来源，整条按打包价看，明细只用来分摊
+                in_package = list(group)
+                outside = []
+            # 套餐外的行按自己的标价另收，不参与打包价分摊——
+            # 这样「套餐 80 + 加一项化验 113」里，化验那行就实打实是 113。
+            # 注意：分摊结果写进 share_cents，绝不能覆盖 charge_cents ——
+            # 后者是这一行自己填的实收（单价是医保定价，实收可能更低）。
+            for line in outside:
+                line["share_cents"] = line_charge_cents(line)
+            if not in_package:
+                continue
+            package_sum = sum(x["unit_price_cents"] * x["quantity"] for x in in_package)
+            if package_sum > 0:
+                allocated = 0
+                for line in in_package[:-1]:
+                    share = package_price * line["unit_price_cents"] * line["quantity"] // package_sum
+                    line["share_cents"] = share
+                    allocated += share
+                in_package[-1]["share_cents"] = package_price - allocated
+            else:
+                # 套餐里的项目标价都是 0（例如普检）：平均分，余数给最后一行
+                base = package_price // len(in_package)
+                for line in in_package[:-1]:
+                    line["share_cents"] = base
+                in_package[-1]["share_cents"] = package_price - base * (len(in_package) - 1)
+
+        items, months = {}, {}
+        totals = {"record_count": 0, "total_quantity": 0, "charge_cents": 0, "final_cents": 0}
+        for record in records:
+            group = by_record.get(record["id"], [])
+            charge = record["charge_cents"]
+            final = sum(x["final_amount_cents"] for x in group)
+            quantity = sum(x["quantity"] for x in group)
+            totals["record_count"] += 1
+            totals["total_quantity"] += quantity
+            totals["charge_cents"] += charge
+            totals["final_cents"] += final
+
+            month = record["record_date"][:7]
+            bucket = months.setdefault(month, {
+                "month": month, "record_count": 0, "total_quantity": 0,
+                "charge_cents": 0, "final_cents": 0})
+            bucket["record_count"] += 1
+            bucket["total_quantity"] += quantity
+            bucket["charge_cents"] += charge
+            bucket["final_cents"] += final
+
+            for line in group:
+                key = line["item_code"]
+                item = items.setdefault(key, {
+                    "item_code": key, "item_name": line["item_name"],
+                    "record_count": 0, "total_quantity": 0,
+                    "charge_cents": 0, "final_cents": 0})
+                item["record_count"] += 1          # 明细行数（同项目多行各算一行）
+                item["total_quantity"] += line["quantity"]
+                item["charge_cents"] += line["share_cents"]
+                item["final_cents"] += line["final_amount_cents"]
+
+        # 同一项目可能改过名：以出现次数最多的名字为准
+        return {
+            "items": sorted(items.values(), key=lambda x: (-x["charge_cents"], x["item_name"])),
+            "months": [months[k] for k in sorted(months)],
+            "totals": totals,
+            "lines": sorted(lines, key=lambda x: (x["record_date"], x["record_id"], x["line_id"]),
+                            reverse=True),
+        }
 
     def backup(self, destination):
         destination = Path(destination)

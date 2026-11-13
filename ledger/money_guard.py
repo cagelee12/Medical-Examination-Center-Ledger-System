@@ -38,10 +38,11 @@ FAIL = "FAIL"
 # ---- 字段分类表（对外公开，导入报告、界面提示、导出说明共用同一份口径）----
 FIELD_CLASS = {
     # 金额类：参与任何金额运算，不得跳过
-    "quantity": ("MONEY", "数量", "与单价/每份返款相乘"),
+    "quantity": ("MONEY", "数量", "与单价相乘得应收"),
     "unit_price_cents": ("MONEY", "收费单价", "应收口径"),
-    "refund_cents": ("MONEY", "每份返款", "与数量相乘得返款合计"),
-    "final_amount_cents": ("MONEY", "返款合计", "折后金额，参与记录合计"),
+    # v1.12 起「每份返款」不再参与任何计算：折后金额由人直接填。
+    "refund_cents": ("DIMENSION", "每份返款（已废弃）", "v1.12 起由折后金额取代，不再计算"),
+    "final_amount_cents": ("MONEY", "折后金额", "人工填写的诊断费/返款，直接进记录合计"),
     "total_cents": ("MONEY", "记录合计", "参与报表汇总"),
     # 非金额类：不参与金额运算，允许跳过并标记
     "name": ("DIMENSION", "姓名", "归因维度，留空可补录"),
@@ -89,9 +90,14 @@ RULES = {
     "NEG_AMOUNT": Rule("NEG_AMOUNT", REVIEW, "金额为负数",
                        "可能是退款冲销，也可能是录入错误；两种情况对汇总的影响相反。",
                        "确认是冲销就保留，是笔误就改源表后重导；未确认前挂待查。"),
-    "REFUND_GT_PRICE": Rule("REFUND_GT_PRICE", REVIEW, "返款大于收费",
-                            "返款合计大于收费单价，通常是单价漏填或金额填到了错误的列。",
-                            "核对收费单价与返款两个数，确认哪个是笔误。"),
+    "FINAL_GT_PRICE": Rule("FINAL_GT_PRICE", INFO, "折后大于原价",
+                           "折后是给科室的诊断费，通常小于原价。大于原价多见于两列填反，"
+                           "但也可能是特殊约定；软件只留痕，不挂待查。",
+                           "核对这一行的原价与折后两列是否填反。"),
+    # 【已废弃】v1.12 取消「每份返款」字段，本规则无数据来源。
+    "REFUND_GT_PRICE": Rule("REFUND_GT_PRICE", REVIEW, "返款大于收费（已废弃）",
+                            "【已废弃】v1.12 起没有「每份返款」，本规则不参与计算。",
+                            "无需处理。"),
     "AMOUNT_MISSING": Rule("AMOUNT_MISSING", REVIEW, "金额缺失",
                            "该项目有名称但金额列为空，缺少金额就无法计入汇总。",
                            "补金额后重导；不要用邻行或上月单价推算。"),
@@ -104,9 +110,12 @@ RULES = {
     "PRICE_MISSING": Rule("PRICE_MISSING", INFO, "有金额无单价",
                           "只记了返款金额没记收费单价，返款仍可入账，收费口径不完整。",
                           "如需收费口径，补录单价。"),
-    "FINAL_MISMATCH": Rule("FINAL_MISMATCH", REVIEW, "返款合计与单价不符",
-                           "返款合计 ≠ 每份返款 × 数量，说明这条明细的金额被单独改过或写错。",
-                           "按每份返款 × 数量重算；若确需特殊折让，改每份返款而不是改合计。"),
+    # 【已废弃】v1.12 起「折后」改为人工直接填写，不再派生自「每份返款 × 数量」，
+    # 这条规则与 check_final_consistency 都不参与任何计算，只保留测试引用。
+    # 不要接回 validate_line / 导入链路：会把"每人折扣不同"的正当数据判成错误。
+    "FINAL_MISMATCH": Rule("FINAL_MISMATCH", REVIEW, "返款合计与单价不符（已废弃）",
+                           "【已废弃】v1.12 起折后为人工填写，不再由每份返款推导。",
+                           "无需处理。这条规则不参与计算。"),
     "SUBCENT": Rule("SUBCENT", INFO, "分位以下零头",
                     "金额多于两位小数，已按四舍五入到分，漂移单独累计。",
                     "无需处理，漂移在批次报告中列明。"),
@@ -206,16 +215,24 @@ def check_amount(price_cents, final_cents, raw_price, raw_final, row_no=0, label
                             price_cents, {}))
     if (final_cents is not None and price_cents is not None
             and price_cents > 0 and final_cents > price_cents):
-        issues.append(Issue("REFUND_GT_PRICE", row_no,
-                            f"{tag}返款 {final_cents / 100:.2f} 大于收费 {price_cents / 100:.2f}",
+        # v1.12 起折后是给科室的诊断费，按每个人的折扣比例而定。折后大于原价
+        # 多半是把两列填反了，但软件不替人下结论——只记一条 INFO，不挂待查。
+        issues.append(Issue("FINAL_GT_PRICE", row_no,
+                            f"{tag}折后 {final_cents / 100:.2f} 大于原价 {price_cents / 100:.2f}",
                             final_cents - price_cents, {}))
     if final_cents is not None and final_cents > 0 and not price_cents:
-        issues.append(Issue("PRICE_MISSING", row_no, f"{tag}有金额无单价", final_cents, {}))
+        issues.append(Issue("PRICE_MISSING", row_no, f"{tag}有折后金额无单价", final_cents, {}))
     return issues
 
 
 def check_final_consistency(quantity, refund_cents, final_cents, row_no=0, label=""):
-    """库内/界面口径校验：返款合计是否等于「每份返款 × 数量」。"""
+    """【已废弃，v1.12 起不参与任何计算】返款合计 vs 每份返款 × 数量。
+
+    折后金额现在是人工按每个人的折扣比例填写的，软件算不出来，也不能拿它
+    反推单价。**不要把这个函数接回 validate_line / 保存 / 导入链路**——
+    它会把"同一项目两个人折扣不同"的正当数据判成 FINAL_MISMATCH。
+    保留仅为兼容历史测试；新代码请用 database.line_charge_cents / charge_from_lines。
+    """
     if None in (quantity, refund_cents, final_cents):
         return []
     expected = int(refund_cents) * int(quantity)
@@ -270,12 +287,16 @@ def money_chain(quantity, unit_price_cents, refund_cents):
     return int(unit_price_cents or 0) * quantity, int(refund_cents or 0) * quantity
 
 
-def validate_line(quantity, unit_price_cents, refund_cents, row_no=0, label=""):
-    """单条明细的金额链校验：界面录入、数据库写入、批量导入共用这一套规则。
+def validate_line(quantity, unit_price_cents, final_cents, row_no=0, label=""):
+    """单条明细的金额校验：界面录入、数据库写入、批量导入共用这一套规则。
+
+    v1.12 起「折后」由人工直接填写——它是给检查科室的诊断费/返款，按每个人的
+    折扣比例而定，软件算不出来，也不能拿它去反推单价。所以这里只校验三个数
+    本身是否成立，不再校验「折后 = 每份返款 × 数量」这类派生关系。
 
     与 check_amount 的分工：check_amount 面对的是 Excel 单元格原始值（可能缺列、
     可能是文本、可能是"折扣"语义），负责把脏输入翻译成问题码；validate_line 面对
-    的是已经解析成"分"的三个数，是写库前的最后一道闸。
+    的是已经解析成"分"的数值，是写库前的最后一道闸。
 
     返回 (issues, blocked)：
       blocked=True  行本身不成立（数量非正），任何路径都不该写库；
@@ -284,7 +305,7 @@ def validate_line(quantity, unit_price_cents, refund_cents, row_no=0, label=""):
     tag = f"{label}：" if label else ""
     quantity = int(quantity or 0)
     price = int(unit_price_cents or 0)
-    refund = int(refund_cents or 0)
+    final = int(final_cents or 0)
     if quantity <= 0:
         return [Issue("QUANTITY_INVALID", row_no,
                       f"{tag}数量必须大于 0，当前为 {quantity}", 0, {})], True
@@ -292,16 +313,9 @@ def validate_line(quantity, unit_price_cents, refund_cents, row_no=0, label=""):
     if price < 0:
         issues.append(Issue("NEG_AMOUNT", row_no,
                             f"{tag}收费单价为负 {price / 100:.2f}", price, {}))
-    if refund < 0:
+    if final < 0:
         issues.append(Issue("NEG_AMOUNT", row_no,
-                            f"{tag}每份返款为负 {refund / 100:.2f}", refund, {}))
-    if price > 0 and refund > price:
-        issues.append(Issue("REFUND_GT_PRICE", row_no,
-                            f"{tag}每份返款 {refund / 100:.2f} 大于收费单价 {price / 100:.2f}",
-                            (refund - price) * quantity, {}))
-    if price == 0 and refund > 0:
-        issues.append(Issue("PRICE_MISSING", row_no,
-                            f"{tag}有返款但没有收费单价", refund * quantity, {}))
+                            f"{tag}折后金额为负 {final / 100:.2f}", final, {}))
     return issues, False
 
 

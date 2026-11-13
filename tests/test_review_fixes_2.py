@@ -89,9 +89,10 @@ class AmountValidationTests(unittest.TestCase):
         self.assertFalse(blocked)
         self.assertIn("NEG_AMOUNT", [i.code for i in issues])
 
+        # v1.12：折后大于单价不再算异常（每人折扣比例不同）
         issues, blocked = mg.validate_line(1, 8000, 12000)
         self.assertFalse(blocked)
-        self.assertIn("REFUND_GT_PRICE", [i.code for i in issues])
+        self.assertEqual([i.code for i in issues], [])
 
     def test_validate_line_blocks_non_positive_quantity(self):
         for quantity in (0, -1):
@@ -104,15 +105,17 @@ class AmountValidationTests(unittest.TestCase):
         self.assertFalse(blocked)
         self.assertEqual(issues, [])
 
-    def test_database_rejects_suspect_amount_with_reason(self):
+    def test_database_accepts_final_above_price(self):
+        """v1.12：折后是给科室的诊断费，按个人折扣比例而定，可以大于原价，不再拒绝。"""
         with tempfile.TemporaryDirectory() as temp:
             db = Database(Path(temp) / "guard.db")
-            with self.assertRaises(ValueError) as ctx:
-                db.create_record("2026-11-04", "单位刷卡", "", "张三",
-                                 [{"code": "doppler", "quantity": 1,
-                                   "unit_price_cents": 8000, "refund_cents": 12000}])
-            self.assertIn("大于收费单价", str(ctx.exception), "拒绝时必须说清改哪个数")
-            self.assertEqual(db.list_records(), [], "被拒绝的记录不能留下空壳")
+            record_id = db.create_record(
+                "2026-11-04", "单位刷卡", "", "张三",
+                [{"code": "doppler", "quantity": 1,
+                  "unit_price_cents": 8000, "refund_cents": 12000}])
+            record = db.get_record(record_id)
+            self.assertEqual(record["items"][0]["final_amount_cents"], 12000)
+            self.assertEqual(record["total_cents"], 12000)
 
 
 class IncrementalUpdateTests(unittest.TestCase):

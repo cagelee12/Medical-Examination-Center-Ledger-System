@@ -2,7 +2,7 @@
 
 体检中心前台使用的收费台账桌面软件：登记、查询、对账、导出、备份，全部在本机完成，不联网。
 
-- 当前版本：**v1.10.0**
+- 当前版本：**v1.13.5**
 - 技术栈：Python 3.13 + PySide6（Qt 6）+ SQLite + openpyxl + PyInstaller（目录模式）
 - 运行平台：Windows 10/11（单机单用户，无并发设计）
 
@@ -41,7 +41,7 @@
 │   ├── backup.py          自动备份与保留策略
 │   ├── single_instance.py 单实例锁
 │   └── main_window.py     主窗口与五个页面（体量最大，约 3200 行）
-├── tests/                 286 项 unittest（UI 走 offscreen）
+├── tests/                 377 项 unittest（UI 走 offscreen）
 ├── tools/                 场景演练、独立复核、导入导出等一次性脚本
 ├── packaging/             版本资源、使用说明、签名脚本与证书
 ├── artifacts/             各版本专题文档、设计稿、验收数据
@@ -79,7 +79,7 @@ LEDGER_DB_PATH=/tmp/demo.db PYTHONPATH=... .venv/Scripts/python.exe app.py
 ## 5. 测试
 
 ```bash
-# 全量（286 项，约 4 分钟）
+# 全量（377 项，约 9 分钟）
 PYTHONPATH="E:/workbody data/记账软件开发" .venv/Scripts/python.exe -m unittest discover -s tests
 
 # 单个模块
@@ -144,7 +144,7 @@ mv dist/体检中心台账 dist/体检中心台账_旧版备份 && mv dist_v110/
 
 - [ ] 版本号：`ledger/constants.py` 的 `APP_VERSION` 与 `packaging/version_info.txt` 一致
 - [ ] `CHANGELOG.md` 补上本次变更
-- [ ] 全量 286 项测试通过
+- [ ] 全量 377 项测试通过
 - [ ] `dist/` 内 exe 版本资源正确、签名 `Valid`、`使用说明.txt` 已同步
 - [ ] 生产库只读核对（记录数 / 明细行 / 账户数 / 返款合计）与发版前一致
 - [ ] 打 tag：`git tag -a v1.10.0 -m "..."`
@@ -155,14 +155,24 @@ mv dist/体检中心台账 dist/体检中心台账_旧版备份 && mv dist_v110/
 
 1. **金额一律按"分"存整数**，禁止用 float 参与计算；元→分走 `cents()`（Decimal）。
 2. **金额规则只有 `money_guard.validate_line()` 一处**，不要在 UI 或 SQL 里另写一套。
-3. **"折后价"是给科室的返款**，等于 `每份返款 × 数量`，不是收费金额。
-4. 改价格不影响历史记录：明细保存当时的单价与返款。
-5. `record_items` 行 id 必须由 `_sync_entry_line_ids()` 回填，否则自动保存会重复插入、合计翻倍。
-6. QSS 的 `min-width` 会把 QLabel 的 sizeHint 压成该值（`amountPreview` 就踩过，文字被硬裁且不报警）。
-7. QSS 的 `rgba()` alpha 必须写 0–255 整数，写 `0.2` 会被静默忽略。
-8. `✓`（U+2713）在微软雅黑上会渲染成方框，行首用 `•`。
-9. 普通 `QDialog` 没有背景规则时会落到 Fusion 灰 `#efefef`，新对话框记得给 `QDialog` 或 objectName 加底色。
-10. 普通账户只能改自己录入的行（`created_by`），改权限前先看 `Database.update_record` 的 `actor` 校验。
+3. **"折后金额"是给检查科室的诊断费/返款，由人直接填**（v1.12 起）。因为每个人
+   的折扣比例不同，软件不推导它、也不按数量反推；"每份返款"字段已取消。
+   `final_amount_cents` 是唯一权威值，导入导出一律照抄。
+4. **实收（导出「金额」列）只有一处实现**：`database.resolve_charge_cents` /
+   `charge_from_lines`，三个分支——没打包价按 `Σ单价×数量`；有打包价且有套餐行按
+   「打包价 + 套餐外项目（`from_package=0`）」；有打包价但一行都没标来源（历史账）就是
+   打包价。**查询页、统计页、账目自检、导出、登记页合计条都必须走它**，
+   任何一处另写一遍判断，导出就会和软件对不上、财务直接错账。
+   `records.charge_cents` 存的是打包价基数，不是最终实收，别直接拿来当金额用。
+   谁在打包价里：套用带打包价的套餐带出来的行是 `from_package=1`，事后手工加的是 0。
+5. 改价格不影响历史记录：明细保存当时的单价与折后金额。
+6. `record_items` 行 id 必须由 `_sync_entry_line_ids()` 回填（新建和**编辑**保存后都要调），
+   否则自动保存会把同一行反复插入、合计翻倍；回填按「项目+数量+单价+折后」匹配，不按位置。
+7. QSS 的 `min-width` 会把 QLabel 的 sizeHint 压成该值（`amountPreview` 就踩过，文字被硬裁且不报警）。
+8. QSS 的 `rgba()` alpha 必须写 0–255 整数，写 `0.2` 会被静默忽略。
+9. `✓`（U+2713）在微软雅黑上会渲染成方框，行首用 `•`。
+10. 普通 `QDialog` 没有背景规则时会落到 Fusion 灰 `#efefef`，新对话框记得给 `QDialog` 或 objectName 加底色。
+11. 普通账户只能改自己录入的行（`created_by`），改权限前先看 `Database.update_record` 的 `actor` 校验。
 
 ---
 

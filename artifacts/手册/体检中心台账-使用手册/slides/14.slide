@@ -10,7 +10,7 @@
             <Box style={{ display: 'flex', flexDirection: 'row', alignItems: 'flex-start', paddingBottom: 13 }}>
                 <Text style={{ width: 120, fontSize: 18, color: '#16283F', fontWeight: 'bold' }}>改价只影响以后</Text>
                 <Text style={{ width: 660, fontSize: 17, color: '#46586E', lineHeight: 1.55 }}>
-                    已经记过的账保留当时的单价与每份返款，调价不会把旧账重算一遍。
+                    已经记过的账保留当时的单价与折后金额，调价不会把旧账重算一遍。
                 </Text>
             </Box>
             <Box style={{ height: 1, background: '#D8E2EE' }} />

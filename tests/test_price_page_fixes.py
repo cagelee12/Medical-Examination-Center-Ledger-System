@@ -209,7 +209,7 @@ class ItemActionButtonTests(unittest.TestCase):
     def _row_buttons(self, code):
         items = self.db.get_items()
         row = next(i for i, item in enumerate(items) if item["code"] == code)
-        widget = self.win.price_table.cellWidget(row, 6)
+        widget = self.win.price_table.cellWidget(row, 4)
         self.assertIsNotNone(widget, "操作列没有按钮控件")
         return {b.text(): b for b in widget.findChildren(QPushButton)}
 
@@ -240,7 +240,7 @@ class ItemActionButtonTests(unittest.TestCase):
         self.win._load_price_settings()
         items = self.db.get_items()
         row = next(i for i, item in enumerate(items) if item["code"] == "general")
-        self.assertEqual(self.win.price_table.item(row, 5).text(), "已停用")
+        self.assertEqual(self.win.price_table.item(row, 3).text(), "已停用")
         self.assertIn("启用", self._row_buttons("general"))
 
     def test_custom_item_buttons_both_work(self):

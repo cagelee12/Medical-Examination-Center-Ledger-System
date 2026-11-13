@@ -67,7 +67,7 @@ class PackageDatabaseTests(unittest.TestCase):
         self.assertEqual(package["items"][1]["quantity"], 2)
         # 留空的价格必须是 None（= 套用时跟随当前价格表），不能落成 0
         self.assertIsNone(package["items"][0]["unit_price_cents"])
-        self.assertIsNone(package["items"][0]["refund_cents"])
+        self.assertIsNone(package["items"][0]["final_amount_cents"])
         self.assertEqual(package["created_by"], "张三")
 
     def test_price_override_is_kept(self):
@@ -75,14 +75,14 @@ class PackageDatabaseTests(unittest.TestCase):
             "彩超两项",
             [
                 {"code": "ultrasound", "quantity": 1, "unit_price_cents": 12000,
-                 "refund_cents": 10000},
+                 "final_amount_cents": 10000},
                 {"code": "ultrasound", "quantity": 1, "unit_price_cents": 8000,
-                 "refund_cents": 6000},
+                 "final_amount_cents": 6000},
             ],
         )
         package = self.db.get_package(package_id)
         self.assertEqual(len(package["items"]), 2, "同一项目不同价必须能存两行")
-        self.assertEqual([x["refund_cents"] for x in package["items"]], [10000, 6000])
+        self.assertEqual([x["final_amount_cents"] for x in package["items"]], [10000, 6000])
 
     def test_update_replaces_items(self):
         package_id = self.db.save_package("健康证", [{"code": "chest"}, {"code": "lab"}])
@@ -193,10 +193,10 @@ class PackageUiTests(unittest.TestCase):
         self.assertEqual([x["code"] for x in self.win.entry_lines],
                          ["chest", "general", "lab"])
         self.assertEqual([x["quantity"] for x in self.win.entry_lines], [1, 2, 1])
-        # 留空 = 跟随价格表
+        # 留空 = 跟随价格表；折后没有默认值，套用后留 0 等人工填
         self.assertEqual(self.win.entry_lines[0]["unit_price_cents"], 8000)
-        self.assertEqual(self.win.entry_lines[0]["refund_cents"], 3000)
-        self.assertEqual(self.win.entry_lines[1]["refund_cents"], 2000)
+        self.assertEqual(self.win.entry_lines[0]["final_amount_cents"], 0)
+        self.assertEqual(self.win.entry_lines[1]["final_amount_cents"], 0)
         # 行归属记在当前操作人名下
         self.assertEqual(self.win.entry_lines[0]["created_by"], "张三")
 
@@ -204,14 +204,14 @@ class PackageUiTests(unittest.TestCase):
         package_id = self.db.save_package(
             "彩超两项",
             [{"code": "ultrasound", "quantity": 1, "unit_price_cents": 12000,
-              "refund_cents": 10000},
+              "final_amount_cents": 10000},
              {"code": "ultrasound", "quantity": 1, "unit_price_cents": 8000,
-              "refund_cents": 6000}])
+              "final_amount_cents": 6000}])
         self.win._refresh_entry_packages()
         self.win.package_combo.setCurrentIndex(self.win.package_combo.findData(package_id))
         self.win.apply_package()
         self.assertEqual(len(self.win.entry_lines), 2, "同项目不同价必须能落成两行")
-        self.assertEqual([x["refund_cents"] for x in self.win.entry_lines], [10000, 6000])
+        self.assertEqual([x["final_amount_cents"] for x in self.win.entry_lines], [10000, 6000])
         self.assertEqual(self.win.entry_total_cents(), 16000)
 
     def test_apply_twice_does_not_double_amount(self):
@@ -388,13 +388,15 @@ class PackageSettingsUiTests(unittest.TestCase):
         summary = self.win.package_table.item(0, 1).text()
         self.assertIn("胸片", summary)
         self.assertIn("化验", summary)
-        self.assertIsNotNone(self.win.package_table.cellWidget(0, 3), "操作列必须有按钮")
+        self.assertIsNotNone(self.win.package_table.cellWidget(0, 4), "操作列必须有按钮")
+        # 未设打包价时「实收金额」列显示占位符
+        self.assertEqual(self.win.package_table.item(0, 2).text(), "—")
 
     def test_save_result_refreshes_both_table_and_dropdown(self):
         self.win._save_package_result({
             "name": "健康证", "note": "", "items": [{"code": "chest", "quantity": 1,
                                                      "unit_price_cents": None,
-                                                     "refund_cents": None}],
+                                                     "final_amount_cents": None}],
         })
         self.assertEqual(self.win.package_table.rowCount(), 1)
         data = [self.win.package_combo.itemData(i) for i in range(self.win.package_combo.count())]

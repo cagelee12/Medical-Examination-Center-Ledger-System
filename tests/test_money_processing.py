@@ -78,10 +78,10 @@ class MoneyProcessingTests(unittest.TestCase):
         self.assertEqual(rec["total_cents"], 5590)
         self.assertEqual(rec["check_status"], "pending")
 
-    def test_review_marks_pending_but_keeps_amount(self):
+    def test_final_above_price_is_info_not_pending(self):
+        """v1.12：折后是给科室的诊断费，按个人折扣而定，折后大于原价只留痕不挂待查。"""
         rows = {r["name"]: r for r in self.db.list_records(channel="钱条")}
-        # 返款 150 > 收费 100：待查但金额照记
-        self.assertEqual(rows["赵六"]["check_status"], "pending")
+        self.assertEqual(rows["赵六"]["check_status"], "ok")
         self.assertEqual(rows["赵六"]["total_cents"], 15000)
         # 张三干净，判为已采纳
         self.assertEqual(rows["张三"]["check_status"], "ok")
@@ -143,7 +143,7 @@ class ReconcileTests(unittest.TestCase):
 
 class FieldClassTests(unittest.TestCase):
     def test_amount_fields_are_money(self):
-        for name in ("quantity", "unit_price_cents", "refund_cents",
+        for name in ("quantity", "unit_price_cents",
                      "final_amount_cents", "total_cents"):
             self.assertEqual(mg.FIELD_CLASS[name][0], "MONEY", name)
 
@@ -153,7 +153,8 @@ class FieldClassTests(unittest.TestCase):
 
     def test_check_amount_flags(self):
         issues = mg.check_amount(10000, 15000, 100, 150)
-        self.assertEqual([i.code for i in issues], ["REFUND_GT_PRICE"])
+        self.assertEqual([i.code for i in issues], ["FINAL_GT_PRICE"])
+        self.assertEqual(issues[0].severity, mg.INFO)
         issues = mg.check_amount(None, 15000, None, 150)
         self.assertEqual([i.code for i in issues], ["PRICE_MISSING"])
         issues = mg.check_amount(None, None, None, "33. 9")

@@ -1,15 +1,41 @@
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QFont, QFontDatabase, QGuiApplication, QIcon
-from PySide6.QtWidgets import QApplication, QDialog, QMessageBox
 
-from ledger import backup, diagnostics, seed, single_instance
-from ledger.accounts import LoginDialog
-from ledger.constants import APP_VERSION
-from ledger.database import Database
-from ledger.main_window import MainWindow
+def _fail_loudly(exc):
+    """组件缺失/损坏时给前台一句人话，而不是一整屏 Python traceback。
+
+    最常见的两种原因：拷贝不完整（只替换了 exe，`_internal` 还是旧的），
+    或杀毒软件把 `_internal/shiboken6/Shiboken.pyd` 这类扩展模块隔离成了 0 字节。
+    这里用 ctypes 弹窗——它不依赖 Qt，所以在 PySide6 自身起不来时仍然管用。
+    """
+    import ctypes  # noqa: PLC0415 - 只在这条故障路径上才需要
+
+    text = (
+        "软件组件缺失或损坏，无法启动。\n\n"
+        "常见原因：\n"
+        "1. 拷贝不完整——例如只换了 exe，_internal 文件夹还是旧版本的；\n"
+        "2. 杀毒软件把 _internal 里的组件隔离或清空了。\n\n"
+        "处理办法：把整个「体检中心台账」文件夹删掉，\n"
+        "重新解压完整的压缩包（不要只覆盖 exe），再双击运行。\n\n"
+        f"技术细节：{exc}"
+    )
+    ctypes.windll.user32.MessageBoxW(None, text, "体检中心台账 · 无法启动", 0x10)
+
+
+try:
+    from PySide6.QtCore import Qt
+    from PySide6.QtGui import QFont, QFontDatabase, QGuiApplication, QIcon
+    from PySide6.QtWidgets import QApplication, QDialog, QMessageBox
+
+    from ledger import backup, diagnostics, seed, single_instance
+    from ledger.accounts import LoginDialog
+    from ledger.constants import APP_VERSION
+    from ledger.database import Database
+    from ledger.main_window import MainWindow
+except (ImportError, OSError) as _exc:  # pragma: no cover - 只在交付机环境损坏时触发
+    _fail_loudly(_exc)
+    raise SystemExit(1) from _exc
 
 
 def resource_path(relative):
@@ -115,16 +141,30 @@ def main():
 
     # 单实例：读-改-写模型下双开会导致"删了又回来"，一个锁文件就能避免。
     # 返回值必须持有到程序结束，对象被回收即释放锁。
-    instance_lock = single_instance.acquire()
-    if instance_lock is None:
-        diagnostics.log_event("已有实例在运行（pid=%s），本次启动退出",
-                              single_instance.holder_pid())
+    # 注意要区分「真的有人在跑」和「锁文件压根没建起来」：以前两者都提示
+    # "已经在运行"，前台去任务栏永远找不到那个窗口，只会以为软件坏了。
+    instance_lock, lock_kind, lock_reason = single_instance.acquire_detail()
+    if lock_kind == "held":
+        diagnostics.log_event("已有实例在运行：%s，本次启动退出", lock_reason)
         QMessageBox.information(
             None, "程序已经在运行",
             "体检中心台账已经开着一个窗口了。\n\n"
-            "同时开两个窗口会互相覆盖数据（一边删的记录，另一边保存时会带回来）。\n"
-            "请在任务栏找到已打开的那个窗口，或先关闭它再重新启动。")
+            "同时开两个窗口会互相覆盖数据（一边删的记录，另一边保存时会带回来）。\n\n"
+            f"占用情况：{lock_reason}\n\n"
+            "请先在任务栏找到那个窗口；如果任务栏里也没有，"
+            "就在任务管理器里结束「体检中心台账.exe」，再重新打开。")
         return
+    if lock_kind == "failed":
+        diagnostics.log_event("单实例锁不可用：%s；本次照常启动，请只开一个窗口", lock_reason)
+        QMessageBox.warning(
+            None, "无法启用单实例保护",
+            "程序没能创建单实例锁文件，所以这次没法阻止同时开两个窗口。\n\n"
+            f"原因：{lock_reason}\n\n"
+            "程序会照常启动。请务必只开一个窗口，否则两边可能互相覆盖数据。\n"
+            "反复出现通常是杀毒软件拦截，或用户目录（%LOCALAPPDATA%\\体检中心台账）"
+            "权限异常。")
+    elif lock_reason:
+        diagnostics.log_event("单实例检查降级：%s", lock_reason)
 
     icon_path = resource_path("assets/icon.png")
     if icon_path.exists():

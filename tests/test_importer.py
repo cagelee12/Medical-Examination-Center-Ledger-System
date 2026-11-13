@@ -115,7 +115,9 @@ class ImporterTests(unittest.TestCase):
         self.assertEqual(items["普检"]["quantity"], 3)
         self.assertEqual(items["普检"]["unit_price_cents"], 0)
         self.assertEqual(items["眼底检查"]["unit_price_cents"], 2600)
-        self.assertEqual(items["眼底检查"]["refund_cents"], 1820)
+        # v1.12：折后列的值直接作为明细金额，每份返款不再使用
+        self.assertEqual(items["眼底检查"]["final_amount_cents"], 1820)
+        self.assertEqual(items["眼底检查"]["refund_cents"], 0)
         self.assertEqual(items["化验"]["final_amount_cents"], 2568)
 
         # 李四：日期沿用 8.1；姓名沿用（第 7 行 None -> 驾驶证行有名，8.18 行姓名空沿用"驾驶证*3"？不：8.18 行有金额有化验，姓名沿用上一行"驾驶证*3"）
@@ -142,7 +144,9 @@ class ImporterTests(unittest.TestCase):
         self.assertEqual(items["血库"]["final_amount_cents"], 3000)
 
         # 8.17 "驾驶证*3" 只有金额 70 元、没有项目：金额挂「未分类」入账并标待查
-        unclassified = by_name["驾驶证*3"]
+        # 同名有两条（8.17 / 8.18），按日期取，不能依赖列表顺序
+        unclassified = next(r for r in rows
+                            if r["name"] == "驾驶证*3" and r["record_date"] == "2026-08-17")
         rec = self.db.get_record(unclassified["id"])
         self.assertEqual(rec["record_date"], "2026-08-17")
         self.assertEqual([i["item_name"] for i in rec["items"]], ["未分类"])
