@@ -109,10 +109,11 @@ class AmountValidationTests(unittest.TestCase):
         """v1.12：折后是给科室的诊断费，按个人折扣比例而定，可以大于原价，不再拒绝。"""
         with tempfile.TemporaryDirectory() as temp:
             db = Database(Path(temp) / "guard.db")
+            # 行实收 15000：折后 12000 仍大于原价 8000，但不超实收（v1.16 规则）
             record_id = db.create_record(
                 "2026-11-04", "单位刷卡", "", "张三",
-                [{"code": "doppler", "quantity": 1,
-                  "unit_price_cents": 8000, "refund_cents": 12000}])
+                [{"code": "doppler", "quantity": 1, "unit_price_cents": 8000,
+                  "charge_cents": 15000, "refund_cents": 12000}])
             record = db.get_record(record_id)
             self.assertEqual(record["items"][0]["final_amount_cents"], 12000)
             self.assertEqual(record["total_cents"], 12000)

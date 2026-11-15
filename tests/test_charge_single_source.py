@@ -71,7 +71,10 @@ class ChargeSingleSourceTests(unittest.TestCase):
         rid = db.create_record("2026-11-13", "单位刷卡", "单位", "测",
                                [dict(x) for x in items], operator="李刻勤",
                                charge_cents=charge,
-                               package_name="套餐" if charge is not None else "")
+                               package_name="套餐" if charge is not None else "",
+                               # 用例含"套餐价为 0"，折后必然大于实收；
+                               # 本测试只校验四个出口的口径是否一致，不是业务数据
+                               allow_loss=True)
         return db, rid, Path(temp.name)
 
     def test_four_paths_agree(self):
@@ -111,7 +114,8 @@ class ChargeSingleSourceTests(unittest.TestCase):
             rid = db.create_record(f"2026-11-{index + 1:02d}", "单位刷卡", "单位",
                                    f"人{index}", [dict(x) for x in items],
                                    operator="李刻勤", charge_cents=charge,
-                                   package_name="套餐" if charge is not None else "")
+                                   package_name="套餐" if charge is not None else "",
+                                   allow_loss=True)   # 同上：CASES 含 0 价套餐用例
             expected += charge_from_lines(charge, db.get_record(rid)["items"])
 
         stats = db.stats_charge_overview()

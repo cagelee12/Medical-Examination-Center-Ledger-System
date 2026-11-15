@@ -231,6 +231,31 @@ def resolve_charge_cents(charge_cents, price_sum, outside_sum, has_package_line)
     return int(charge_cents) + int(outside_sum)
 
 
+class LossError(ValueError):
+    """返款（折后合计）大于实收 —— 这一单是赔钱的。
+
+    继承 ValueError，老的 except ValueError 仍能兜住；界面另外精确捕获它，
+    弹一次"仍要保存吗"让人确认（历史脏数据、或真的亏本做活动）。
+    """
+
+
+def record_loss_cents(charge_cents, lines):
+    """这一单亏多少钱（分）。`折后合计 - 整单实收`，<= 0 表示不亏。
+
+    用**整单**口径而不是逐行：有的项目折后偏高、有的偏低，只要合计不超
+    就不算赔钱；逐行拦会把正常的"某项目给多一点"当成错误。
+
+    Args:
+        charge_cents: 记录级打包价（None 表示按明细单价合计）
+        lines: 明细行，需含 quantity / unit_price_cents / final_amount_cents /
+               from_package / charge_cents（界面行与库行都满足）
+    Returns:
+        int: 亏损额（分）。正数才是亏。
+    """
+    total_final = sum(line_final_cents(line) for line in lines)
+    return total_final - charge_from_lines(charge_cents, lines)
+
+
 def charge_from_lines(charge_cents, lines):
     """同 resolve_charge_cents，直接吃明细行对象。
 
@@ -913,6 +938,37 @@ class Database:
         if review:
             raise ValueError("金额异常，未保存：" + "；".join(i.message for i in review))
 
+    def _assert_no_loss(self, conn, record_id, charge_cents=None):
+        """返款合计不能大于实收，否则这一单在赔钱。
+
+        在**写库之后、同一个事务里**按库里的实际明细重算：增量更新的最终状态
+        只有数据库知道（哪些行被删、哪些被改），靠参数推容易推错。
+        超了就抛 LossError，`with conn` 会把整个事务回滚，不会留下半条账。
+
+        Args:
+            conn: 当前事务连接
+            record_id: 记录 id
+            charge_cents: 记录级打包价；None 时从库里读
+        Raises:
+            LossError: 折后合计大于整单实收
+        """
+        rows = [dict(r) for r in conn.execute(
+            "SELECT quantity, unit_price_cents, final_amount_cents, from_package, charge_cents "
+            "FROM record_items WHERE record_id=?", (record_id,))]
+        if not rows:
+            return
+        if charge_cents is None:
+            row = conn.execute("SELECT charge_cents FROM records WHERE id=?",
+                               (record_id,)).fetchone()
+            charge_cents = row[0] if row else None
+        gap = record_loss_cents(charge_cents, rows)
+        if gap > 0:
+            total_final = sum(line_final_cents(x) for x in rows)
+            charge = charge_from_lines(charge_cents, rows)
+            raise LossError(
+                f"返款合计 {total_final / 100:,.2f} 元 大于 实收 {charge / 100:,.2f} 元，"
+                f"这一单会亏 {gap / 100:,.2f} 元。")
+
     @staticmethod
     def _insert_items(conn, record_id, items, created_by="", charge_cents=None):
         total = 0
@@ -965,7 +1021,7 @@ class Database:
             raise ValueError("请选择有效的台账类型。")
 
     def create_record(self, record_date, channel, unit, name, items, operator="",
-                      charge_cents=None, package_name=""):
+                      charge_cents=None, package_name="", allow_loss=False):
         self._validate_record(record_date, channel, name, items)
         now = datetime.now().isoformat(timespec="seconds")
         charge = None if charge_cents is None else int(charge_cents)
@@ -982,6 +1038,9 @@ class Database:
             total = self._insert_items(conn, record_id, items, created_by=operator,
                                        charge_cents=charge)
             conn.execute("UPDATE records SET total_cents=? WHERE id=?", (total, record_id))
+            if not allow_loss:
+                # 返款不能大于实收：写库后按实际明细重算，超了抛 LossError 整个事务回滚
+                self._assert_no_loss(conn, record_id, charge)
         return record_id
 
     def find_similar_records(self, record_date, unit, name, exclude_id=None):
@@ -1014,7 +1073,8 @@ class Database:
                 result.append(data)
         return result
 
-    def append_record_items(self, record_id, new_items=(), updated_items=(), deleted_ids=(), actor=None):
+    def append_record_items(self, record_id, new_items=(), updated_items=(), deleted_ids=(),
+                            actor=None, allow_loss=False):
         """追加模式下保存：任何登录用户都可以往他人台账里**新增**项目行，
         但只能改动/删除**自己录入**的明细行；他人录入的行原样保留。
 
@@ -1105,6 +1165,9 @@ class Database:
                 "UPDATE records SET total_cents=?, updated_at=?, updated_by=? WHERE id=?",
                 (total, now, actor_name or "", record_id),
             )
+            if not allow_loss:
+                # 补录同样要守"返款 ≤ 实收"：别人往这单加项目、加折后，一样可能亏
+                self._assert_no_loss(conn, record_id)
         return total
 
     def foreign_appended_counts(self):
@@ -1160,7 +1223,7 @@ class Database:
 
     def update_record(self, record_id, record_date, channel, unit, name, items,
                       operator="", actor=None, deleted_ids=None, charge_cents=None,
-                      package_name=""):
+                      package_name="", allow_loss=False):
         """修改一条台账。默认按明细行 id 增量写入。
 
         为什么不再「先 DELETE 全表再重插」：所有者重存一次会把别人刚追加的行
@@ -1197,6 +1260,8 @@ class Database:
                  None if charge_cents is None else int(charge_cents),
                  (package_name or "").strip(), now, operator, record_id),
             )
+            if not allow_loss:
+                self._assert_no_loss(conn, record_id, charge_cents)
             self._refresh_check_status(conn, record_id)
 
     def _update_items_incremental(self, conn, record_id, items, deleted_ids, operator, actor):

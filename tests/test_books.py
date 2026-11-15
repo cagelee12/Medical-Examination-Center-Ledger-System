@@ -57,11 +57,13 @@ class AccountBookTests(unittest.TestCase):
         for index in range(120):
             quantity = rng.randint(1, 4)
             refund = rng.choice([0, 1200, 1800, 3000, 3367, 9999])
+            # allow_loss=True：随机数据里普检单价 0、返款可能超过实收。
+            # 本测试校验"五种汇总口径是否一致"，不是业务合规。
             self.db.create_record(
                 f"2026-10-{index % 28 + 1:02d}", rng.choice(["钱条", "禾连"]),
                 f"单位{index % 5}", f"客户{index}",
                 [line("general", quantity, 0, refund),
-                 line("lab", 1, 5600, 2800)])
+                 line("lab", 1, 5600, 2800)], allow_loss=True)
 
         result = check_books(self.db)
         self.assertTrue(result.ok, [f.message for f in result.findings])

@@ -52,12 +52,19 @@ class FinalAmountTests(unittest.TestCase):
         self.assertEqual(record["total_cents"], 6000)
 
     def test_final_above_price_is_allowed(self):
-        """折后大于原价不再拒绝：每人折扣比例不同，软件不替人判断。"""
+        """折后可以大于「原价」：每人折扣比例不同，软件不替人判断。
+
+        但 v1.16 起还要求折后 ≤ **实收**（否则这单赔钱），
+        所以这里把行实收填成 15000 —— 折后 12000 仍大于单价 8000，又不超实收。
+        """
         record_id = self.db.create_record(
             "2026-11-09", "单位刷卡", "测试单位", "王五",
             [{"code": ITEM, "quantity": 1, "unit_price_cents": 8000,
-              "final_amount_cents": 12000}], operator="李刻勤")
-        self.assertEqual(self.db.get_record(record_id)["total_cents"], 12000)
+              "charge_cents": 15000, "final_amount_cents": 12000}],
+            operator="李刻勤")
+        record = self.db.get_record(record_id)
+        self.assertEqual(record["total_cents"], 12000)
+        self.assertEqual(record["items"][0]["unit_price_cents"], 8000)
 
     def test_negative_final_is_rejected(self):
         with self.assertRaises(ValueError):

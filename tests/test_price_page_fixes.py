@@ -25,17 +25,22 @@ from ledger.database import Database
 from ledger.exporter import export_excel
 from ledger.main_window import FullScreenTableDialog, MainWindow
 
-_STYLED = False
-
 
 def bootstrap_app():
-    """取得 QApplication 并只设置一次样式（应用级样式表会 repolish 所有存活控件）。"""
-    global _STYLED
+    """取得 QApplication，并保证整个进程只设置一次样式。
+
+    为什么不能只看本模块的标记：以前这里用模块级 `_STYLED`，每个测试文件各有一份，
+    于是每个文件第一次调用都会再 `setStyleSheet` 一次。而 `setStyleSheet` 会把
+    **当前进程里所有存活控件**重新 polish 一遍——全量跑到中段时进程里已累积上百个
+    控件树，这一步从"慢几分钟"恶化成直接卡死（实测 CPU 99%、内存涨到 1.2GB）。
+
+    改成看 QApplication 上是否已经有样式表：有就跳过。样式表是全局的，
+    设一次对后续所有窗口都生效，不需要每个文件再设。
+    """
     app = QApplication.instance() or QApplication([])
-    if not _STYLED:
+    if not app.styleSheet():
         app.setStyle("Fusion")
         app.setStyleSheet(appmod.STYLE)
-        _STYLED = True
     return app
 
 

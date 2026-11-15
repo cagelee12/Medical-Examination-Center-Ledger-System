@@ -49,6 +49,7 @@ from .backup import backup_directory, latest_backup, list_backups
 from .constants import APP_NAME, APP_VERSION, CHANNELS
 from .database import (
     Database,
+    LossError,
     charge_from_lines,
     line_charge_cents,
     line_final_cents,
@@ -2638,7 +2639,7 @@ class MainWindow(QMainWindow):
             self.new_record()
             info(self, "保存成功", f"台账 #{saved_id} 已保存，可以录下一笔了。")
 
-    def _save_record_now(self, interactive=True):
+    def _save_record_now(self, interactive=True, allow_loss=False):
         """保存当前登记页，返回三态之一（见 SAVE_OK / SAVE_FAIL / SAVE_CANCEL）。
 
         区分"失败"和"用户主动取消"很关键：失败要提示检查数据，取消是用户自己
@@ -2654,12 +2655,22 @@ class MainWindow(QMainWindow):
             return SAVE_FAIL
         is_new = self.current_record_id is None
         if not is_new and self.entry_locked:
-            return SAVE_OK if self._save_appended_lines() else SAVE_FAIL
+            return SAVE_OK if self._save_appended_lines(interactive=interactive) else SAVE_FAIL
         record_date = self.date_edit.date().toString("yyyy-MM-dd")
         # 兜底：任何路径（直接改列表、以后新增的操作）漏清了套餐价，
         # 这里在写库前再对一次，避免"套餐项目没了还按打包价收钱"。
         if self._maybe_clear_package():
             self.update_line_preview()
+        # 返款（折后合计）不能大于实收 —— 比实收多就是赔钱
+        if not allow_loss:
+            decision = self._confirm_loss_if_any(interactive)
+            if decision == "cancel":
+                self.autosave_label.setText("自动保存：返款大于实收，未保存")
+                return SAVE_CANCEL
+            if decision == "defer":
+                return SAVE_FAIL
+            if decision == "allow":
+                allow_loss = True
         if is_new and not self.channel_enabled.get(channel, True):
             self.autosave_label.setText("自动保存：台账类型已停用")
             self.statusBar().showMessage("该台账类型已停用，请先在“价格与项目设置”中启用。", 5000)
@@ -2685,14 +2696,15 @@ class MainWindow(QMainWindow):
             if is_new:
                 self.current_record_id = self.db.create_record(
                     *args, charge_cents=self.entry_charge_cents,
-                    package_name=self.entry_package_name)
+                    package_name=self.entry_package_name, allow_loss=allow_loss)
                 self._sync_entry_line_ids()
                 self.entry_title.setText(f'自动保存  #{self.current_record_id}')
             else:
                 self.db.update_record(self.current_record_id, *args, actor=self.current_user,
                                       deleted_ids=list(self.entry_deleted_ids),
                                       charge_cents=self.entry_charge_cents,
-                                      package_name=self.entry_package_name)
+                                      package_name=self.entry_package_name,
+                                      allow_loss=allow_loss)
                 # 编辑已存在的账时新加的行，同样要把库里的行 id 回填到界面。
                 # 漏了这一步，用户多点几次「立即保存」就会多插几行（实测点 3 次涨 3 行）。
                 self._sync_entry_line_ids()
@@ -2706,6 +2718,11 @@ class MainWindow(QMainWindow):
             self.refresh_records()
             self._refresh_unit_candidates()
             return SAVE_OK
+        except LossError as exc:
+            # 前置预检漏掉的情况（例如库里还有界面没载入的行）：这里不静默失败
+            self.autosave_label.setText("自动保存：返款大于实收，未保存")
+            self.statusBar().showMessage(str(exc), 12000)
+            return SAVE_FAIL
         except PermissionError as exc:
             self._set_entry_locked(True, str(exc))
             self.statusBar().showMessage(str(exc), 8000)
@@ -2715,6 +2732,44 @@ class MainWindow(QMainWindow):
             self.statusBar().showMessage(f"自动保存失败：{exc}", 8000)
             self.entry_last_error = str(exc)
             return SAVE_FAIL
+
+    def _entry_loss_cents(self):
+        """这一单会亏多少（分）：折后合计 - 实收。正数才是亏。"""
+        return self.draft.total_final() - self.entry_charge_total_cents()
+
+    def _confirm_loss_if_any(self, interactive=True):
+        """返款大于实收时先拦一次。
+
+        返款是给检查科室的诊断费，比实收多就是这一单在赔钱——多半是折后金额
+        填多了一位，或者实收漏收。自动保存只提示、不弹窗（弹窗会打断录入）。
+
+        Returns:
+            "ok"     不亏，照常保存
+            "allow"  确认要保存（历史账或真的亏本做活动）
+            "cancel" 用户选了"返回修改"
+            "defer"  自动保存遇到亏损，先不写库
+        """
+        gap = self._entry_loss_cents()
+        if gap <= 0:
+            return "ok"
+        total_final = self.draft.total_final()
+        charge = self.entry_charge_total_cents()
+        if not interactive:
+            self.autosave_label.setText("自动保存：返款大于实收，未保存")
+            self.statusBar().showMessage(
+                f"返款 {total_final / 100:,.2f} 元 大于 实收 {charge / 100:,.2f} 元，"
+                f"这一单会亏 {gap / 100:,.2f} 元。改小「折后金额」后自动保存。", 12000)
+            return "defer"
+        answer = QMessageBox.question(
+            self, "这一单会赔钱",
+            f"返款合计 {total_final / 100:,.2f} 元\n"
+            f"实收合计 {charge / 100:,.2f} 元\n"
+            f"差额 {gap / 100:,.2f} 元（返款比实收多，这一单是亏的）\n\n"
+            "返款是给检查科室的诊断费，通常应小于实收。\n"
+            "请先核对各行「折后金额」是否填多、或实收是否漏收。\n\n"
+            "确实要这样保存吗？",
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+        return "allow" if answer == QMessageBox.Yes else "cancel"
 
     def _sync_entry_line_ids(self):
         """保存后把库里的行 id 回填到界面行上。新建和编辑分支都要调。
@@ -2785,8 +2840,16 @@ class MainWindow(QMainWindow):
         self.dup_declined_key = None
         return "new"
 
-    def _save_appended_lines(self):
-        """追加模式保存：只写新增行 + 本人行的改动/删除。"""
+    def _save_appended_lines(self, interactive=True, allow_loss=False):
+        """追加模式保存：只写新增行 + 本人行的改动/删除。
+
+        返款不能大于实收这条同样要守——补录时加项目、加折后，一样可能把这单做成亏的。
+        """
+        if not allow_loss:
+            decision = self._confirm_loss_if_any(interactive)
+            if decision in ("cancel", "defer"):
+                return False
+            allow_loss = decision == "allow"
         my_name = (self._operator_name() or "").strip()
         new_items = []
         updated_items = []
@@ -2810,7 +2873,12 @@ class MainWindow(QMainWindow):
             self.db.append_record_items(
                 self.current_record_id, new_items=new_items, updated_items=updated_items,
                 deleted_ids=list(self.entry_deleted_ids), actor=self.current_user,
+                allow_loss=allow_loss,
             )
+        except LossError as exc:
+            self.autosave_label.setText("自动保存：返款大于实收，未保存")
+            self.statusBar().showMessage(str(exc), 12000)
+            return False
         except PermissionError as exc:
             QMessageBox.warning(self, "不能保存", str(exc))
             self._reload_current_record()
