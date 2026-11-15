@@ -217,7 +217,12 @@ def export_excel(database, destination, keyword="", channel="", start_date="", e
         # 口径的唯一实现是 database.resolve_charge_cents / charge_from_lines。
         amount_cents = int(record["real_cents"])
         _write_cell(ws, row_index, 1, date.fromisoformat(record["record_date"]), "yyyy-mm-dd")
-        _write_cell(ws, row_index, 2, record["unit"])
+        # 手工台账里「单位」这一栏填的就是套餐名（散客做健康证，单位栏写"健康证"）。
+        # 系统里单位可以留空、套餐单独存，所以导出时单位为空就用套餐名顶上；
+        # 两者都有时写单位（套餐在项目列里能看出来）。
+        unit_text = (record["unit"] or "").strip()
+        package_text = (record.get("package_name") or "").strip()
+        _write_cell(ws, row_index, 2, unit_text or package_text)
         _write_cell(ws, row_index, 3, record["name"])
         _write_cell(ws, row_index, 4, amount_cents / 100, "#,##0.00")
 

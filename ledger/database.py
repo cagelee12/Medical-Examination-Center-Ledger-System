@@ -1474,7 +1474,7 @@ class Database:
         """
         sql = [
             "SELECT r.id AS rid, r.record_date, r.channel, r.unit, r.name, r.total_cents,",
-            "r.charge_cents,",
+            "r.charge_cents, r.package_name,",
             "ri.id AS line_id, ri.item_code, ri.item_name, ri.quantity, ri.unit_price_cents,",
             # 必须起别名：records 表也有 charge_cents（打包价），列名撞了会取到记录级的数
             "ri.refund_cents, ri.final_amount_cents, ri.from_package,",
@@ -1512,6 +1512,8 @@ class Database:
                         "name": row["name"],
                         "total_cents": row["total_cents"],
                         "charge_cents": row["charge_cents"],   # 记录级打包价，不是行实收
+                        # 导出「单位」列在单位为空时要拿套餐名顶上
+                        "package_name": row["package_name"] or "",
                         "items": [],
                     }
                     order.append(rid)
