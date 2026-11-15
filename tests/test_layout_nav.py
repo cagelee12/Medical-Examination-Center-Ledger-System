@@ -105,16 +105,16 @@ class FullscreenButtonTests(unittest.TestCase):
             "记录列表": self.win.query_table,
             "各项目汇总": self.win.stats_item_table,
             "按月汇总": self.win.stats_month_table,
-            "项目明细": self.win.stats_detail_table,
             "台账类型": self.win.channel_table,
             "套餐模板": self.win.package_table,
             "体检项目": self.win.price_table,
         }
 
-    def test_exactly_seven_buttons(self):
+    def test_exactly_six_buttons(self):
+        """统计页去掉「项目明细」后，全屏按钮从 7 个减到 6 个。"""
         buttons = [b for b in self.win.findChildren(QPushButton)
                    if b.objectName() == "fullscreenButton"]
-        self.assertEqual(len(buttons), 7)
+        self.assertEqual(len(buttons), 6)
 
     def _button_for(self, card, table):
         """在卡片里挑出属于这张表的全屏按钮。

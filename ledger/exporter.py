@@ -81,10 +81,11 @@ def _build_sheet_names(database, records):
 
 
 def export_stats_excel(database, destination, start_date="", end_date="", channel=""):
-    """导出统计结果：各项目汇总 + 按月汇总 + 项目明细，金额一律按实收口径。
+    """导出统计结果：各项目汇总 + 按月汇总，与统计页同一套数。
 
-    页面和 Excel 必须是同一套数：项目维度的实收由 `stats_charge_overview` 按标价
-    占比分摊得到，三张表加总与总计严格相等，导出时不再自己算一遍。
+    口径与页面一致（2026-11-15 定稿）：实收是整单的钱，只出现在按月汇总与合计；
+    项目层只有笔数 / 数量 / 折后。不再导出"项目明细"，也不再导出分摊到项目的实收——
+    那份数不是真实收入。
     """
     destination = Path(destination)
     destination.parent.mkdir(parents=True, exist_ok=True)
@@ -96,19 +97,18 @@ def export_stats_excel(database, destination, start_date="", end_date="", channe
     wb = Workbook()
     wb.remove(wb.active)
     ws = wb.create_sheet("各项目汇总")
-    headers = ("项目", "笔数", "数量合计", "实收合计（元）", "折后合计（元）")
+    headers = ("项目", "笔数", "数量合计", "折后合计（元）")
     _write_header(ws, headers)
-    _apply_column_styles(ws, len(headers), {4: "#,##0.00", 5: "#,##0.00"})
+    _apply_column_styles(ws, len(headers), {4: "#,##0.00"})
     for row_index, data in enumerate(items, start=2):
         _write_row(ws, row_index, (
             data["item_name"], data["record_count"], data["total_quantity"],
-            data["charge_cents"] / 100, data["final_cents"] / 100,
-        ), {4: "#,##0.00", 5: "#,##0.00"})
-    last = len(items) + 2
-    _write_row(ws, last, (
+            data["final_cents"] / 100,
+        ), {4: "#,##0.00"})
+    _write_row(ws, len(items) + 2, (
         "合计", totals["record_count"], totals["total_quantity"],
-        totals["charge_cents"] / 100, totals["final_cents"] / 100,
-    ), {4: "#,##0.00", 5: "#,##0.00"})
+        totals["final_cents"] / 100,
+    ), {4: "#,##0.00"})
 
     ws2 = wb.create_sheet("按月汇总")
     _write_header(ws2, ("月份", "笔数", "实收合计（元）", "折后合计（元）"))
@@ -122,19 +122,6 @@ def export_stats_excel(database, destination, start_date="", end_date="", channe
         "合计", totals["record_count"],
         totals["charge_cents"] / 100, totals["final_cents"] / 100,
     ), {3: "#,##0.00", 4: "#,##0.00"})
-
-    ws3 = wb.create_sheet("项目明细")
-    _write_header(ws3, ("项目", "日期", "台账类型", "单位", "姓名", "数量",
-                        "单价（元）", "实收（元）", "折后金额（元）"))
-    _apply_column_styles(ws3, 9, {7: "#,##0.00", 8: "#,##0.00", 9: "#,##0.00"})
-    row_index = 2
-    for line in overview["lines"]:
-        _write_row(ws3, row_index, (
-            line["item_name"], line["record_date"], line["channel"], line["unit"],
-            line["person_name"], line["quantity"], line["unit_price_cents"] / 100,
-            line.get("share_cents", 0) / 100, line["final_amount_cents"] / 100,
-        ), {7: "#,##0.00", 8: "#,##0.00", 9: "#,##0.00"})
-        row_index += 1
 
     wb.save(destination)
     return len(items)

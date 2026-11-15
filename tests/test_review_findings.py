@@ -69,26 +69,23 @@ class ReviewFindingTests(unittest.TestCase):
 
     # ---------- A ----------
 
-    def test_stats_detail_title_survives_unfilled_charge(self):
-        """明细行都没手填实收（charge_cents=None）时，点选项目不能抛异常。
+    def test_stats_page_survives_unfilled_charge(self):
+        """明细行都没手填实收（charge_cents=None）时，刷新统计页不能抛异常。
 
-        原写法 `sum(x["charge_cents"] ...)` 会 int + None 抛 TypeError，
-        异常在 Qt 槽里被吞掉，界面表现为"点了没反应"。
+        2026-11-13 这里曾用 `sum(x["charge_cents"] ...)` 求项目实收，
+        `int + None` 直接抛 TypeError，异常被 Qt 槽吞掉、界面表现为"点了没反应"。
+        2026-11-15 取消项目层实收后那行代码连同明细表一起删除了；
+        这条测试守住"统计页在任何未填实收的数据上都能跑完"。
         """
         self.db.create_record("2026-11-12", "单位刷卡", "甲公司", "张三",
                               [line("chest", 4700, 800), line("lab", 11300, 2600)],
                               operator="李刻勤")
         self.win.apply_stats_range(0)
-        self.win.refresh_stats()
-        self.win.stats_item_table.selectRow(0)
-        self.win.refresh_stats_details()      # 这一行以前会抛
+        self.win.refresh_stats()            # 以前会抛
 
-        title = self.win.stats_detail_title.text()
-        # 标题里的合计必须等于该项目在「各项目汇总」里的实收，且不能是 0
-        row = self.win.stats_item_table.currentRow()
-        item_total = self.win.stats_item_table.item(row, 3).text()
-        self.assertIn(f"实收合计 {item_total}", title)
-        self.assertNotIn("¥0.00", title, "合计算不出来会表现为 0.00")
+        self.assertGreater(self.win.stats_item_table.rowCount(), 0, "项目行要有内容")
+        self.assertIn("实收合计", self.win.stats_summary.text())
+        self.assertIn("折后", self.win.stats_item_total.text())
 
     # ---------- B ----------
 

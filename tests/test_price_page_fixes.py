@@ -133,14 +133,13 @@ class FullScreenRoundTripTests(unittest.TestCase):
                          "返回后位置变了，排版会看起来错乱")
 
     def test_every_table_round_trip_keeps_its_slot(self):
-        """六张会滚动的表都要能原样归位（含嵌套与非嵌套两种布局）。"""
-        pages = {"记录列表": 1, "各项目汇总": 2, "按月汇总": 2, "项目明细": 2,
+        """五张会滚动的表都要能原样归位（含嵌套与非嵌套两种布局）。"""
+        pages = {"记录列表": 1, "各项目汇总": 2, "按月汇总": 2,
                  "台账类型": 3, "体检项目": 3}
         tables = {
             "记录列表": self.win.query_table,
             "各项目汇总": self.win.stats_item_table,
             "按月汇总": self.win.stats_month_table,
-            "项目明细": self.win.stats_detail_table,
             "台账类型": self.win.channel_table,
             "体检项目": self.win.price_table,
         }

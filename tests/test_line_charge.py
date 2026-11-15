@@ -94,9 +94,8 @@ class LineChargeCalcTests(unittest.TestCase):
             rid, new_items=[line("ecg", 2500, 300, charge=2000)],
             actor={"id": 1, "name": "李刻勤", "is_admin": True})
         data = self.db.stats_charge_overview()
+        # 实收只在整单层：套餐 80 + 加项实收 20 = 100；项目层不再摊实收
         self.assertEqual(data["totals"]["charge_cents"], 10000)
-        by_item = {x["item_name"]: x["charge_cents"] for x in data["items"]}
-        self.assertEqual(by_item["心电图"], 2000, "加项按它的实收，不按单价")
 
 
 class EntryChargeSpinTests(unittest.TestCase):

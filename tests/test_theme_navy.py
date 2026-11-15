@@ -127,8 +127,7 @@ class ThemeNavyTests(unittest.TestCase):
             page = self.win.nav.widget(2)
             self.assertNotIsInstance(page, QScrollArea, "统计页已改为首屏可见布局")
             for name, table in (("各项目汇总", self.win.stats_item_table),
-                                ("按月汇总", self.win.stats_month_table),
-                                ("项目明细", self.win.stats_detail_table)):
+                                ("按月汇总", self.win.stats_month_table)):
                 top = table.mapTo(page, QPoint(0, 0)).y()
                 bottom = top + table.height()
                 self.assertGreaterEqual(top, 0, f"{width}x{height} 下 {name} 在页面外")

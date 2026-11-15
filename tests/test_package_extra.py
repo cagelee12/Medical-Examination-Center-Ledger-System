@@ -76,10 +76,8 @@ class ChargeWithExtraItemsTests(unittest.TestCase):
             rid, new_items=[_line("lab", 11300, 2600)],
             actor={"id": 1, "name": "李刻勤", "is_admin": True})
         data = self.db.stats_charge_overview()
+        # 整单实收 = 套餐 80 + 套餐外化验 113 = 193；项目层不再摊实收
         self.assertEqual(data["totals"]["charge_cents"], 19300)
-        by_item = {x["item_name"]: x["charge_cents"] for x in data["items"]}
-        self.assertEqual(by_item["化验"], 11300, "套餐外的化验按自己的单价")
-        self.assertEqual(by_item["胸片"], 8000, "套餐内的胸片分摊打包价")
 
     def test_export_amount_matches(self):
         rid = self._package_record()

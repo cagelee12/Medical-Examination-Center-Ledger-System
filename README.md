@@ -2,9 +2,12 @@
 
 体检中心前台使用的收费台账桌面软件：登记、查询、对账、导出、备份，全部在本机完成，不联网。
 
-- 当前版本：**v1.13.5**
+- 当前版本：**v1.15.0**
 - 技术栈：Python 3.13 + PySide6（Qt 6）+ SQLite + openpyxl + PyInstaller（目录模式）
 - 运行平台：Windows 10/11（单机单用户，无并发设计）
+
+> **开工前必读 [`docs/SOP.md`](docs/SOP.md)**：五条铁律、金额模型、各板块功能边界、
+> 开发与发布流程、已知坑。改代码之前先看它。
 
 ---
 
@@ -15,6 +18,7 @@
 | 可直接使用的程序 | `dist/体检中心台账/`（exe + `_internal` + `使用说明.txt`） |
 | 给前台看的说明 | `packaging/使用说明.txt`（随包发行，与 exe 同目录） |
 | 版本变更记录 | `CHANGELOG.md` |
+| 开发规程（**必读**） | `docs/SOP.md` |
 | 专题说明与验收报告 | `artifacts/`（价格导入口径、场景测试、独立复核、UI 规格等） |
 | 签名证书与脚本 | `packaging/codesign/`、`packaging/sign_exe.ps1` |
 

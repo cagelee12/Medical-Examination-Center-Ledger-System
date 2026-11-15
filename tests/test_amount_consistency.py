@@ -171,14 +171,18 @@ class ExportMatchesSoftwareTests(unittest.TestCase):
             window.close()
 
     def test_stats_three_views_and_total_agree(self):
-        """统计页：项目/按月/明细三张表加总都等于总计，也等于查询页之和。"""
+        """统计页：按月实收 == 总计实收 == 查询页实收之和；项目折后加总 == 总计折后。
+
+        2026-11-15 起项目层不再分摊实收（分摊出的是"化验 77.94"这种非真实收入），
+        所以恒等式从"三视图实收全等"变成"实收看按月、折后看项目"。
+        """
         overview = self.db.stats_charge_overview()
         by_records = sum(r["real_cents"] for r in self.db.list_records())
         totals = overview["totals"]["charge_cents"]
         self.assertEqual(totals, by_records)
-        self.assertEqual(sum(x["charge_cents"] for x in overview["items"]), totals)
         self.assertEqual(sum(x["charge_cents"] for x in overview["months"]), totals)
-        self.assertEqual(sum(x["share_cents"] for x in overview["lines"]), totals)
+        self.assertEqual(sum(x["final_cents"] for x in overview["items"]),
+                         overview["totals"]["final_cents"])
 
     def test_stats_export_equals_stats_page(self):
         path = self.root / "stats.xlsx"
@@ -188,14 +192,14 @@ class ExportMatchesSoftwareTests(unittest.TestCase):
         try:
             items = workbook["各项目汇总"]
             total_row = items.max_row
+            # 项目汇总第 4 列是折后（实收不再进项目层）
             self.assertAlmostEqual(items.cell(total_row, 4).value,
-                                   overview["totals"]["charge_cents"] / 100, places=2)
+                                   overview["totals"]["final_cents"] / 100, places=2)
             months = workbook["按月汇总"]
             self.assertAlmostEqual(months.cell(months.max_row, 3).value,
                                    overview["totals"]["charge_cents"] / 100, places=2)
-            detail = workbook["项目明细"]
-            detail_sum = sum((detail.cell(row, 8).value or 0) for row in range(2, detail.max_row + 1))
-            self.assertAlmostEqual(detail_sum, overview["totals"]["charge_cents"] / 100, places=2)
+            # 2026-11-15 起不再导出「项目明细」：项目层的分摊实收不是真实收入
+            self.assertEqual(workbook.sheetnames, ["各项目汇总", "按月汇总"])
         finally:
             workbook.close()
 

@@ -1507,14 +1507,12 @@ class MainWindow(QMainWindow):
         item_card = make_card()
         item_layout = QVBoxLayout(item_card)
         item_layout.setContentsMargins(18, 12, 18, 12)
-        self.stats_item_table = QTableWidget(0, 5)
+        # 项目层不出现实收：实收是整单的钱（套餐账就一个打包价），摊到项目上
+        # 只会摊出"化验 77.94"这种不是任何真实收入的数字，前台没法对账。
+        # 实收看顶部合计和「按月汇总」两张，都是整单金额。
+        self.stats_item_table = QTableWidget(0, 4)
         self.stats_item_table.setHorizontalHeaderLabels(
-            ("项目", "笔数", "数量合计", "实收合计（元）", "折后合计（元）")
-        )
-        # 「实收」是记录级金额（套餐打包价），落到项目上按标价占比分摊；
-        # 加总与按月、总计完全相等，这张表不再是"标价合计"。
-        self.stats_item_table.horizontalHeaderItem(3).setToolTip(
-            "按各项目标价占比分摊这条账的实收金额；列加总 = 总计实收。")
+            ("项目", "笔数", "数量合计", "折后合计（元）"))
         self.stats_item_table.verticalHeader().setVisible(False)
         self.stats_item_table.verticalHeader().setDefaultSectionSize(TABLE_ROW_HEIGHT)
         self.stats_item_table.setAlternatingRowColors(True)
@@ -1522,17 +1520,21 @@ class MainWindow(QMainWindow):
         self.stats_item_table.setSelectionMode(QAbstractItemView.SingleSelection)
         self.stats_item_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.stats_item_table.setVerticalScrollMode(QAbstractItemView.ScrollPerPixel)
-        self.stats_item_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
-        for col in range(1, 5):
-            self.stats_item_table.horizontalHeader().setSectionResizeMode(col, QHeaderView.ResizeToContents)
+        # 只剩 4 列时，第 0 列用 Stretch 会把整个表宽吃掉（项目名两三个字，
+        # 右边一大片空白）。改成固定 220，其余按内容自适应，多余宽度留在最右。
+        item_header = self.stats_item_table.horizontalHeader()
+        item_header.setSectionResizeMode(0, QHeaderView.Interactive)
+        item_header.resizeSection(0, 320)
+        item_header.setStretchLastSection(False)
+        for col in range(1, 4):
+            item_header.setSectionResizeMode(col, QHeaderView.ResizeToContents)
         self.stats_item_table.setMinimumHeight(60)
-        self.stats_item_table.itemSelectionChanged.connect(self.refresh_stats_details)
         # 合计放在标题行而不是表格最后一行：项目一多，表格里那行合计总被裁在框外，
         # 放到标题上就永远看得见，也省出一行给项目。
-        self.stats_item_total = QLabel("合计 实收 ¥0.00 ｜ 折后 ¥0.00")
+        self.stats_item_total = QLabel("合计 0 笔 ｜ 折后 ¥0.00")
         self.stats_item_total.setObjectName("summaryLabel")
         item_title = QHBoxLayout()
-        item_title_label = QLabel("各项目汇总（点击一行查看该项目明细）")
+        item_title_label = QLabel("各项目汇总")
         item_title_label.setObjectName("sectionTitle")
         item_title.addWidget(item_title_label)
         item_title.addStretch()
@@ -1542,8 +1544,7 @@ class MainWindow(QMainWindow):
             lambda: self.open_fullscreen_table(self.stats_item_table, "各项目汇总")))
         item_layout.addLayout(item_title)
         item_layout.addWidget(self.stats_item_table, 1)
-        # 项目表要能放下「若干项目 + 合计行」：2:1:2 时它只分到 2 行，
-        # 合计行被裁在框外（看起来像没有合计）。给到 3，让它多拿一行的位置。
+        # 只剩两张表：项目表通常十几行、按月表一两行，4:1 分纵向空间。
         layout.addWidget(item_card, 4)
 
         month_card = make_card()
@@ -1559,7 +1560,11 @@ class MainWindow(QMainWindow):
         self.stats_month_table.setAlternatingRowColors(True)
         self.stats_month_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.stats_month_table.setVerticalScrollMode(QAbstractItemView.ScrollPerPixel)
-        self.stats_month_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
+        # 月份列同理：撑满会把"2026-11"和后面的数字拉得天各一方，给固定宽度
+        month_header = self.stats_month_table.horizontalHeader()
+        month_header.setSectionResizeMode(0, QHeaderView.Interactive)
+        month_header.resizeSection(0, 320)
+        month_header.setStretchLastSection(False)
         for col in range(1, 4):
             self.stats_month_table.horizontalHeader().setSectionResizeMode(col, QHeaderView.ResizeToContents)
         # 最小高必须容得下「表头 + 一整行」：表头实测 39px、行高 30px，
@@ -1567,44 +1572,9 @@ class MainWindow(QMainWindow):
         self.stats_month_table.setMinimumHeight(92)
         month_layout.addLayout(self._table_title_row("按月汇总", self.stats_month_table))
         month_layout.addWidget(self.stats_month_table, 1)
-        # 三张表按内容分权：按月汇总通常只有 1~3 行，给它和 15 行的项目表同权
-        # 反而浪费纵向空间，所以保持 2:1:2，只把最小高抬到"容得下一整行"。
+        # 按月汇总通常只有 1~3 行，给 1 份；最小高抬到"容得下一整行"。
         layout.addWidget(month_card, 1)
 
-        detail_card = make_card()
-        detail_layout = QVBoxLayout(detail_card)
-        detail_layout.setContentsMargins(18, 12, 18, 12)
-        self.stats_detail_table = QTableWidget(0, 8)
-        self.stats_detail_table.setHorizontalHeaderLabels(
-            ("日期", "台账类型", "单位", "姓名", "数量", "单价（元）",
-             "实收（元）", "折后金额（元）")
-        )
-        self.stats_detail_table.horizontalHeaderItem(6).setToolTip(
-            "这一行分摊到的实收金额（按标价占比切分）；整列加总 = 该项目实收合计。")
-        self.stats_detail_table.verticalHeader().setVisible(False)
-        self.stats_detail_table.verticalHeader().setDefaultSectionSize(TABLE_ROW_HEIGHT)
-        self.stats_detail_table.setAlternatingRowColors(True)
-        self.stats_detail_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
-        self.stats_detail_table.setVerticalScrollMode(QAbstractItemView.ScrollPerPixel)
-        # 8 列里只有"单位"需要吃剩余宽度，其余按内容+表头自适应：
-        # 固定 100px 时"折后金额（元）"这类长表头会被截掉十来个像素。
-        detail_header_view = self.stats_detail_table.horizontalHeader()
-        detail_header_view.setMinimumSectionSize(72)
-        detail_header_view.setSectionResizeMode(2, QHeaderView.Stretch)
-        for col in (0, 1, 3, 4, 5, 6, 7):
-            detail_header_view.setSectionResizeMode(col, QHeaderView.ResizeToContents)
-        self.stats_detail_table.setMinimumHeight(60)
-        # 标题文字随选中项目变化，按钮固定在标题行最右侧
-        detail_header = QHBoxLayout()
-        self.stats_detail_title = QLabel("项目明细（先在上方表格选择一个项目）")
-        self.stats_detail_title.setObjectName("sectionTitle")
-        detail_header.addWidget(self.stats_detail_title)
-        detail_header.addStretch()
-        detail_header.addWidget(fullscreen_button(
-            lambda: self.open_fullscreen_table(self.stats_detail_table, "项目明细")))
-        detail_layout.addLayout(detail_header)
-        detail_layout.addWidget(self.stats_detail_table, 1)
-        layout.addWidget(detail_card, 2)
         # 同查询页：改日期立刻按新范围重算，不依赖用户记得点「统计」
         self._stats_refresh_timer = QTimer(self)
         self._stats_refresh_timer.setSingleShot(True)
@@ -1612,8 +1582,7 @@ class MainWindow(QMainWindow):
         self._stats_refresh_timer.timeout.connect(self.refresh_stats)
         self.stats_start.dateChanged.connect(lambda _date: self._stats_refresh_timer.start())
         self.stats_end.dateChanged.connect(lambda _date: self._stats_refresh_timer.start())
-        # 不用滚动页：三张表都必须在首屏可见（哪怕矮），否则"项目明细"会被
-        # 整页滚动推到视口外，用户根本不知道下面还有一张表。表格内部各自滚动，
+        # 不用滚动页：两张表都必须在首屏可见（哪怕矮）。表格内部各自滚动，
         # 需要放大看时用标题行的「全屏查看」。
         return tab
 
@@ -3060,40 +3029,36 @@ class MainWindow(QMainWindow):
         )
 
     def refresh_stats(self):
-        """统计页三张表：金额一律按「实收」口径（病人实际交的钱）。
+        """统计页两张表：实收只到「整单 / 按月」两层，项目层不摊实收。
 
-        项目维度没有自己的实收数据，只能按标价占比把记录实收分摊下去；
-        分摊在 `stats_charge_overview` 里做，并保证
+        以前为了让三张表加总相等，把整单实收按标价占比分摊到项目行，摊出来的是
+        "化验 77.94"这种不是任何真实收入的数字（套餐就是一单 80，没有哪项收了
+        77.94），前台看不懂也对不了账。现在：
 
-            Σ 项目实收 == Σ 按月实收 == Σ 明细实收 == 总计实收
-
-        页面三张表因此不会互相打架。
+          · 顶部合计、按月汇总 —— 整单实收，真实收入；
+          · 各项目汇总 —— 笔数 / 数量 / 折后，只回答"哪些项目做得多"。
         """
         start, end, channel = self._stats_range()
         data = self.db.stats_charge_overview(start, end, channel)
-        self._stats_charge = data
         rows = data["items"]
         months = data["months"]
         totals = data["totals"]
-        self._stats_rows = rows
 
         self.stats_item_table.blockSignals(True)
         self.stats_item_table.setRowCount(len(rows))
         for row, item_data in enumerate(rows):
             values = (
                 item_data["item_name"], str(item_data["record_count"]),
-                str(item_data["total_quantity"]),
-                money(item_data["charge_cents"]), money(item_data["final_cents"]),
+                str(item_data["total_quantity"]), money(item_data["final_cents"]),
             )
             for col, value in enumerate(values):
-                cell = money_item(value) if col in (3, 4) else QTableWidgetItem(value)
+                cell = money_item(value) if col == 3 else QTableWidgetItem(value)
                 if col in (1, 2):
                     cell.setTextAlignment(Qt.AlignCenter)
                 self.stats_item_table.setItem(row, col, cell)
         self.stats_item_table.blockSignals(False)
         self.stats_item_total.setText(
-            f'合计 {totals["record_count"]} 笔 ｜ 实收 {money(totals["charge_cents"])}'
-            f' ｜ 折后 {money(totals["final_cents"])}')
+            f'合计 {totals["record_count"]} 笔 ｜ 折后 {money(totals["final_cents"])}')
 
         self.stats_month_table.setRowCount(len(months))
         for row, month_data in enumerate(months):
@@ -3110,39 +3075,6 @@ class MainWindow(QMainWindow):
         self.stats_summary.setText(
             f'共 {totals["record_count"]} 笔  ·  实收合计 {money(totals["charge_cents"])}'
             f'  ·  折后合计 {money(totals["final_cents"])}'
-        )
-        self.refresh_stats_details()
-
-    def refresh_stats_details(self):
-        row = self.stats_item_table.currentRow()
-        rows = getattr(self, "_stats_rows", [])
-        data = getattr(self, "_stats_charge", None) or {"lines": []}
-        if not 0 <= row < len(rows):
-            self.stats_detail_table.setRowCount(0)
-            self.stats_detail_title.setText("项目明细（先在上方表格选择一个项目）")
-            return
-        item_code = rows[row]["item_code"]
-        item_name = rows[row]["item_name"]
-        # 直接从上面那次查询的明细缓存里筛，保证明细之和 == 该项目的实收合计
-        details = [x for x in data["lines"] if x["item_code"] == item_code]
-        self.stats_detail_table.setRowCount(len(details))
-        for row_index, line in enumerate(details):
-            values = (
-                line["record_date"], line["channel"], line["unit"], line["person_name"],
-                str(line["quantity"]), money(line["unit_price_cents"]),
-                money(line.get("share_cents", 0)), money(line["final_amount_cents"]),
-            )
-            for col, value in enumerate(values):
-                cell = money_item(value) if col in (5, 6, 7) else QTableWidgetItem(value)
-                if col in (0, 1, 4):
-                    cell.setTextAlignment(Qt.AlignCenter)
-                self.stats_detail_table.setItem(row_index, col, cell)
-        # 这里要用分摊额 share_cents：charge_cents 是"这一行自己填的实收"，
-        # 没填过就是 None，直接相加会抛 TypeError（异常在 Qt 槽里被吞掉，
-        # 前台只看到"点了没反应"）。项目实收 = 各行分摊额之和。
-        detail_total = sum(x.get("share_cents", 0) for x in details)
-        self.stats_detail_title.setText(
-            f'{item_name} 明细：{len(details)} 条  ·  实收合计 {money(detail_total)}'
         )
 
     def verify_books(self):

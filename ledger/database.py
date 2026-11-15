@@ -1684,25 +1684,21 @@ class Database:
                                       "total_price_cents": 0, "total_refund_cents": 0}
 
     def stats_charge_overview(self, start_date="", end_date="", channel=""):
-        """统计页三张表的数据，金额一律按「实收」口径。
+        """统计页两张表 + 顶部合计的数据。
 
-        实收是**记录级**金额：套了带打包价的套餐就取套餐实收，否则是 Σ(单价 × 数量)。
-        要落到单个项目上只能分摊——按项目标价占该记录标价合计的比例切分，
-        分位余数补给该记录的最后一行。这样
+        金额口径（2026-11-15 定稿）：
 
-            Σ 项目实收 == Σ 记录实收 == 总计实收
-
-        三张表不会互相打架；这条恒等式就是"统计页数据一致"的定义。
+          · **实收只到「整单」和「按月」两层**。它是记录级的钱——套餐账就是一个
+            打包价（健康证 80），不属于任何单个项目。
+          · **项目层只统计 笔数 / 数量 / 折后**。以前为了让三张表加总相等，
+            把整单实收按标价占比分摊到项目行（套餐 80 元摊出"化验 77.94"），
+            那个数不是任何一笔真实收入，前台看不懂、也对不了账，已取消分摊。
 
         返回：
             {
-              "items":  [{item_code, item_name, record_count, total_quantity,
-                          charge_cents, final_cents}],
+              "items":  [{item_code, item_name, record_count, total_quantity, final_cents}],
               "months": [{month, record_count, total_quantity, charge_cents, final_cents}],
               "totals": {record_count, total_quantity, charge_cents, final_cents},
-              "lines":  [{line_id, record_id, record_date, channel, unit, person_name,
-                          item_code, item_name, quantity, unit_price_cents,
-                          charge_cents, final_cents}],
             }
         """
         clause, params = self._range_conditions(start_date, end_date, channel)
@@ -1711,10 +1707,11 @@ class Database:
                 "SELECT r.id, r.record_date, r.charge_cents FROM records r "
                 f"{clause} ORDER BY r.record_date, r.id", params)]
             lines = [dict(r) for r in conn.execute(
-                "SELECT ri.id AS line_id, ri.record_id, ri.item_code, ri.item_name, "
-                "ri.quantity, ri.unit_price_cents, ri.final_amount_cents, ri.from_package, "
-                "ri.charge_cents, "
-                "r.record_date, r.channel, r.unit, r.name AS person_name "
+                # unit_price_cents 必须选出来：line_charge_cents 靠它算"没填实收"的行，
+                # 漏了会让整条账的实收变成 0（测试当场抓到过）。
+                "SELECT ri.record_id, ri.item_code, ri.item_name, ri.quantity, "
+                "ri.unit_price_cents, ri.final_amount_cents, ri.from_package, "
+                "ri.charge_cents, r.record_date "
                 "FROM record_items ri JOIN records r ON r.id = ri.record_id "
                 f"{clause} ORDER BY r.record_date, r.id, ri.id", params)]
 
@@ -1722,52 +1719,19 @@ class Database:
         for line in lines:
             by_record.setdefault(line["record_id"], []).append(line)
 
-        for record in records:
-            group = by_record.get(record["id"], [])
-            has_package_price = record["charge_cents"] is not None
-            package_price = int(record["charge_cents"]) if has_package_price else 0
-            in_package = [x for x in group if x.get("from_package")]
-            outside = [x for x in group if not x.get("from_package")]
-            # 实收先按唯一口径算准（和历史账分支一致），再往下分摊到项目行
-            record["charge_cents"] = resolve_charge_cents(
-                record["charge_cents"],
-                sum(line_charge_cents(x) for x in group),
-                sum(line_charge_cents(x) for x in outside),
-                bool(in_package))
-            if has_package_price and not in_package:
-                # 历史账：有打包价但明细没标来源，整条按打包价看，明细只用来分摊
-                in_package = list(group)
-                outside = []
-            # 套餐外的行按自己的标价另收，不参与打包价分摊——
-            # 这样「套餐 80 + 加一项化验 113」里，化验那行就实打实是 113。
-            # 注意：分摊结果写进 share_cents，绝不能覆盖 charge_cents ——
-            # 后者是这一行自己填的实收（单价是医保定价，实收可能更低）。
-            for line in outside:
-                line["share_cents"] = line_charge_cents(line)
-            if not in_package:
-                continue
-            package_sum = sum(x["unit_price_cents"] * x["quantity"] for x in in_package)
-            if package_sum > 0:
-                allocated = 0
-                for line in in_package[:-1]:
-                    share = package_price * line["unit_price_cents"] * line["quantity"] // package_sum
-                    line["share_cents"] = share
-                    allocated += share
-                in_package[-1]["share_cents"] = package_price - allocated
-            else:
-                # 套餐里的项目标价都是 0（例如普检）：平均分，余数给最后一行
-                base = package_price // len(in_package)
-                for line in in_package[:-1]:
-                    line["share_cents"] = base
-                in_package[-1]["share_cents"] = package_price - base * (len(in_package) - 1)
-
         items, months = {}, {}
         totals = {"record_count": 0, "total_quantity": 0, "charge_cents": 0, "final_cents": 0}
         for record in records:
             group = by_record.get(record["id"], [])
-            charge = record["charge_cents"]
+            # 整单实收走唯一口径（套餐价 + 套餐外项目），与查询页、导出一致
+            charge = resolve_charge_cents(
+                record["charge_cents"],
+                sum(line_charge_cents(x) for x in group),
+                sum(line_charge_cents(x) for x in group if not x.get("from_package")),
+                any(x.get("from_package") for x in group))
             final = sum(x["final_amount_cents"] for x in group)
             quantity = sum(x["quantity"] for x in group)
+
             totals["record_count"] += 1
             totals["total_quantity"] += quantity
             totals["charge_cents"] += charge
@@ -1786,20 +1750,15 @@ class Database:
                 key = line["item_code"]
                 item = items.setdefault(key, {
                     "item_code": key, "item_name": line["item_name"],
-                    "record_count": 0, "total_quantity": 0,
-                    "charge_cents": 0, "final_cents": 0})
+                    "record_count": 0, "total_quantity": 0, "final_cents": 0})
                 item["record_count"] += 1          # 明细行数（同项目多行各算一行）
                 item["total_quantity"] += line["quantity"]
-                item["charge_cents"] += line["share_cents"]
                 item["final_cents"] += line["final_amount_cents"]
 
-        # 同一项目可能改过名：以出现次数最多的名字为准
         return {
-            "items": sorted(items.values(), key=lambda x: (-x["charge_cents"], x["item_name"])),
+            "items": sorted(items.values(), key=lambda x: (-x["final_cents"], x["item_name"])),
             "months": [months[k] for k in sorted(months)],
             "totals": totals,
-            "lines": sorted(lines, key=lambda x: (x["record_date"], x["record_id"], x["line_id"]),
-                            reverse=True),
         }
 
     def backup(self, destination):

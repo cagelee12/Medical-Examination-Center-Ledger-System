@@ -202,11 +202,12 @@ class DatabaseTests(unittest.TestCase):
             count = export_stats_excel(self.db, path, "2026-11-01", "2026-11-30")
             self.assertEqual(count, 1)
             wb = load_workbook(path)
-            self.assertEqual(wb.sheetnames, ["各项目汇总", "按月汇总", "项目明细"])
+            # 2026-11-15 起只有两张表：项目层不摊实收，明细表不再导出
+            self.assertEqual(wb.sheetnames, ["各项目汇总", "按月汇总"])
             self.assertEqual(wb["各项目汇总"]["A2"].value, "彩超")
-            self.assertEqual(wb["各项目汇总"]["E2"].value, 6)
+            self.assertEqual(wb["各项目汇总"]["D2"].value, 6, "项目层第 4 列是折后")
             self.assertEqual(wb["按月汇总"]["A2"].value, "2026-11")
-            self.assertEqual(wb["项目明细"]["I2"].value, 6)
+            self.assertEqual(wb["按月汇总"]["C2"].value, 100, "按月实收 = 单价 50 × 2")
 
 
 class ExportTests(unittest.TestCase):
