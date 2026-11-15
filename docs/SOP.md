@@ -182,17 +182,24 @@ QT_QPA_PLATFORM=offscreen PYTHONPATH="$PWD" \
 ### 发布
 
 ```bash
-.venv/Scripts/python.exe tools/bump_version.py 1.15.0    # 版本号三处一起改
-.venv/Scripts/python.exe tools/bump_version.py --check    # 打包前校验
-rm -rf build && PYTHONPATH="$PWD" .venv/Scripts/python.exe -m PyInstaller \
-  --noconfirm --distpath dist_v1150 --workpath build 体检中心台账.spec
-"C:/Users/admin/.workbuddy/binaries/python/envs/default/Scripts/python.exe" \
-  tools/sign_exe_winapi.py --exe "dist_v1150/体检中心台账/体检中心台账.exe"
-# 签名后必须重打 rar（签名前的包作废）
-"/c/Program Files/WinRAR/Rar.exe" a -r -m3 -ep1 -idq \
-  "dist/体检中心台账-v1.15.0.rar" "dist_v1150/体检中心台账"
-git add -A && git commit && git tag v1.15.0
+# 一条命令：版本校验 → 打包 → 补随包文件 → 签名 → 校验 → 打 rar
+.venv/Scripts/python.exe tools/bump_version.py 1.15.2     # 先改版本号（三处）
+.venv/Scripts/python.exe tools/build_release.py            # 再出包
+git add -A && git commit && git tag v1.15.2
 ```
+
+`build_release.py` 做的事（**不要绕过它手敲 PyInstaller**）：
+
+1. `bump_version --check` 校验版本号三处一致；
+2. PyInstaller 打到 `dist_v{版本去点}/`；
+3. 复制 `packaging/使用说明.txt` 与 `accounts_seed.json` 到 **exe 同级**
+   —— 说明放这里用户才看得见；清单放这里 `seed_path()` 才会优先读它
+   （现场改名单不用重新打包）；
+4. 调 `tools/sign_exe_winapi.py` 签名（**必须在打包之后**）；
+5. 校验：无 `.bat/.cmd`、随包文件齐全；
+6. 最后才压 rar（签名前的包会作废）。
+
+> 历史坑：1.14.1 ~ 1.15.1 四个包因为手工漏了第 3 步，里面根本没有 `使用说明.txt`。
 
 ---
 
