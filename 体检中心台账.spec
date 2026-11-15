@@ -5,7 +5,9 @@ a = Analysis(
     ['app.py'],
     pathex=[],
     binaries=[],
-    datas=[('assets/icon.png', 'assets'), ('accounts_seed.json', '.')],
+    datas=[('assets/icon.png', 'assets'),
+           ('assets/ui_zh_CN.qm', 'assets'),   # 弹窗按钮中文化（Yes/No → 确认/取消）
+           ('accounts_seed.json', '.')],
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},

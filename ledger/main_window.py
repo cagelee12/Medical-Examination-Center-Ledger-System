@@ -490,7 +490,7 @@ class DuplicateCustomerDialog(QDialog):
         self.target_id = matches[0]["id"]
         self.choice = "cancel"
         first = matches[0]
-        self.setWindowTitle("发现同客户台账")
+        self.setWindowTitle("同日同客户台账提示")
         # 七列（含「项目摘要」）挤在默认宽度里会被截掉，给个够用的初始尺寸
         self.resize(900, 420)
         layout = QVBoxLayout(self)
@@ -499,7 +499,8 @@ class DuplicateCustomerDialog(QDialog):
         # 文案必须写清是哪一天：以前写"今天"，补录历史日期时用户会以为
         # 系统拿当天的数据来比对，误判成"不同天也弹窗"。
         layout.addWidget(QLabel(
-            f'{first["record_date"]}「{unit} / {first["name"]}」这一天已有 {len(matches)} 条台账记录：'))
+            f"{first['record_date']} 当天，「{unit} / {first['name']}」"
+            f"已存在 {len(matches)} 条台账记录："))
         table = QTableWidget(len(matches), 7)
         table.setHorizontalHeaderLabels(
             ("台账", "日期", "类型", "记账人", "项目数", "金额", "项目摘要"))
@@ -528,16 +529,16 @@ class DuplicateCustomerDialog(QDialog):
             lambda: setattr(self, "target_id", table.item(table.currentRow(), 0).data(Qt.UserRole)))
         layout.addWidget(table)
         tip = QLabel(
-            "提示：只有「同一天 + 同单位 + 同姓名」才会出现这个提示。\n"
-            "如果这是同一个人的同一笔业务、只是要加项目，选「补录到选中记录」；\n"
-            "如果是两个人同名（或两笔分开结算的业务），选「另开一条新台账」。")
+            "说明：仅当「同一天 + 同单位 + 同姓名」时出现本提示。\n"
+            "若为同一人的同一笔业务、仅需追加项目，请选择「补录至选中记录」；\n"
+            "若为同名不同人，或属两笔独立结算的业务，请选择「另开新台账」。")
         tip.setStyleSheet(f"color:{TEXT_DISABLED};")
         tip.setWordWrap(True)
         layout.addWidget(tip)
 
         buttons = QDialogButtonBox(self)
-        append_button = buttons.addButton("补录到选中记录", QDialogButtonBox.AcceptRole)
-        new_button = buttons.addButton("另开一条新台账", QDialogButtonBox.ActionRole)
+        append_button = buttons.addButton("补录至选中记录", QDialogButtonBox.AcceptRole)
+        new_button = buttons.addButton("另开新台账", QDialogButtonBox.ActionRole)
         cancel_button = buttons.addButton("取消", QDialogButtonBox.RejectRole)
         append_button.setObjectName("primaryButton")
         append_button.clicked.connect(lambda: self._finish("append"))
@@ -632,11 +633,14 @@ class PendingRecordsDialog(QDialog):
         rows = sorted({self.table.item(index.row(), 0).data(Qt.UserRole)
                        for index in self.table.selectionModel().selectedRows()})
         if not rows:
-            QMessageBox.information(self, "未选择", "请先选中要确认的记录（可按住 Ctrl 多选）。")
+            QMessageBox.information(
+                self, "未选择记录",
+                "请先选中需要核对的记录，可按住 Ctrl 键多选。")
             return
         answer = QMessageBox.question(
-            self, "确认核对",
-            f"确认选中的 {len(rows)} 笔金额属实，并标记为已核对？",
+            self, "核对确认",
+            f"即将把选中的 {len(rows)} 笔台账标记为「已核对」。\n\n"
+            "请确认这些记录的实收与折后金额均已核实无误。",
             QMessageBox.Yes | QMessageBox.No, QMessageBox.No,
         )
         if answer != QMessageBox.Yes:
@@ -831,11 +835,13 @@ class PackageDialog(QDialog):
     def _on_accept(self):
         name = self.name_edit.text().strip()
         if not name:
-            QMessageBox.warning(self, "名称不能为空", "请填写套餐名称。")
+            QMessageBox.warning(
+                self, "套餐名称为空", "请填写套餐名称后再保存。")
             return
         items = self._collect()
         if not items:
-            QMessageBox.warning(self, "没有项目", "套餐至少要包含一个项目。")
+            QMessageBox.warning(
+                self, "套餐内容为空", "套餐至少需包含一个体检项目，请先添加项目。")
             return
         self.result = {
             "name": name,
@@ -2117,10 +2123,13 @@ class MainWindow(QMainWindow):
         """
         package_id = self.package_combo.currentData()
         if not package_id:
-            QMessageBox.information(self, "未选择套餐", "请先在下拉框里选择套餐模板。")
+            QMessageBox.information(
+                self, "未选择套餐模板",
+                "请先在下拉框中选择需要套用的套餐模板，再执行套用操作。")
             return
         if self.entry_locked and not self.entry_can_append:
-            QMessageBox.information(self, "只读", "该台账由他人录入，你没有修改权限。")
+            QMessageBox.information(
+                self, "操作受限", "该台账由其他人员录入，当前账户无修改权限。")
             return
         try:
             package = self.db.get_package(package_id)
@@ -2175,31 +2184,34 @@ class MainWindow(QMainWindow):
         message = "，".join(parts) + "。"
         self.statusBar().showMessage(message, 8000)
         if not added:
-            QMessageBox.information(self, "没有可添加的项目", message)
+            QMessageBox.information(self, "无可添加项目", message)
 
     def add_entry_line(self):
         line = self._current_line()
         if not line["code"]:
             return
         if self.entry_locked and not self.entry_can_append:
-            QMessageBox.information(self, "只读", "该台账由他人录入，你没有修改权限。")
+            QMessageBox.information(
+                self, "操作受限", "该台账由其他人员录入，当前账户无修改权限。")
             return
         duplicate = next((x for x in self.entry_lines if self._same_line(x, line)), None)
         if duplicate is not None:
             if self.entry_locked:
                 owner = self._line_owner(duplicate) or "他人"
                 QMessageBox.information(
-                    self, "项目已存在",
-                    f'「{self.item_combo.currentText()}」已由 {owner} 按相同的数量和价格录入，'
-                    f"请直接联系 {owner} 或管理员修改数量。")
+                    self, "项目重复",
+                    f'「{self.item_combo.currentText()}」已由 {owner} 按相同的数量与单价录入。\n'
+                    f"如需调整数量，请联系 {owner} 或管理员。")
             else:
                 QMessageBox.information(
-                    self, "项目已存在",
-                    "同一项目、数量和价格的行已存在，请选中表格行后修改；"
-                    "如果价格不同，可以改完金额再添加。")
+                    self, "项目重复",
+                    "明细表中已存在项目、数量与单价完全相同的记录。\n"
+                    "如需修改，请选中该行后编辑；若为不同价格，请调整金额后再添加。")
             return
         if not self.item_enabled.get(line["code"], True):
-            QMessageBox.information(self, "项目已停用", "该项目已停用，如需继续使用请在“价格与项目设置”中启用。")
+            QMessageBox.information(
+                self, "项目已停用",
+                "该项目当前处于停用状态。如需继续使用，请在「价格与项目设置」中启用。")
             return
         self.draft.add(line)
         self.refresh_entry_table()
@@ -2208,19 +2220,27 @@ class MainWindow(QMainWindow):
     def update_entry_line(self):
         row = self.entry_table.currentRow()
         if row < 0:
-            QMessageBox.information(self, "未选择", "请先在表格中选择要更新的项目行。")
+            QMessageBox.information(
+                self, "未选择明细行", "请先在明细表中选择需要修改的项目行。")
             return
         if not self._line_editable(row):
             QMessageBox.information(
-                self, "不能修改", "该明细行由他人录入，你只能修改自己追加的项目；如需调整请联系原记账人或管理员。")
+                self, "操作受限",
+                "该明细行由其他人员录入，仅可修改本账户追加的项目。\n"
+                "如需调整他人录入的明细，请联系原记账人或管理员。")
             return
         line = self._current_line()
         if any(i != row and self._same_line(x, line) for i, x in enumerate(self.entry_lines)):
-            QMessageBox.warning(self, "项目重复", "同一项目、数量和价格的行已经存在，不能改成完全一样的两行。")
+            QMessageBox.warning(
+                self, "项目重复",
+                "已存在项目、数量与单价完全相同的明细行，无法保存为两行完全相同的记录。\n"
+                "请调整数量或金额后重试。")
             return
         old_code = self.entry_lines[row]["code"]
         if not self.item_enabled.get(line["code"], True) and line["code"] != old_code:
-            QMessageBox.information(self, "项目已停用", "该项目已停用，不能替换为新的停用项目。")
+            QMessageBox.information(
+                self, "项目已停用",
+                "该项目当前处于停用状态，无法作为替换项目使用。")
             return
         # 行 id、来源标记、原录入人由 EntryDraft.replace 统一保住：
         # 丢 id 会让保存多插一行，丢 from_package 会让套餐行被重复计价（80→174）。
@@ -2234,7 +2254,9 @@ class MainWindow(QMainWindow):
             return
         if not self._line_editable(row):
             QMessageBox.information(
-                self, "不能删除", "该明细行由他人录入，你只能删除自己追加的项目；如需调整请联系原记账人或管理员。")
+                self, "操作受限",
+                "该明细行由其他人员录入，仅可删除本账户追加的项目。\n"
+                "如需调整他人录入的明细，请联系原记账人或管理员。")
             return
         self.draft.remove(row)          # 已入库的行自动记进待删列表
         self._maybe_clear_package()     # 套餐行删光了，打包价跟着失效
@@ -2367,7 +2389,9 @@ class MainWindow(QMainWindow):
         if not self.entry_dirty:
             return True
         answer = QMessageBox.question(
-            self, "放弃未保存内容", "当前登记页有尚未保存的内容，确定放弃并继续吗？",
+            self, "放弃未保存内容",
+            "当前登记页存在尚未保存的录入内容。\n"
+            "继续操作将放弃这些内容，且不可恢复。\n\n确定继续吗？",
             QMessageBox.Yes | QMessageBox.No, QMessageBox.No,
         )
         return answer == QMessageBox.Yes
@@ -2665,7 +2689,7 @@ class MainWindow(QMainWindow):
         if not allow_loss:
             decision = self._confirm_loss_if_any(interactive)
             if decision == "cancel":
-                self.autosave_label.setText("自动保存：返款大于实收，未保存")
+                self.autosave_label.setText("自动保存：金额校验未通过，未保存")
                 return SAVE_CANCEL
             if decision == "defer":
                 return SAVE_FAIL
@@ -2720,7 +2744,7 @@ class MainWindow(QMainWindow):
             return SAVE_OK
         except LossError as exc:
             # 前置预检漏掉的情况（例如库里还有界面没载入的行）：这里不静默失败
-            self.autosave_label.setText("自动保存：返款大于实收，未保存")
+            self.autosave_label.setText("自动保存：金额校验未通过，未保存")
             self.statusBar().showMessage(str(exc), 12000)
             return SAVE_FAIL
         except PermissionError as exc:
@@ -2755,20 +2779,32 @@ class MainWindow(QMainWindow):
         total_final = self.draft.total_final()
         charge = self.entry_charge_total_cents()
         if not interactive:
-            self.autosave_label.setText("自动保存：返款大于实收，未保存")
+            self.autosave_label.setText("自动保存：金额校验未通过，未保存")
             self.statusBar().showMessage(
-                f"返款 {total_final / 100:,.2f} 元 大于 实收 {charge / 100:,.2f} 元，"
-                f"这一单会亏 {gap / 100:,.2f} 元。改小「折后金额」后自动保存。", 12000)
+                f"金额校验未通过：返款 {total_final / 100:,.2f} 元 高于 实收 "
+                f"{charge / 100:,.2f} 元，差额 {gap / 100:,.2f} 元。"
+                f"请调整「折后金额」后继续录入。", 12000)
             return "defer"
-        answer = QMessageBox.question(
-            self, "这一单会赔钱",
-            f"返款合计 {total_final / 100:,.2f} 元\n"
-            f"实收合计 {charge / 100:,.2f} 元\n"
-            f"差额 {gap / 100:,.2f} 元（返款比实收多，这一单是亏的）\n\n"
-            "返款是给检查科室的诊断费，通常应小于实收。\n"
-            "请先核对各行「折后金额」是否填多、或实收是否漏收。\n\n"
-            "确实要这样保存吗？",
-            QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+        # 用实例而不是静态方法：QMessageBox.question 的正文宽度不由调用方控制，
+        # 长文案会被压到 200px 左右、每行折成几个字，读起来很费劲。
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Question)
+        box.setWindowTitle("金额校验未通过")
+        box.setText(
+            "本单返款金额高于实收金额，入账逻辑存在矛盾。\n\n"
+            f"　　返款 {total_final / 100:,.2f} 元\n"
+            f"　　实收 {charge / 100:,.2f} 元\n"
+            f"　　差额 {gap / 100:,.2f} 元\n\n"
+            "返款为支付给检查科室的诊断费用，\n"
+            "正常应低于实收金额。\n"
+            "请核对各明细行的「折后金额」是否录入有误，\n"
+            "或本单实收是否存在漏收。\n\n"
+            "如确认按当前金额保存，请选择「确认」。")
+        box.setStandardButtons(QMessageBox.Yes | QMessageBox.No)
+        box.setDefaultButton(QMessageBox.No)
+        # 只约束这个对话框的正文宽度：QMessageBox 默认按最窄文本排版
+        box.setStyleSheet("QLabel#qt_msgbox_label { min-width: 380px; }")
+        answer = box.exec()
         return "allow" if answer == QMessageBox.Yes else "cancel"
 
     def _sync_entry_line_ids(self):
@@ -2822,8 +2858,9 @@ class MainWindow(QMainWindow):
             pending = [dict(line) for line in self.entry_lines if line.get("id") is None]
             if not pending:
                 QMessageBox.information(
-                    self, "没有可补录的项目",
-                    "当前页面没有新加的项目。要修改这条已有的账，请到「记录查询」里双击它。")
+                    self, "无可补录项目",
+                    "当前页面没有新增的项目明细。\n"
+                    "如需修改该条台账，请在「记录查询」中双击打开。")
                 return "cancel"
             if not self._open_record(dialog.target_id, pending_lines=pending):
                 return "cancel"
@@ -2876,11 +2913,11 @@ class MainWindow(QMainWindow):
                 allow_loss=allow_loss,
             )
         except LossError as exc:
-            self.autosave_label.setText("自动保存：返款大于实收，未保存")
+            self.autosave_label.setText("自动保存：金额校验未通过，未保存")
             self.statusBar().showMessage(str(exc), 12000)
             return False
         except PermissionError as exc:
-            QMessageBox.warning(self, "不能保存", str(exc))
+            QMessageBox.warning(self, "保存未完成", str(exc))
             self._reload_current_record()
             return False
         except (ValueError, sqlite3.Error) as exc:
@@ -2908,7 +2945,7 @@ class MainWindow(QMainWindow):
         try:
             record = self.db.get_record(record_id)
         except (ValueError, sqlite3.Error) as exc:
-            QMessageBox.warning(self, "无法打开记录", str(exc))
+            QMessageBox.warning(self, "无法打开台账", str(exc))
             return False
         # 一次性接住记录 id、明细行、打包价、套餐名，并清空待删列表；
         # 载入的是已有台账，entry_is_new_session 会被置为 False（保存时不清空页面）
@@ -2936,8 +2973,9 @@ class MainWindow(QMainWindow):
                 line.setdefault("created_by", self._operator_name())
             if skipped:
                 QMessageBox.information(
-                    self, "项目已存在",
-                    f'有 {len(skipped)} 个项目在该台账中已存在，未重复追加；如需增加数量请联系原记账人或管理员。')
+                    self, "项目重复",
+                    f"{len(skipped)} 个项目在该台账中已存在相同明细，未重复追加。\n"
+                    "如需增加数量，请联系原记账人或管理员。")
         self.refresh_entry_table()
         # 历史台账里可能包含已停用项目，临时放行以便查看和追加
         self._refresh_entry_item_prices(extra_codes=[line["item_code"] for line in record["items"]])
@@ -2980,7 +3018,8 @@ class MainWindow(QMainWindow):
                 # 但也不能默默把未保存的内容丢弃——问一次再走。
                 answer = QMessageBox.question(
                     self, "放弃未保存的修改",
-                    "当前登记页有未保存的修改，确定放弃这些修改并关闭吗？",
+                    "当前登记页存在尚未保存的修改。\n"
+                    "关闭窗口将放弃这些修改，且不可恢复。\n\n确定关闭吗？",
                     QMessageBox.Yes | QMessageBox.No, QMessageBox.No,
                 )
                 if answer != QMessageBox.Yes:
@@ -2989,8 +3028,9 @@ class MainWindow(QMainWindow):
             elif result != SAVE_OK:
                 detail = getattr(self, "entry_last_error", "") or "请检查数据或磁盘状态。"
                 QMessageBox.warning(
-                    self, "保存失败",
-                    f"关闭前自动保存失败：{detail}\n修改尚未写入，请处理后再关闭。",
+                    self, "保存未完成",
+                    f"关闭前自动保存未成功：{detail}\n\n"
+                    "本次修改尚未写入数据库。请先处理上述问题，再关闭窗口。",
                 )
                 event.ignore()
                 return
@@ -3175,9 +3215,11 @@ class MainWindow(QMainWindow):
         try:
             count = export_stats_excel(self.db, destination, start, end, channel)
             self.statusBar().showMessage(f"统计已导出：{destination}", 6000)
-            QMessageBox.information(self, "导出完成", f"已导出 {count} 个项目的统计结果。\n{destination}")
+            QMessageBox.information(
+                self, "导出完成",
+                f"已导出 {count} 个项目的统计数据。\n\n文件位置：{destination}")
         except (ValueError, OSError, sqlite3.Error) as exc:
-            QMessageBox.warning(self, "导出失败", str(exc))
+            QMessageBox.warning(self, "导出未完成", str(exc))
 
     def reset_query(self):
         self.keyword_edit.clear()
@@ -3196,7 +3238,8 @@ class MainWindow(QMainWindow):
     def edit_selected_record(self):
         record_id = self.selected_record_id()
         if record_id is None:
-            QMessageBox.information(self, "未选择", "请先选择一条台账记录。")
+            QMessageBox.information(
+                self, "未选择记录", "请先在列表中选择一条台账记录。")
             return
         if record_id != self.current_record_id and not self.confirm_discard_entry():
             return
@@ -3205,19 +3248,24 @@ class MainWindow(QMainWindow):
     def delete_selected_record(self):
         record_id = self.selected_record_id()
         if record_id is None:
-            QMessageBox.information(self, "未选择", "请先选择一条台账记录。")
+            QMessageBox.information(
+                self, "未选择记录", "请先在列表中选择一条台账记录。")
             return
         try:
             record = self.db.get_record(record_id)
         except (ValueError, sqlite3.Error) as exc:
-            QMessageBox.warning(self, "无法读取记录", str(exc))
+            QMessageBox.warning(self, "无法读取台账", str(exc))
             return
         allowed, reason = self._entry_permission(record_id)
         if not allowed:
-            QMessageBox.warning(self, "无法删除", reason)
+            QMessageBox.warning(self, "删除未执行", reason)
             return
         answer = QMessageBox.question(
-            self, "确认删除", f'确定删除 {record["record_date"]} {record["name"]} 的台账吗？此操作不可撤销。',
+            self, "删除确认",
+            f"即将删除以下台账记录：\n\n"
+            f"　　日期：{record['record_date']}\n"
+            f"　　姓名：{record['name']}\n\n"
+            "该操作不可撤销，删除后如需恢复只能从备份中找回。\n\n确定继续吗？",
             QMessageBox.Yes | QMessageBox.No, QMessageBox.No,
         )
         if answer == QMessageBox.Yes:
@@ -3228,9 +3276,9 @@ class MainWindow(QMainWindow):
                 self.refresh_records()
                 self.statusBar().showMessage(f"台账 #{record_id} 已删除。", 5000)
             except PermissionError as exc:
-                QMessageBox.warning(self, "无法删除", str(exc))
+                QMessageBox.warning(self, "删除未执行", str(exc))
             except sqlite3.Error as exc:
-                QMessageBox.warning(self, "删除失败", str(exc))
+                QMessageBox.warning(self, "删除未完成", str(exc))
 
     def _first_enabled_channel(self):
         return next((channel["name"] for channel in self.db.get_channels() if channel["enabled"]), "")
@@ -3401,7 +3449,7 @@ class MainWindow(QMainWindow):
         try:
             package = self.db.get_package(package_id)
         except ValueError as exc:
-            QMessageBox.warning(self, "无法编辑", str(exc))
+            QMessageBox.warning(self, "无法编辑套餐", str(exc))
             self._load_package_settings()
             return
         dialog = PackageDialog(self.db, self, package)
@@ -3415,7 +3463,7 @@ class MainWindow(QMainWindow):
                 operator=self._operator_name(), package_id=package_id,
                 charge_cents=result.get("charge_cents"))
         except (ValueError, sqlite3.Error) as exc:
-            QMessageBox.warning(self, "无法保存套餐", str(exc))
+            QMessageBox.warning(self, "套餐保存未完成", str(exc))
             return
         self._load_package_settings()
         self._refresh_entry_packages()
@@ -3426,14 +3474,15 @@ class MainWindow(QMainWindow):
         try:
             package = self.db.get_package(package_id)
         except ValueError as exc:
-            QMessageBox.warning(self, "操作失败", str(exc))
+            QMessageBox.warning(self, "操作未完成", str(exc))
             self._load_package_settings()
             return
         if package["enabled"]:
             answer = QMessageBox.question(
-                self, "确认停用",
-                f'确定停用套餐“{package["name"]}”吗？\n'
-                "停用后登记页的套餐下拉里不再出现，已记录的台账和明细不受影响。",
+                self, "停用确认",
+                f"即将停用套餐「{package['name']}」。\n\n"
+                "停用后该套餐不再出现在登记页的套餐列表中，"
+                "已记录的台账与明细不受影响。\n\n确定继续吗？",
                 QMessageBox.Yes | QMessageBox.No, QMessageBox.No,
             )
             if answer != QMessageBox.Yes:
@@ -3441,7 +3490,7 @@ class MainWindow(QMainWindow):
         try:
             self.db.set_package_enabled(package_id, not package["enabled"])
         except (ValueError, sqlite3.Error) as exc:
-            QMessageBox.warning(self, "操作失败", str(exc))
+            QMessageBox.warning(self, "操作未完成", str(exc))
             return
         self._load_package_settings()
         self._refresh_entry_packages()
@@ -3452,13 +3501,14 @@ class MainWindow(QMainWindow):
         try:
             package = self.db.get_package(package_id)
         except ValueError as exc:
-            QMessageBox.warning(self, "操作失败", str(exc))
+            QMessageBox.warning(self, "操作未完成", str(exc))
             self._load_package_settings()
             return
         answer = QMessageBox.question(
-            self, "确认删除",
-            f'确定删除套餐“{package["name"]}”吗？\n'
-            "只是删掉这个模板，已经记好的台账与明细不受任何影响。",
+            self, "删除确认",
+            f"即将删除套餐模板「{package['name']}」。\n\n"
+            "该操作仅删除模板本身，已记录的台账与明细不受影响，"
+            "但删除后无法撤销。\n\n确定继续吗？",
             QMessageBox.Yes | QMessageBox.No, QMessageBox.No,
         )
         if answer != QMessageBox.Yes:
@@ -3466,7 +3516,7 @@ class MainWindow(QMainWindow):
         try:
             self.db.delete_package(package_id)
         except (ValueError, sqlite3.Error) as exc:
-            QMessageBox.warning(self, "操作失败", str(exc))
+            QMessageBox.warning(self, "操作未完成", str(exc))
             return
         self._load_package_settings()
         self._refresh_entry_packages()
@@ -3494,7 +3544,7 @@ class MainWindow(QMainWindow):
                 self._reload_channel_combos()
                 self.statusBar().showMessage("台账类型已添加。", 5000)
             except (ValueError, sqlite3.Error) as exc:
-                QMessageBox.warning(self, "无法添加", str(exc))
+                QMessageBox.warning(self, "添加未完成", str(exc))
 
     def toggle_channel(self, code):
         channels = self.db.get_channels()
@@ -3502,11 +3552,14 @@ class MainWindow(QMainWindow):
         if channel is None:
             return
         if channel["enabled"] and sum(1 for x in channels if x["enabled"]) == 1:
-            QMessageBox.warning(self, "无法停用", "至少需要保留一个启用的台账类型。")
+            QMessageBox.warning(
+                self, "停用未执行", "系统至少需保留一个启用的台账类型。")
             return
         if channel["enabled"]:
             answer = QMessageBox.question(
-                self, "确认停用", f'确定停用台账类型“{channel["name"]}”吗？\n停用后不能再新增该类型台账，历史记录和导出不受影响。',
+                self, "停用确认",
+                f"即将停用台账类型「{channel['name']}」。\n\n"
+                "停用后不能再新增该类型台账，历史记录与导出结果不受影响。\n\n确定继续吗？",
                 QMessageBox.Yes | QMessageBox.No, QMessageBox.No,
             )
             if answer != QMessageBox.Yes:
@@ -3518,7 +3571,7 @@ class MainWindow(QMainWindow):
             action = "启用" if not channel["enabled"] else "停用"
             self.statusBar().showMessage(f'台账类型“{channel["name"]}”已{action}。', 5000)
         except (ValueError, sqlite3.Error) as exc:
-            QMessageBox.warning(self, "操作失败", str(exc))
+            QMessageBox.warning(self, "操作未完成", str(exc))
 
     def _load_price_settings(self):
         items = self.db.get_items()
@@ -3603,7 +3656,7 @@ class MainWindow(QMainWindow):
                 self.item_combo.setCurrentIndex(self.item_combo.findData(code))
                 self.statusBar().showMessage("项目已添加，可在台账登记中直接使用。", 5000)
             except (ValueError, sqlite3.Error) as exc:
-                QMessageBox.warning(self, "无法添加", str(exc))
+                QMessageBox.warning(self, "添加未完成", str(exc))
 
     def _item_action_widget(self, item):
         """项目行末尾的操作列：编辑 / 停用·启用 / 删除。"""
@@ -3684,31 +3737,35 @@ class MainWindow(QMainWindow):
             self.statusBar().showMessage(f'项目“{new_name}”已更新。', 6000)
             QMessageBox.information(
                 self, "保存成功",
-                f'项目“{new_name}”已更新：单价 ¥{price.value():,.2f}、数量 {quantity.value()}。'
-                f'\n历史台账金额不受影响。',
+                f"项目「{new_name}」已更新：单价 ¥{price.value():,.2f}、默认数量 {quantity.value()}。\n"
+                "历史台账金额不受影响。",
             )
         except (ValueError, sqlite3.Error) as exc:
-            QMessageBox.warning(self, "无法保存", str(exc))
+            QMessageBox.warning(self, "保存未完成", str(exc))
 
     def delete_item(self, code):
         item = next((x for x in self.db.get_items() if x["code"] == code), None)
         if item is None:
             return
         if item["is_fixed"]:
-            QMessageBox.warning(self, "不能删除", "模板固定项目不能删除；如不再使用，请改用“停用”。")
+            QMessageBox.warning(
+                self, "删除未执行",
+                "模板固定项目不支持删除。如不再使用，请改用「停用」功能。")
             return
         usage = self.db.item_usage(code)
         if usage["records"]:
             QMessageBox.warning(
-                self, "不能删除",
-                f'项目“{item["name"]}”已被 {usage["records"]} 条历史台账引用（共 {usage["lines"]} 行明细），'
-                f'删除会使这些历史记录失去项目信息。\n\n如不再新增该项目，请改用“停用”：'
-                f'停用后它不再出现在登记下拉项中，历史数据保持不变。',
+                self, "删除未执行",
+                f"项目「{item['name']}」已被 {usage['records']} 条历史台账引用"
+                f"（共 {usage['lines']} 行明细），删除将导致这些记录失去项目信息。\n\n"
+                "如不再新增该项目，请改用「停用」：停用后该项目不再出现在登记页的项目列表中，"
+                "历史数据保持不变。",
             )
             return
         answer = QMessageBox.question(
-            self, "确认删除",
-            f'确定删除项目“{item["name"]}”吗？\n该项目尚未被任何台账使用，删除后不可恢复。',
+            self, "删除确认",
+            f"即将删除体检项目「{item['name']}」。\n\n"
+            "该项目尚未被任何台账使用，删除后无法恢复。\n\n确定继续吗？",
             QMessageBox.Yes | QMessageBox.No, QMessageBox.No,
         )
         if answer != QMessageBox.Yes:
@@ -3724,7 +3781,8 @@ class MainWindow(QMainWindow):
     def toggle_item(self, code):
         item = next((x for x in self.db.get_items() if x["code"] == code), None)
         if item is None:
-            QMessageBox.warning(self, "项目不存在", "该项目可能已被删除，列表将刷新。")
+            QMessageBox.warning(
+                self, "项目不存在", "该项目可能已被删除，项目列表将自动刷新。")
             self._load_price_settings()
             return
         if item["enabled"]:
@@ -3741,7 +3799,7 @@ class MainWindow(QMainWindow):
             action = "启用" if not item["enabled"] else "停用"
             self.statusBar().showMessage(f'项目“{item["name"]}”已{action}。', 5000)
         except (ValueError, sqlite3.Error) as exc:
-            QMessageBox.warning(self, "操作失败", str(exc))
+            QMessageBox.warning(self, "操作未完成", str(exc))
 
     def save_prices(self):
         try:
@@ -3758,14 +3816,17 @@ class MainWindow(QMainWindow):
             self.statusBar().showMessage("价格设置已保存，历史记录未受影响。", 6000)
             QMessageBox.information(
                 self, "保存成功",
-                "默认单价和数量已保存。\n之后添加的项目将使用新设置，历史台账金额保持不变。",
+                "默认单价与默认数量已保存。\n"
+                "此后新增的项目将采用新设置，历史台账金额保持不变。",
             )
         except (ValueError, sqlite3.Error) as exc:
-            QMessageBox.warning(self, "无法保存", str(exc))
+            QMessageBox.warning(self, "保存未完成", str(exc))
 
     def reset_prices(self):
         answer = QMessageBox.question(
-            self, "恢复默认值", "确定将价格设置恢复为模板初始值吗？此操作不会修改历史台账。",
+            self, "恢复默认值",
+            "即将把价格设置恢复为模板初始值。\n\n"
+            "该操作不会修改任何历史台账，仅影响之后新增的项目。\n\n确定继续吗？",
             QMessageBox.Yes | QMessageBox.No, QMessageBox.No,
         )
         if answer == QMessageBox.Yes:
@@ -3784,14 +3845,15 @@ class MainWindow(QMainWindow):
         from .exporter import export_excel  # 同上：openpyxl 按需加载
 
         if not path:
-            QMessageBox.information(self, "未选择位置", "请先选择 Excel 保存位置。")
+            QMessageBox.information(
+                self, "未选择保存位置", "请先选择 Excel 文件的保存位置。")
             return
         try:
             count = export_excel(self.db, path, **filters)
             self.statusBar().showMessage(f"已导出 {count} 条记录到 {path}", 7000)
             QMessageBox.information(self, "导出完成", f"已导出 {count} 条台账记录。\n\n{path}")
         except (OSError, ValueError) as exc:
-            QMessageBox.warning(self, "导出失败", str(exc))
+            QMessageBox.warning(self, "导出未完成", str(exc))
 
     def export_query_records(self):
         path, _ = QFileDialog.getSaveFileName(
@@ -3833,6 +3895,7 @@ class MainWindow(QMainWindow):
             try:
                 self.db.backup(path)
                 self._refresh_backup_hint()
-                QMessageBox.information(self, "备份完成", f"数据库已备份到：\n{path}")
+                QMessageBox.information(
+                    self, "备份完成", f"数据库已成功备份至：\n{path}")
             except (OSError, sqlite3.Error, ValueError) as exc:
-                QMessageBox.warning(self, "备份失败", str(exc))
+                QMessageBox.warning(self, "备份未完成", str(exc))

@@ -127,7 +127,11 @@ class LossGuardUiTests(unittest.TestCase):
         self._patches = [
             mock.patch.object(QMessageBox, "information", return_value=QMessageBox.Ok),
             mock.patch.object(QMessageBox, "warning", return_value=QMessageBox.Ok),
-            mock.patch.object(QMessageBox, "question", side_effect=self._ask),
+            # 亏损确认走的是 QMessageBox 实例（为了控制正文宽度），
+            # 所以拦 exec 而不是静态的 question；
+            # question 仍要兜住「放弃未保存内容」这类静态询问，否则会弹真模态框卡住测试
+            mock.patch.object(QMessageBox, "question", return_value=QMessageBox.Yes),
+            mock.patch.object(QMessageBox, "exec", self._exec_hook()),
         ]
         for patch in self._patches:
             patch.start()
@@ -145,9 +149,12 @@ class LossGuardUiTests(unittest.TestCase):
             patch.stop()
         self._temp.cleanup()
 
-    def _ask(self, parent, title, text, *rest, **kwargs):
-        self.asks.append((title, text))
-        return self.answer
+    def _exec_hook(self):
+        """拦 QMessageBox.exec：记录标题与正文，直接返回预设按钮。"""
+        def hook(box):
+            self.asks.append((box.windowTitle(), box.text()))
+            return self.answer
+        return hook
 
     def _fill(self, name, price, final):
         self.win.new_record()
@@ -163,12 +170,15 @@ class LossGuardUiTests(unittest.TestCase):
         self._fill("甲", 4700, 8000)
         self.win.manual_save_record()
 
-        self.assertEqual(len(self.asks), 1, "亏钱要先问一次")
-        self.assertIn("赔钱", self.asks[0][0])
-        self.assertIn("差额 33.00", self.asks[0][1])
-        self.assertIn("这一单是亏的", self.asks[0][1])
+        self.assertEqual(len(self.asks), 1, "金额校验未通过时要先确认一次")
+        title, body = self.asks[0]
+        self.assertIn("金额校验未通过", title)
+        self.assertIn("入账逻辑存在矛盾", body)
+        self.assertIn("80.00", body, "正文要写出实收金额")
+        self.assertIn("33.00", body, "正文要写出差额")
+        self.assertIn("折后金额", body, "正文要指出核对哪个字段")
         self.assertEqual(self.db.list_records(), [], "选「否」不能写库")
-        self.assertIn("返款大于实收", self.win.autosave_label.text())
+        self.assertIn("金额校验未通过", self.win.autosave_label.text())
 
     def test_manual_save_after_confirm_writes(self):
         self.answer = QMessageBox.Yes
@@ -197,8 +207,10 @@ class LossGuardUiTests(unittest.TestCase):
 
         self.assertEqual(self.asks, [], "自动保存不该弹窗打断录入")
         self.assertEqual(self.db.list_records(), [], "也不该写库")
-        self.assertIn("返款大于实收", self.win.autosave_label.text())
-        self.assertIn("亏 43.00", self.win.statusBar().currentMessage())
+        self.assertIn("金额校验未通过", self.win.autosave_label.text())
+        message = self.win.statusBar().currentMessage()
+        self.assertIn("差额 43.00", message)
+        self.assertIn("折后金额", message)
 
     def test_cancel_result_is_cancel_not_fail(self):
         """用户选「否」要返回 SAVE_CANCEL，不能被当成保存失败去重试。"""

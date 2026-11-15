@@ -24,7 +24,7 @@ def _fail_loudly(exc):
 
 
 try:
-    from PySide6.QtCore import Qt
+    from PySide6.QtCore import Qt, QTranslator
     from PySide6.QtGui import QFont, QFontDatabase, QGuiApplication, QIcon
     from PySide6.QtWidgets import QApplication, QDialog, QMessageBox
 
@@ -124,6 +124,29 @@ def configure_font(app):
     app.setFont(QFont("Microsoft YaHei", 10))
 
 
+def install_ui_translation(app):
+    """把 Qt 标准按钮（Yes / No / OK）换成正式的中文措辞。
+
+    QMessageBox 的按钮文字来自 Qt 自身（QPlatformTheme），英文环境跑出来就是
+    "Yes / No"。这里加载 assets/ui_zh_CN.qm 覆盖成「确认 / 取消 / 确定 / 关闭」。
+
+    为什么走翻译文件而不是自绘对话框：系统里有 80 多处 QMessageBox 调用，
+    改成自定义控件要连带改几十处测试的 mock，风险远大于收益；翻译只在显示层
+    生效，调用代码与测试断言都不受影响。
+
+    Returns:
+        翻译器对象本身。**必须持有**，被垃圾回收后翻译立即失效。
+    """
+    base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
+    target = base / "assets" / "ui_zh_CN.qm"
+    translator = QTranslator(app)
+    if translator.load(str(target)):
+        app.installTranslator(translator)
+        return translator
+    diagnostics.log_event("界面翻译未加载：%s", target)
+    return None
+
+
 def main():
     # 必须在 QApplication 构造前设置，构造之后再设不生效
     QGuiApplication.setHighDpiScaleFactorRoundingPolicy(
@@ -133,6 +156,8 @@ def main():
     app.setStyle("Fusion")
     configure_font(app)
     app.setStyleSheet(STYLE)
+    # 必须在任何窗口弹出之前装好，按钮文字才会是中文
+    _ui_translator = install_ui_translation(app)
 
     # 日志与异常兜底要尽早装上：登录框之前的崩溃同样需要留痕
     diagnostics.setup_logging(APP_VERSION)
@@ -147,22 +172,23 @@ def main():
     if lock_kind == "held":
         diagnostics.log_event("已有实例在运行：%s，本次启动退出", lock_reason)
         QMessageBox.information(
-            None, "程序已经在运行",
-            "体检中心台账已经开着一个窗口了。\n\n"
-            "同时开两个窗口会互相覆盖数据（一边删的记录，另一边保存时会带回来）。\n\n"
-            f"占用情况：{lock_reason}\n\n"
-            "请先在任务栏找到那个窗口；如果任务栏里也没有，"
-            "就在任务管理器里结束「体检中心台账.exe」，再重新打开。")
+            None, "程序已在运行",
+            "体检中心台账已有一个实例正在运行。\n\n"
+            "系统同一时间仅允许运行一个实例，以避免多窗口同时写库造成数据覆盖"
+            "（例如一方删除的记录被另一方保存时重新带回）。\n\n"
+            f"当前占用：{lock_reason}\n\n"
+            "请在任务栏切换到已打开的窗口。若任务栏中未找到，"
+            "可在任务管理器中结束「体检中心台账.exe」进程后重新启动。")
         return
     if lock_kind == "failed":
         diagnostics.log_event("单实例锁不可用：%s；本次照常启动，请只开一个窗口", lock_reason)
         QMessageBox.warning(
-            None, "无法启用单实例保护",
-            "程序没能创建单实例锁文件，所以这次没法阻止同时开两个窗口。\n\n"
+            None, "单实例保护未生效",
+            "程序未能创建单实例锁文件，因此本次无法阻止同时运行多个窗口。\n\n"
             f"原因：{lock_reason}\n\n"
-            "程序会照常启动。请务必只开一个窗口，否则两边可能互相覆盖数据。\n"
-            "反复出现通常是杀毒软件拦截，或用户目录（%LOCALAPPDATA%\\体检中心台账）"
-            "权限异常。")
+            "程序将继续启动。请务必只运行一个窗口，否则多个窗口可能互相覆盖数据。\n"
+            "若该提示反复出现，通常为安全软件拦截，或用户数据目录"
+            "（%LOCALAPPDATA%\\体检中心台账）权限异常所致。")
     elif lock_reason:
         diagnostics.log_event("单实例检查降级：%s", lock_reason)
 
