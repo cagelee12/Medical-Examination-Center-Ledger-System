@@ -15,7 +15,7 @@
 """
 from __future__ import annotations
 
-from .database import charge_from_lines, line_final_cents
+from .database import charge_from_lines, line_charge_key, line_final_cents
 
 
 class EntryDraft:
@@ -134,20 +134,26 @@ class EntryDraft:
     def mark_saved(self, items):
         """保存成功后，把库里的行 id 回填到界面行上；待删列表清空。
 
-        按「项目 + 数量 + 单价 + 折后」匹配而不是按位置：编辑过的记录里，
-        库里按 id 排序、界面按录入顺序，位置经常对不上，按位置配会发错行。
+        按「项目 + 数量 + 单价 + 折后 + 实收」整行签名匹配而不是按位置：
+        编辑过的记录里，库里按 id 排序、界面按录入顺序，位置经常对不上，按位置配会发错行。
+
+        **实收必须进键**：同一项目、同数量、同单价、同折后，只有实收不同的两行
+        是合法的两条（一个人医保价、一个人自费价）。少了这一项，两行会命中同一个
+        池子按 pop(0) 领 id，顺序一旦不一致就把 id 互换了——下一次保存就把钱写到
+        对侧，金额变了却不报错。
         """
         pool: dict[tuple, list] = {}
         for row in items:
             key = (row["item_code"], row["quantity"], row["unit_price_cents"],
-                   row["final_amount_cents"])
+                   row["final_amount_cents"], line_charge_key(row))
             pool.setdefault(key, []).append(row)
 
         for line in self.lines:
             if line.get("id") is not None:
                 continue
             key = (line["code"], int(line["quantity"]),
-                   int(line.get("unit_price_cents", 0)), line_final_cents(line))
+                   int(line.get("unit_price_cents", 0)), line_final_cents(line),
+                   line_charge_key(line))
             candidates = pool.get(key)
             if not candidates:
                 continue
@@ -197,11 +203,8 @@ class EntryDraft:
 
     @staticmethod
     def _charge_key(line):
-        """行实收的归一值：None 与"等于单价×数量"视为同一个意思。"""
-        value = line.get("charge_cents")
-        if value is None:
-            return int(line.get("unit_price_cents") or 0) * int(line.get("quantity") or 0)
-        return int(value)
+        """行实收的归一值（与 database.line_charge_key 同一实现，口径只有一处）。"""
+        return line_charge_key(line)
 
     def total_charge(self):
         """这一单实收。口径只有一处：database.charge_from_lines。"""

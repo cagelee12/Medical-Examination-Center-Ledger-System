@@ -1520,6 +1520,11 @@ class MainWindow(QMainWindow):
         self.stats_item_table = QTableWidget(0, 4)
         self.stats_item_table.setHorizontalHeaderLabels(
             ("项目", "笔数", "数量合计", "折后合计（元）"))
+        # 「笔数」是含该项目的台账条数。同一单里有多个项目时，每个项目各记一笔，
+        # 所以各项目笔数相加会大于顶部「共 N 笔」——这是项目维度的正常读法。
+        self.stats_item_table.horizontalHeaderItem(1).setToolTip(
+            "含该项目的台账条数（同一单里该项目出现多行只算 1 笔）。\n"
+            "一条台账通常包含多个项目，因此各项目笔数相加会大于顶部总笔数。")
         self.stats_item_table.verticalHeader().setVisible(False)
         self.stats_item_table.verticalHeader().setDefaultSectionSize(TABLE_ROW_HEIGHT)
         self.stats_item_table.setAlternatingRowColors(True)
@@ -1976,21 +1981,6 @@ class MainWindow(QMainWindow):
     def _line_owner(self, line):
         return (line.get("created_by") or self.entry_record_owner or "").strip()
 
-    @staticmethod
-    def _same_line(first, second):
-        """两行是否"项目、数量、单价、折后"完全一致。
-
-        同一项目允许不同价多行（彩超按部位、化验按组套），所以不能只比项目编码；
-        只有四项全同才算误点两次。
-        """
-        return (
-            first.get("code") == second.get("code")
-            and int(first.get("quantity") or 0) == int(second.get("quantity") or 0)
-            and int(first.get("unit_price_cents") or 0) == int(second.get("unit_price_cents") or 0)
-            and int(first.get("final_amount_cents") or 0)
-            == int(second.get("final_amount_cents") or 0)
-        )
-
     def _line_editable(self, row):
         """已有内容能否改动：完整编辑模式可以；追加模式下只能动自己录入的行。"""
         if not self.entry_locked:
@@ -2194,7 +2184,10 @@ class MainWindow(QMainWindow):
             QMessageBox.information(
                 self, "操作受限", "该台账由其他人员录入，当前账户无修改权限。")
             return
-        duplicate = next((x for x in self.entry_lines if self._same_line(x, line)), None)
+        # 判重口径只有一处：EntryDraft.same_line（含行实收）。
+        # 界面以前另有一份四项版本，导致"同项目同数量同价、只有实收不同"的两行加不进去，
+        # 而草稿层和补录路径都认它是两笔——同一件事两套判断，违反了 SOP 铁律 3。
+        duplicate = next((x for x in self.entry_lines if EntryDraft.same_line(x, line)), None)
         if duplicate is not None:
             if self.entry_locked:
                 owner = self._line_owner(duplicate) or "他人"
@@ -2230,7 +2223,8 @@ class MainWindow(QMainWindow):
                 "如需调整他人录入的明细，请联系原记账人或管理员。")
             return
         line = self._current_line()
-        if any(i != row and self._same_line(x, line) for i, x in enumerate(self.entry_lines)):
+        if any(i != row and EntryDraft.same_line(x, line)
+               for i, x in enumerate(self.entry_lines)):
             QMessageBox.warning(
                 self, "项目重复",
                 "已存在项目、数量与单价完全相同的明细行，无法保存为两行完全相同的记录。\n"
@@ -2780,10 +2774,12 @@ class MainWindow(QMainWindow):
         charge = self.entry_charge_total_cents()
         if not interactive:
             self.autosave_label.setText("自动保存：金额校验未通过，未保存")
+            # 历史账（导入的、折后本来就大于实收）打开后只改个姓名，自动保存会一直不写库。
+            # 必须说清"怎么才能存上"，否则用户以为已经存好了。
             self.statusBar().showMessage(
                 f"金额校验未通过：返款 {total_final / 100:,.2f} 元 高于 实收 "
                 f"{charge / 100:,.2f} 元，差额 {gap / 100:,.2f} 元。"
-                f"请调整「折后金额」后继续录入。", 12000)
+                f"请调整「折后金额」；如确认按当前金额保存，点「立即保存」确认后写入。", 15000)
             return "defer"
         # 用实例而不是静态方法：QMessageBox.question 的正文宽度不由调用方控制，
         # 长文案会被压到 200px 左右、每行折成几个字，读起来很费劲。

@@ -231,12 +231,35 @@ def resolve_charge_cents(charge_cents, price_sum, outside_sum, has_package_line)
     return int(charge_cents) + int(outside_sum)
 
 
+# 参数"未提供"的哨兵。
+# 为什么不用 None：`charge_cents=None` 本身是有意义的（= 取消套餐价、按明细合计），
+# 而"调用方根本没传这个参数"是另一回事。两者混用会让"脚本只改姓名"把套餐价冲成 NULL。
+_MISSING = object()
+
+
 class LossError(ValueError):
     """返款（折后合计）大于实收 —— 这一单是赔钱的。
 
     继承 ValueError，老的 except ValueError 仍能兜住；界面另外精确捕获它，
     弹一次"仍要保存吗"让人确认（历史脏数据、或真的亏本做活动）。
     """
+
+
+def line_charge_key(line):
+    """行实收的归一值，用于"两行是否完全一样"的比较。
+
+    `None`（按单价×数量）与"显式填成单价×数量"在业务上是同一个意思，
+    比较时必须归一，否则同一笔钱会因为写法不同被判成两行。
+
+    Args:
+        line: 含 unit_price_cents / quantity / charge_cents 的明细行
+    Returns:
+        int: 以分为单位的归一实收
+    """
+    value = line.get("charge_cents")
+    if value is None:
+        return int(line.get("unit_price_cents") or 0) * int(line.get("quantity") or 0)
+    return int(value)
 
 
 def record_loss_cents(charge_cents, lines):
@@ -984,8 +1007,9 @@ class Database:
             refund = int(line.get("refund_cents") or 0)
             final = line_final_cents(line)
             # 同一项目允许出现多行（彩超按部位、化验按组套，单价各不相同），
-            # 只拦"代码+数量+单价+折后"完全一样的重复行，那才是误点两次。
-            signature = (code, quantity, price, final)
+            # 只拦"代码+数量+单价+折后+实收"完全一样的重复行，那才是误点两次。
+            # 实收必须进签名：单价相同但一个人医保价、一个人自费价，是两笔真实的钱。
+            signature = (code, quantity, price, final, line_charge_key(line))
             if signature in signatures:
                 raise ValueError(f"「{item_name}」已按相同数量和价格添加过，请直接修改数量。")
             signatures.add(signature)
@@ -1094,7 +1118,7 @@ class Database:
             existing = {
                 row["id"]: dict(row) for row in conn.execute(
                     "SELECT id, item_code, item_name, quantity, unit_price_cents, "
-                    "refund_cents, final_amount_cents, created_by "
+                    "refund_cents, final_amount_cents, created_by, charge_cents "
                     "FROM record_items WHERE record_id=?",
                     (record_id,),
                 )
@@ -1127,16 +1151,24 @@ class Database:
                 final = line_final_cents(line)
                 Database._check_line(line["code"], quantity, price, final,
                                      line.get("id", 0), item_row["name"])
-                # charge_cents / from_package 用 COALESCE：调用方没传就保留原值
-                # （导入、旧测试不传这两项），传了才覆盖。
-                charge_value = line.get("charge_cents")
-                charge_value = None if charge_value is None else int(charge_value)
-                flag_value = (None if line.get("from_package") is None
-                              else 1 if line.get("from_package") else 0)
+                # 哨兵语义（不要用 COALESCE，它会把"明确清空"也当成"没传"）：
+                #   键不存在        → 保持库里的值
+                #   键存在且为 None → 明确清空（改回"按单价 × 数量"走这条）
+                #   键存在且有值    → 改成该值
+                charge_raw = line.get("charge_cents", _MISSING)
+                if charge_raw is _MISSING:
+                    charge_value = row.get("charge_cents")
+                else:
+                    charge_value = None if charge_raw is None else int(charge_raw)
+                flag_raw = line.get("from_package", _MISSING)
+                if flag_raw is _MISSING:
+                    flag_value = 1 if row.get("from_package") else 0
+                else:
+                    flag_value = 1 if flag_raw else 0
                 conn.execute(
                     "UPDATE record_items SET item_code=?, item_name=?, quantity=?, unit_price_cents=?, "
-                    "refund_cents=?, final_amount_cents=?, charge_cents=COALESCE(?, charge_cents), "
-                    "from_package=COALESCE(?, from_package) WHERE id=?",
+                    "refund_cents=?, final_amount_cents=?, charge_cents=?, "
+                    "from_package=? WHERE id=?",
                     (line["code"], item_row["name"], quantity, price, refund, final,
                      charge_value, flag_value, line["id"]),
                 )
@@ -1145,10 +1177,10 @@ class Database:
             for line in new_items:
                 signature = (line["code"], int(line["quantity"]),
                              int(line.get("unit_price_cents", 0)),
-                             line_final_cents(line))
+                             line_final_cents(line), line_charge_key(line))
                 for row in existing.values():
-                    key = (row["item_code"], row["quantity"],
-                           row["unit_price_cents"], row["final_amount_cents"])
+                    key = (row["item_code"], row["quantity"], row["unit_price_cents"],
+                           row["final_amount_cents"], line_charge_key(row))
                     if key == signature:
                         owner = (row["created_by"] or "原记账人").strip() or "原记账人"
                         raise ValueError(
@@ -1222,8 +1254,8 @@ class Database:
         return True, ""
 
     def update_record(self, record_id, record_date, channel, unit, name, items,
-                      operator="", actor=None, deleted_ids=None, charge_cents=None,
-                      package_name="", allow_loss=False):
+                      operator="", actor=None, deleted_ids=None, charge_cents=_MISSING,
+                      package_name=_MISSING, allow_loss=False):
         """修改一条台账。默认按明细行 id 增量写入。
 
         为什么不再「先 DELETE 全表再重插」：所有者重存一次会把别人刚追加的行
@@ -1245,6 +1277,20 @@ class Database:
         with self.session() as conn:
             self._ensure_channel_exists(conn, channel)
             self._assert_editable(conn, record_id, actor)
+            # 没传就沿用库里的值，绝不覆盖。
+            # 以前的默认值是 None / ""，与"明确要求清空"长得一模一样：脚本只改姓名、
+            # 漏传这两个参数，一单 80 元的套餐账就被改回按明细合计 154 元，且不报错。
+            # 现在：不传 = 保持；传 None / "" = 用户明确清空（取消套餐走这条）。
+            if charge_cents is _MISSING or package_name is _MISSING:
+                current = conn.execute(
+                    "SELECT charge_cents, package_name FROM records WHERE id=?",
+                    (record_id,)).fetchone()
+                if current is None:
+                    raise ValueError("该记录不存在，可能已被删除。")
+                if charge_cents is _MISSING:
+                    charge_cents = current["charge_cents"]
+                if package_name is _MISSING:
+                    package_name = current["package_name"] or ""
             if not incremental:
                 conn.execute("DELETE FROM record_items WHERE record_id=?", (record_id,))
                 total = self._insert_items(conn, record_id, items, created_by=operator,
@@ -1268,7 +1314,7 @@ class Database:
         existing = {
             row["id"]: dict(row) for row in conn.execute(
                 "SELECT id, item_code, item_name, quantity, unit_price_cents, refund_cents, "
-                "final_amount_cents, created_by, from_package "
+                "final_amount_cents, created_by, from_package, charge_cents "
                 "FROM record_items WHERE record_id=?", (record_id,))
         }
         signatures = set()
@@ -1281,7 +1327,7 @@ class Database:
             price = int(line.get("unit_price_cents", 0))
             refund = int(line.get("refund_cents") or 0)
             final = line_final_cents(line)
-            signature = (code, quantity, price, final)
+            signature = (code, quantity, price, final, line_charge_key(line))
             if signature in signatures:
                 raise ValueError(f"「{item_row['name']}」已按相同数量和价格添加过，请直接修改数量。")
             signatures.add(signature)
@@ -1318,27 +1364,42 @@ class Database:
                     else int(line["charge_cents"]),
                 }
                 continue
-            # 来源标记：调用方给了就按它改，没给就保留库里的值（None → COALESCE 不覆盖）。
-            # 少了这一步，"把某个项目改成套餐内/套餐外"这种只动标记的修改会静默丢失。
-            flag = line.get("from_package")
-            flag_value = None if flag is None else (1 if flag else 0)
+            # 来源标记与行实收都用哨兵区分"没传"和"明确清空"：
+            #   键不存在        → 保持库里的值
+            #   键存在且为 None → 明确清空（行实收回到"单价 × 数量"）
+            #   键存在且有值    → 改成该值
+            # 以前 from_package 用 None 当哨兵、charge_cents 用 COALESCE，
+            # 两者都没法表达"清零"，想把手填的实收改回按单价算做不到。
+            charge_raw = line.get("charge_cents", _MISSING)
+            if charge_raw is _MISSING:
+                charge_value = row.get("charge_cents")
+                charge_same = True
+            else:
+                charge_value = None if charge_raw is None else int(charge_raw)
+                charge_same = charge_value == row.get("charge_cents")
+
+            flag_raw = line.get("from_package", _MISSING)
+            if flag_raw is _MISSING:
+                flag_value = 1 if row.get("from_package") else 0
+                flag_same = True
+            else:
+                flag_value = 1 if flag_raw else 0
+                flag_same = bool(flag_value) == bool(row.get("from_package"))
+
             # 内容一字未改就不写库：普通用户打开他人台账时，界面会把别人的行原样
             # 一起提交，没必要产生无意义的 UPDATE。
-            charge_value = line.get("charge_cents")
-            charge_value = None if charge_value is None else int(charge_value)
             if (row["item_code"] == code and row["quantity"] == quantity
                     and row["unit_price_cents"] == price
                     and row["final_amount_cents"] == final
-                    and (charge_value is None or charge_value == row.get("charge_cents"))
-                    and (flag_value is None or bool(flag_value) == bool(row.get("from_package")))):
+                    and charge_same and flag_same):
                 continue
             # 行级归属按原值保留：记录所有者整理自己这单账时，可以调整他人追加的
             # 数量，但那行仍算他名下——改内容不等于抢归属（沿用 v1.5 的口径）。
             # 谁能进这条路径已由 _assert_editable 在记录级卡过（本人或管理员）。
             conn.execute(
                 "UPDATE record_items SET item_code=?, item_name=?, quantity=?, unit_price_cents=?, "
-                "refund_cents=?, final_amount_cents=?, from_package=COALESCE(?, from_package), "
-                "charge_cents=COALESCE(?, charge_cents) WHERE id=?",
+                "refund_cents=?, final_amount_cents=?, from_package=?, charge_cents=? "
+                "WHERE id=?",
                 (code, item_row["name"], quantity, price, refund, final, flag_value,
                  charge_value, line_id),
             )
@@ -1817,10 +1878,16 @@ class Database:
                 key = line["item_code"]
                 item = items.setdefault(key, {
                     "item_code": key, "item_name": line["item_name"],
-                    "record_count": 0, "total_quantity": 0, "final_cents": 0})
-                item["record_count"] += 1          # 明细行数（同项目多行各算一行）
+                    "_records": set(), "total_quantity": 0, "final_cents": 0})
+                # 「笔数」按**台账条数**算，不是明细行数：
+                # 彩超按部位、化验按组套会让同一项目在一单里出现多行，
+                # 按行累加会出现"项目表合计 10 笔、顶部合计 5 笔"的自相矛盾。
+                item["_records"].add(record["id"])
                 item["total_quantity"] += line["quantity"]
                 item["final_cents"] += line["final_amount_cents"]
+
+        for item in items.values():
+            item["record_count"] = len(item.pop("_records"))
 
         return {
             "items": sorted(items.values(), key=lambda x: (-x["final_cents"], x["item_name"])),

@@ -255,6 +255,15 @@ def log_event(message: str, *args) -> None:
     _logger.info(message, *args)
 
 
+def log_warning(message: str, *args) -> None:
+    """记录"功能降级但仍能跑"的问题（例如界面翻译没加载上）。
+
+    用 WARNING 级而不是 INFO：这类问题不会让程序崩，但会让用户看到不该出现的
+    英文按钮。日志按级别筛的时候必须跳出来，否则只能靠猜。
+    """
+    _logger.warning(message, *args)
+
+
 def shutdown() -> None:
     """释放日志资源（faulthandler 会一直持有文件句柄）。
 

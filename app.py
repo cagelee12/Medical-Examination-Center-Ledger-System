@@ -143,7 +143,8 @@ def install_ui_translation(app):
     if translator.load(str(target)):
         app.installTranslator(translator)
         return translator
-    diagnostics.log_event("界面翻译未加载：%s", target)
+    # 用 WARNING：按钮退回英文 Yes/No 是可以容忍的降级，但必须能在日志里一眼看到
+    diagnostics.log_warning("界面翻译未加载，弹窗按钮将显示英文：%s", target)
     return None
 
 
