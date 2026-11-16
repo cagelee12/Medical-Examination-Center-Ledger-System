@@ -1172,7 +1172,18 @@ class Database:
                     (line["code"], item_row["name"], quantity, price, refund, final,
                      charge_value, flag_value, line["id"]),
                 )
-                existing[line["id"]]["item_code"] = line["code"]
+                # 快照必须整行回写：后面「新行判重」拿这份 existing 比，
+                # 只回写 item_code 会让"同一次保存里改了某行、又追加一行与改后
+                # 完全相同的行"漏判（实测能造出两条一模一样的明细）。
+                existing[line["id"]].update({
+                    "item_code": line["code"],
+                    "item_name": item_row["name"],
+                    "quantity": quantity,
+                    "unit_price_cents": price,
+                    "final_amount_cents": final,
+                    "charge_cents": charge_value,
+                    "from_package": flag_value,
+                })
             # 3. 追加新行：同一项目允许不同价多行，只拦"数量和价格都一模一样"的重复追加
             for line in new_items:
                 signature = (line["code"], int(line["quantity"]),

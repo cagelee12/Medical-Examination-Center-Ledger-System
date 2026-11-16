@@ -157,11 +157,16 @@ def main():
     app.setStyle("Fusion")
     configure_font(app)
     app.setStyleSheet(STYLE)
+
+    # 日志必须先装：下面装翻译时如果 .qm 缺失，要用 WARNING 记进日志文件。
+    # 装晚了（以前就是这样）那条 WARNING 只打到 stderr——打包成窗口程序后
+    # stderr 没人看得见，偏偏"翻译没加载"正是最需要查的那条。
+    # setup_logging 不依赖 QApplication，提前调用没有副作用。
+    diagnostics.setup_logging(APP_VERSION)
+
     # 必须在任何窗口弹出之前装好，按钮文字才会是中文
     _ui_translator = install_ui_translation(app)
 
-    # 日志与异常兜底要尽早装上：登录框之前的崩溃同样需要留痕
-    diagnostics.setup_logging(APP_VERSION)
     diagnostics.install_excepthook()
     diagnostics.install_qt_message_handler()
 

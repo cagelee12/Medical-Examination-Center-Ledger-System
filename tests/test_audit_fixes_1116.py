@@ -129,6 +129,52 @@ class LineChargeIdentityTests(Base):
                          "MainWindow._same_line 已删除，统一用 EntryDraft.same_line")
 
 
+class AppendSameBatchDuplicateTests(Base):
+    """N2：同一次保存里"改一行 + 追加一行"，追加的与改后一致时必须拦住。
+
+    以前 `append_record_items` 更新完只把 `item_code` 回写进 existing 快照，
+    新行判重拿的是旧的数量/单价/折后/实收，于是同一批里能造出两条一模一样的明细。
+    """
+
+    actor = {"id": 1, "name": "李刻勤", "is_admin": True}
+
+    def _one_line_record(self, name, charge=1000):
+        rid = self.db.create_record("2026-11-16", "单位刷卡", "单位", name,
+                                    [line("chest", 4700, 800, charge=charge)],
+                                    operator="李刻勤")
+        return rid, self._record(rid)["items"][0]
+
+    def test_change_charge_then_append_same_charge_is_blocked(self):
+        rid, item = self._one_line_record("甲")
+        with self.assertRaises(ValueError):
+            self.db.append_record_items(
+                rid,
+                updated_items=[{"id": item["id"], "code": "chest", "quantity": 1,
+                                "unit_price_cents": 4700, "final_amount_cents": 800,
+                                "charge_cents": 2000}],
+                new_items=[line("chest", 4700, 800, charge=2000)],
+                actor=self.actor)
+        self.assertEqual(len(self._record(rid)["items"]), 1, "被拦后不能留下多出来的行")
+
+    def test_change_quantity_then_append_same_quantity_is_blocked(self):
+        rid, item = self._one_line_record("乙")
+        with self.assertRaises(ValueError):
+            self.db.append_record_items(
+                rid,
+                updated_items=[{"id": item["id"], "code": "chest", "quantity": 2,
+                                "unit_price_cents": 4700, "final_amount_cents": 800,
+                                "charge_cents": 1000}],
+                new_items=[line("chest", 4700, 800, charge=1000, quantity=2)],
+                actor=self.actor)
+
+    def test_different_charge_still_allowed(self):
+        """正常追加不同实收的行不能被误伤。"""
+        rid, _item = self._one_line_record("丙")
+        self.db.append_record_items(rid, new_items=[line("chest", 4700, 800, charge=3000)],
+                                    actor=self.actor)
+        self.assertEqual(len(self._record(rid)["items"]), 2)
+
+
 class StatsRecordCountTests(Base):
     """P2-1：项目表「笔数」是台账条数，不是明细行数。"""
 

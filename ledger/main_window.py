@@ -2198,8 +2198,8 @@ class MainWindow(QMainWindow):
             else:
                 QMessageBox.information(
                     self, "项目重复",
-                    "明细表中已存在项目、数量与单价完全相同的记录。\n"
-                    "如需修改，请选中该行后编辑；若为不同价格，请调整金额后再添加。")
+                    "明细表中已存在项目、数量、单价、折后金额与行实收完全相同的记录。\n"
+                    "如需修改，请选中该行后编辑；若金额不同，请调整后再添加。")
             return
         if not self.item_enabled.get(line["code"], True):
             QMessageBox.information(
@@ -2227,7 +2227,8 @@ class MainWindow(QMainWindow):
                for i, x in enumerate(self.entry_lines)):
             QMessageBox.warning(
                 self, "项目重复",
-                "已存在项目、数量与单价完全相同的明细行，无法保存为两行完全相同的记录。\n"
+                "已存在项目、数量、单价、折后金额与行实收完全相同的明细行，"
+                "无法保存为两行完全相同的记录。\n"
                 "请调整数量或金额后重试。")
             return
         old_code = self.entry_lines[row]["code"]
@@ -2809,7 +2810,7 @@ class MainWindow(QMainWindow):
         不回填的后果：下一轮保存会把同样的行当成"新增"再插一遍——用户双击
         一条账、加个项目、连点几次「立即保存」，账目就多出几行。
 
-        匹配规则在 EntryDraft.mark_saved 里：按「项目+数量+单价+折后」配，
+        匹配规则在 EntryDraft.mark_saved 里：按「项目+数量+单价+折后+实收」配，
         不按位置（库里按 id 排、界面按录入顺序，位置经常对不上）。
         """
         if self.current_record_id is None:
