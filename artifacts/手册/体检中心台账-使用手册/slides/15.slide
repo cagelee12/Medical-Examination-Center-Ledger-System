@@ -59,6 +59,8 @@
         }}>
             <Text style={{ fontSize: 17, color: '#16283F', lineHeight: 1.55 }}>
                 新建套餐时可以填「实收金额」（如健康证 80 元），套用后这一单就记 80。
+                <Text style={{ fontSize: 17, color: '#16283F', fontWeight: 'bold' }}>之后再加做的项目按那一行的「实收」另收</Text>
+                ：健康证 80 + 下午加做 CT（实收 100）= 180，不是按 CT 的单价 213 算。
                 登记页套餐下拉旁还有「检索套餐」框，输入 jkz 就只剩健康证。
             </Text>
         </Box>

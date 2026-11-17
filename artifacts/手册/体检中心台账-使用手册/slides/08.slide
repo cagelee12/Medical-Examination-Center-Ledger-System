@@ -48,7 +48,9 @@
             <Text style={{ fontSize: 17, color: '#16283F', lineHeight: 1.6 }}>
                 每个人的折扣比例不一样，软件算不出来，所以这一栏由人工填：
                 <Text style={{ fontSize: 17, color: '#16283F', fontWeight: 'bold' }}>填多少就存多少</Text>
-                ，不按单价、也不按数量反算。改数量不会改动它，折后偶尔大于原价也照记。
+                ，不按单价、也不按数量反算。改数量不会改动它。
+                <Text style={{ fontSize: 17, color: '#16283F', fontWeight: 'bold' }}>折后可以大于原价，但不能大于这一单的实收</Text>
+                ——超了就是赔钱，保存时会先拦下来让你核对。
             </Text>
         </Box>
     </Box>

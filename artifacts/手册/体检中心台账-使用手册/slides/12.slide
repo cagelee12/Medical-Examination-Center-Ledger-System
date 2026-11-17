@@ -10,48 +10,49 @@
                 月底对账
             </Text>
             <Text style={{ fontSize: 34, color: '#FFFFFF', fontWeight: 'bold', lineHeight: 1.35 }}>
-                看的都是实收
+                只看两张表
             </Text>
             <Box style={{ height: 20 }} />
             <Box style={{ width: 48, height: 3, background: '#B98E4E', borderRadius: 2 }} />
             <Box style={{ height: 24 }} />
             <Text style={{ fontSize: 16, color: '#B7C8DC', lineHeight: 1.7 }}>
-                统计页把同样的账按三种看法各算一遍，用的都是「病人实际交的钱」，
-                所以三处加总必然相等。改完日期立刻重算，不用再点「统计」。
+                实收（病人交的钱）只出现在顶部合计和按月表里；
+                项目表回答的是「哪个项目做得多」，不是「赚了多少」。
+                改完日期立刻重算，不用再点「统计」。
             </Text>
         </Box>
 
         <Box style={{ width: 40 }} />
 
         <Box style={{ width: 800, display: 'flex', flexDirection: 'column' }}>
-            <Box style={{ width: 560, height: 292, borderRadius: 10, overflow: 'hidden', border: '1px solid #D8E2EE' }}>
+            <Box style={{ width: 560, height: 262, borderRadius: 10, overflow: 'hidden', border: '1px solid #D8E2EE' }}>
                 <Image src="assets/stats.png" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
             </Box>
 
-            <Box style={{ height: 18 }} />
+            <Box style={{ height: 14 }} />
 
             {[
-                { k: '按项目', v: '哪个项目做了多少、收进来多少钱；这一单的实收按标价比例分到各项目' },
-                { k: '按月', v: '这个月和上月的差在哪，环比是否正常' },
-                { k: '按区间', v: '自定起止日期与财务对齐；快捷档有今日、近 7 天、近 30 天、上月、全部' },
+                { k: '各项目汇总', v: '项目 / 笔数 / 数量合计 / 折后合计。笔数是「含这个项目的台账条数」，同一单做两行也只算 1 笔' },
+                { k: '按月汇总', v: '月份 / 笔数 / 实收合计 / 折后合计。要跟财务对账，看的就是这里的实收' },
+                { k: '项目表没有实收', v: '以前按标价比例把整单金额摊到各项目，摊出来的不是真实收入，这一版删掉了' },
             ].map((item) => (
                 <Box key={item.k} style={{
                     display: 'flex', flexDirection: 'row', alignItems: 'flex-start',
-                    paddingTop: 10, paddingBottom: 10, borderTop: '1px solid #D8E2EE',
+                    paddingTop: 9, paddingBottom: 9, borderTop: '1px solid #D8E2EE',
                 }}>
-                    <Text style={{ width: 110, fontSize: 18, color: '#16283F', fontWeight: 'bold' }}>{item.k}</Text>
-                    <Text style={{ width: 690, fontSize: 17, color: '#46586E', lineHeight: 1.5 }}>{item.v}</Text>
+                    <Text style={{ width: 130, fontSize: 18, color: '#16283F', fontWeight: 'bold' }}>{item.k}</Text>
+                    <Text style={{ width: 670, fontSize: 16, color: '#46586E', lineHeight: 1.5 }}>{item.v}</Text>
                 </Box>
             ))}
 
-            <Box style={{ height: 12 }} />
+            <Box style={{ height: 10 }} />
             <Box style={{
-                background: '#EDF3F9', borderRadius: 8, padding: '12px 18px',
+                background: '#EDF3F9', borderRadius: 8, padding: '11px 18px',
                 borderLeft: '3px solid #B98E4E',
             }}>
-                <Text style={{ fontSize: 17, color: '#16283F', lineHeight: 1.55 }}>
-                    「账目自检」改成按人查账：选一个记账人，列出他这段时间记的全部账目，
-                    底部给<Text style={{ fontSize: 17, color: '#16283F', fontWeight: 'bold' }}>这个人的实收合计</Text>。
+                <Text style={{ fontSize: 16, color: '#16283F', lineHeight: 1.55 }}>
+                    「账目自检」按人查：选一个记账人，列出他这段时间记的全部账目，
+                    底部给<Text style={{ fontSize: 16, color: '#16283F', fontWeight: 'bold' }}>这个人的实收合计</Text>。
                 </Text>
             </Box>
         </Box>
