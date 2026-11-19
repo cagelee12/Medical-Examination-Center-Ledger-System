@@ -1427,7 +1427,8 @@ class MainWindow(QMainWindow):
         filter_layout = QGridLayout(filters)
         filter_layout.setContentsMargins(18, 16, 18, 16)
         self.keyword_edit = QLineEdit()
-        self.keyword_edit.setPlaceholderText("按单位或姓名搜索")
+        # 提示要与实际能力一致：现在单位、姓名、套餐名、明细项目名都能搜
+        self.keyword_edit.setPlaceholderText("按单位 / 姓名 / 套餐 / 项目搜索")
         self.query_channel = QComboBox()
         self.query_channel.addItem("全部台账")
         self.query_channel.addItems(CHANNELS)

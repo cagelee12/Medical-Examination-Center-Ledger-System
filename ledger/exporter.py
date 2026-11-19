@@ -80,7 +80,9 @@ def _build_sheet_names(database, records):
         # 字典里的名字也归一化：残留空格的类型会另建一张 `'周末团检 '` 空表，
         # 而记录循环给的是干净名字，两边对不上。
         name = normalize_channel(channel["name"])
-        if name in names:
+        # 归一化后为空的名字不能用：openpyxl 会把空表名自动改成 `Sheet`，
+        # 又变成一张莫名其妙的空表。
+        if not name or name in names:
             continue
         if channel["enabled"] or name in used_channels:
             names.append(name)

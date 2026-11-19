@@ -260,6 +260,21 @@ def normalize_channel(value):
     return (value or "").strip()
 
 
+def like_pattern(term):
+    """把用户输入转成 LIKE 模式，转义通配符。
+
+    不转义的话，搜 `%` 会变成"匹配一切"、搜 `_` 会匹配任意单字，
+    前台粘进一个带百分号的文本就得到全库，看起来像"搜索根本没生效"。
+
+    Args:
+        term: 用户输入的关键字（已 strip）
+    Returns:
+        str: 可直接绑定给 `LIKE ? ESCAPE '\\'` 的模式串
+    """
+    escaped = term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return f"%{escaped}%"
+
+
 def line_charge_key(line):
     """行实收的归一值，用于"两行是否完全一样"的比较。
 
@@ -1073,11 +1088,13 @@ class Database:
 
     @staticmethod
     def _ensure_channel_exists(conn, channel):
-        # 类型字典里若残留首尾空格（历史手工改库、老版本加的类型），
-        # 精确匹配会让"录这种类型"报「请选择有效的台账类型」——用户明明选了。
-        # 这里归一化后再比，字典本身不改（改名字要担心撞唯一约束）。
-        if not conn.execute(
-                "SELECT 1 FROM channels WHERE TRIM(COALESCE(name, ''))=?", (channel,)).fetchone():
+        # 类型字典里若残留首尾空白（历史手工改库、老版本加的类型），精确匹配会让
+        # "录这种类型"报「请选择有效的台账类型」——用户明明选了。
+        # 用 Python 侧归一化比较：SQLite 的 TRIM() 只认半角空格，
+        # 全角空格（U+3000）、Tab 剥不掉，那种脏名在这里仍会误报。
+        names = {normalize_channel(row["name"])
+                 for row in conn.execute("SELECT name FROM channels")}
+        if channel not in names:
             raise ValueError("请选择有效的台账类型。")
 
     def create_record(self, record_date, channel, unit, name, items, operator="",
@@ -1654,13 +1671,15 @@ class Database:
             # 必须起别名：records 表也有 charge_cents（打包价），列名撞了会取到记录级的数
             "ri.refund_cents, ri.final_amount_cents, ri.from_package,",
             "ri.charge_cents AS line_charge_cents",
-            "FROM records r JOIN record_items ri ON ri.record_id = r.id",
+            # LEFT JOIN：没有明细的记录也要出现在导出里。用内连接会把整条记录丢掉，
+            # 结果是"查询页看得见、导出和统计当没有"，一少就是几十块，财务对不上。
+            "FROM records r LEFT JOIN record_items ri ON ri.record_id = r.id",
         ]
         conditions, params = [], []
         if keyword.strip():
-            conditions.append("(r.unit LIKE ? OR r.name LIKE ?)")
-            term = f"%{keyword.strip()}%"
-            params.extend((term, term))
+            clause, keyword_params = self._keyword_condition(keyword.strip())
+            conditions.append(clause)
+            params.extend(keyword_params)
         if channel:
             # 归一化后再比：历史/导入数据里类型名可能带首尾空格，或者整条为空。
             # 用 `r.channel=?` 精确匹配，这类账在按类型筛选时会"凭空消失"——
@@ -1695,6 +1714,9 @@ class Database:
                         "items": [],
                     }
                     order.append(rid)
+                if row["line_id"] is None:
+                    # 这条账没有明细（历史手工改库 / 外部写入）：记录已建好，跳过明细
+                    continue
                 grouped[rid]["items"].append({
                     "id": row["line_id"],
                     "record_id": rid,
@@ -1745,9 +1767,9 @@ class Database:
         ]
         conditions, params = [], []
         if keyword.strip():
-            conditions.append("(r.unit LIKE ? OR r.name LIKE ? OR r.package_name LIKE ?)")
-            term = f"%{keyword.strip()}%"
-            params.extend((term, term, term))
+            clause, keyword_params = self._keyword_condition(keyword.strip())
+            conditions.append(clause)
+            params.extend(keyword_params)
         if channel:
             # 同 get_records_with_items / 统计页：类型名先归一化再比。
             # 历史与导入数据里可能带首尾空格（甚至为空），精确匹配会让这些账
@@ -1790,6 +1812,27 @@ class Database:
     # ---------- 统计 ----------
 
     @staticmethod
+    def _keyword_condition(term):
+        """关键字搜索条件：单位 / 姓名 / 套餐名 / 明细项目名，四处一套。
+
+        查询页、导出、统计刷新都必须调它——以前两处各写一遍，
+        查询页能搜套餐名、导出搜不到，用户"筛完导出"就少了记录。
+
+        Args:
+            term: 已 strip 的关键字
+        Returns:
+            tuple[str, list[str]]: (SQL 条件片段, 绑定参数)
+        """
+        pattern = like_pattern(term)
+        clause = (
+            "(r.unit LIKE ? ESCAPE '\\' OR r.name LIKE ? ESCAPE '\\' "
+            "OR r.package_name LIKE ? ESCAPE '\\' "
+            "OR EXISTS(SELECT 1 FROM record_items x WHERE x.record_id = r.id "
+            "AND x.item_name LIKE ? ESCAPE '\\'))"
+        )
+        return clause, [pattern] * 4
+
+    @staticmethod
     def _range_conditions(start_date, end_date, channel):
         conditions, params = [], []
         if start_date:
@@ -1829,7 +1872,8 @@ class Database:
             "COALESCE(SUM(ri.quantity), 0) AS total_quantity, "
             "COALESCE(SUM(ri.unit_price_cents * ri.quantity), 0) AS total_price_cents, "
             "COALESCE(SUM(ri.final_amount_cents), 0) AS total_refund_cents "
-            "FROM record_items ri JOIN records r ON r.id = ri.record_id "
+            # LEFT JOIN：没有明细的记录也要算进笔数，否则五口径自检会比查询页少一笔
+            "FROM records r LEFT JOIN record_items ri ON ri.record_id = r.id "
             f"{clause} GROUP BY month ORDER BY month"
         )
         with self.session() as conn:
