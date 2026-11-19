@@ -16,7 +16,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from ledger.database import Database
+from ledger.database import Database, normalize_channel
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -85,6 +85,128 @@ class ChannelFilterTests(unittest.TestCase):
     def test_all_records_still_visible_without_channel(self):
         rows = self.db.list_records(start_date="2026-11-19", end_date="2026-11-19")
         self.assertEqual(len(rows), 5, "不选类型时全部都要在")
+
+
+class ChannelNormalizeTests(unittest.TestCase):
+    """类型名入库归一化 + 历史脏值洗白（SQLite 的 TRIM 只去半角空格）。"""
+
+    def setUp(self):
+        self._temp = tempfile.TemporaryDirectory()
+        self.db = Database(Path(self._temp.name) / "n.db")
+
+    def tearDown(self):
+        self._temp.cleanup()
+
+    def _row(self, rid):
+        with self.db.session() as conn:
+            return conn.execute("SELECT channel FROM records WHERE id=?", (rid,)).fetchone()[0]
+
+    def _make(self, name, channel="下午前台"):
+        return self.db.create_record("2026-11-19", channel, "A", name, [line()],
+                                     operator="李刻勤")
+
+    def test_normalize_strips_all_whitespace(self):
+        cases = {
+            "下午前台 ": "下午前台",
+            " 下午前台": "下午前台",
+            "\t下午前台\t": "下午前台",
+            "\u3000下午前台\u3000": "下午前台",   # 全角空格
+            "": "",
+        }
+        for raw, want in cases.items():
+            self.assertEqual(normalize_channel(raw), want, f"{raw!r} 归一化不对")
+        self.assertEqual(normalize_channel(None), "")
+
+    def test_new_record_is_stored_clean(self):
+        rid = self._make("新录入", "下午前台\u3000")
+        self.assertEqual(self._row(rid), "下午前台", "入库就该是干净的")
+
+    def test_clean_history_including_tab_and_fullwidth(self):
+        """洗过之后，Tab / 全角空格的历史账也能按类型查到。"""
+        ids = [self._make(n) for n in ("尾空格", "Tab", "全角")]
+        with self.db.session() as conn:
+            conn.execute("UPDATE records SET channel='下午前台 ' WHERE id=?", (ids[0],))
+            conn.execute("UPDATE records SET channel='\t下午前台' WHERE id=?", (ids[1],))
+            conn.execute("UPDATE records SET channel='\u3000下午前台\u3000' WHERE id=?", (ids[2],))
+        self.assertEqual(self.db._clean_channel_whitespace(), 3)
+        got = sorted(r["name"] for r in self.db.list_records(channel="下午前台"))
+        self.assertEqual(got, ["Tab", "全角", "尾空格"])
+
+    def test_clean_is_idempotent(self):
+        self._make("干净")
+        self.assertEqual(self.db._clean_channel_whitespace(), 0)
+
+    def test_clean_only_strips_never_renames(self):
+        rid = self._make("x")
+        with self.db.session() as conn:
+            conn.execute("UPDATE records SET channel='钱条 ' WHERE id=?", (rid,))
+        self.db._clean_channel_whitespace()
+        self.assertEqual(self._row(rid), "钱条", "只去空白，不许改名字")
+
+
+class PackageSearchEdgeTests(unittest.TestCase):
+    """套餐搜索的两个边界：空行不能自己选中项目、搜索框回车不能保存。"""
+
+    @classmethod
+    def setUpClass(cls):
+        from PySide6.QtWidgets import QApplication
+
+        import app as appmod
+        cls.app = QApplication.instance() or QApplication([])
+        if not cls.app.styleSheet():
+            cls.app.setStyle("Fusion")
+            appmod.configure_font(cls.app)
+            cls.app.setStyleSheet(appmod.STYLE)
+
+    def setUp(self):
+        self._temp = tempfile.TemporaryDirectory()
+        self.db = Database(Path(self._temp.name) / "e.db")
+        from ledger.main_window import PackageDialog
+        self._dialog = PackageDialog
+
+    def tearDown(self):
+        self._temp.cleanup()
+
+    def test_empty_row_stays_empty_after_clearing_search(self):
+        """零命中时加的行，清空搜索后不能自动变成第一个项目。"""
+        dlg = self._dialog(self.db, None, None)
+        dlg.item_search.setText("zzz")
+        dlg._add_row()
+        row = dlg.rows[-1]
+        self.assertIsNone(row["combo"].currentData())
+        dlg.item_search.setText("")
+        self.assertIsNone(row["combo"].currentData(),
+                          "空行必须保持空，不能被自动选中「普检」")
+        self.assertEqual(row["price"].text(), "")
+        dlg.close()
+
+    def test_enter_in_search_does_not_save(self):
+        """搜索框里按回车只过滤，不触发默认按钮「保存套餐」。"""
+        from PySide6.QtCore import Qt
+        from PySide6.QtTest import QTest
+        dlg = self._dialog(self.db, None, None)
+        dlg.name_edit.setText("回车测试")
+        dlg._add_row()
+        dlg.item_search.setText("彩超")
+        dlg.show()
+        QTest.keyClick(dlg.item_search, Qt.Key_Return)
+        self.app.processEvents()
+        self.assertIsNone(dlg.result, "搜索框回车不该保存")
+        self.assertTrue(dlg.isVisible(), "对话框不该被关掉")
+        dlg.close()
+
+    def test_enter_elsewhere_still_saves(self):
+        """其他输入框回车仍可保存（不改变原有习惯）。"""
+        from PySide6.QtCore import Qt
+        from PySide6.QtTest import QTest
+        dlg = self._dialog(self.db, None, None)
+        dlg.name_edit.setText("正常保存")
+        dlg._add_row()
+        dlg.show()
+        QTest.keyClick(dlg.name_edit, Qt.Key_Return)
+        self.app.processEvents()
+        self.assertIsNotNone(dlg.result, "名称框回车应当照常保存")
+        dlg.close()
 
 
 class PackageItemSearchTests(unittest.TestCase):

@@ -6,6 +6,7 @@ from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
 from .constants import CHANNELS, EXPORT_LAYOUT, TEMPLATE_HEADERS
+from .database import normalize_channel
 
 HEADER_FILL = PatternFill("solid", fgColor="1F4E78")
 HEADER_FONT = Font(name="微软雅黑", size=10, bold=True, color="FFFFFF")
@@ -201,7 +202,10 @@ def export_excel(database, destination, keyword="", channel="", start_date="", e
         _apply_column_styles(ws, len(headers), column_formats)
 
     for record in records:
-        channel_name = record["channel"]
+        # 工作表名按归一化后的类型名建：历史数据里带尾随空格的类型会另开一张
+        # `'下午前台 '` 表，Excel 打开时容易提示修复；空类型统一归到「未分类」，
+        # 不能让它变成一张叫 Sheet 的无名表。
+        channel_name = normalize_channel(record["channel"]) or "未分类"
         if channel_name not in sheets:
             ws = wb.create_sheet(channel_name)
             sheets[channel_name] = ws

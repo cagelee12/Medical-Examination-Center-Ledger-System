@@ -3,7 +3,7 @@ from dataclasses import dataclass
 APP_NAME = "体检中心台账"
 # 版本号同时被三处用到：exe 的文件属性（packaging/version_info.txt 里手工同步一份）、
 # 主窗口标题、以及交付说明。改版本时三处一起改，否则现场对不上号。
-APP_VERSION = "1.16.4"
+APP_VERSION = "1.16.5"
 CHANNELS = ("单位刷卡", "钱条", "禾连", "采越健康", "下午前台")
 
 

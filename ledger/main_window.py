@@ -7,6 +7,7 @@ from pathlib import Path
 from PySide6.QtCore import (
     QAbstractListModel,
     QDate,
+    QEvent,
     QModelIndex,
     QSignalBlocker,
     Qt,
@@ -717,7 +718,7 @@ class PackageDialog(QDialog):
         add_row_button = QPushButton("添加一行")
         add_row_button.clicked.connect(lambda: self._add_row(focus=True))
         tools.addWidget(add_row_button)
-        # 项目有上百个，光靠下拉翻很费劲（登记页早有这个搜索框，这里之前漏了）。
+        # 项目几十个，光靠下拉翻很费劲（登记页早有这个搜索框，这里之前漏了）。
         # 输入关键字只影响下拉里能翻到的选项，不动任何一行已经选好的项目。
         self.item_search = QLineEdit()
         self.item_search.setPlaceholderText("搜索项目名称…")
@@ -725,6 +726,9 @@ class PackageDialog(QDialog):
         self.item_search.setFixedWidth(190)
         self.item_search.setToolTip("输入关键字后，各行「项目」下拉只保留名称匹配的选项")
         self.item_search.textChanged.connect(self._filter_item_choices)
+        # 在搜索框里按回车只应"过滤"，不该提交对话框（保存套餐是默认按钮，
+        # 不拦的话手一快回车就把套餐存了/把窗口关了）
+        self.item_search.installEventFilter(self)
         tools.addWidget(self.item_search)
         tools.addStretch()
         buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
@@ -803,6 +807,15 @@ class PackageDialog(QDialog):
         if focus:
             combo.setFocus()
 
+    def eventFilter(self, obj, event):
+        """搜索框里回车只做过滤，不触发对话框的默认按钮（保存套餐）。"""
+        if (obj is getattr(self, "item_search", None)
+                and event.type() == QEvent.KeyPress
+                and event.key() in (Qt.Key_Return, Qt.Key_Enter)):
+            self._filter_item_choices()
+            return True
+        return super().eventFilter(obj, event)
+
     def _item_keyword(self):
         """当前搜索关键字（小写）。没有搜索框时返回空串，便于单独构造使用。"""
         box = getattr(self, "item_search", None)
@@ -830,8 +843,11 @@ class PackageDialog(QDialog):
                     continue
                 display = item["name"] if item["enabled"] else f'{item["name"]}（已停用）'
                 combo.addItem(display, item["code"])
-            index = combo.findData(current)
-            combo.setCurrentIndex(index if index >= 0 else 0)
+            # current 是 None 表示这一行压根没选过项目（例如零命中时新加的行）。
+            # 这时必须保持"空"，不能兜底到 0——否则清空搜索后它会被自动选中
+            # 第一个项目（普检）、价格填 0.00，保存时就多出一条没人要的明细。
+            index = combo.findData(current) if current is not None else -1
+            combo.setCurrentIndex(index)
             combo.blockSignals(False)
             self._refresh_placeholders(row)
 

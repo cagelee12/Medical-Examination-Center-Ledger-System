@@ -245,6 +245,21 @@ class LossError(ValueError):
     """
 
 
+def normalize_channel(value):
+    """类型名归一化：去掉首尾空白，含全角空格（U+3000）与 Tab。
+
+    为什么不用 SQL 的 TRIM：SQLite 的 `TRIM()` 只认 ASCII 空格，
+    从 Excel 粘过来的全角空格、制表符它剥不掉，query 端兜底会漏。
+    Python 的 `str.strip()` 这几种都认，所以脏值在**入库时**就挡掉。
+
+    Args:
+        value: 原始类型名（可能带空白，也可能是 None）
+    Returns:
+        str: 去空白后的类型名；None 视作空串
+    """
+    return (value or "").strip()
+
+
 def line_charge_key(line):
     """行实收的归一值，用于"两行是否完全一样"的比较。
 
@@ -376,6 +391,21 @@ class Database:
         olds = sorted(self.path.parent.glob(f"{self.path.stem}.bak-migrate-*{self.path.suffix}"))
         for old in olds[:-5]:
             old.unlink(missing_ok=True)
+
+    def _clean_channel_whitespace(self):
+        """把历史数据里类型名首尾的空白洗掉（幂等，没有脏值就不写库）。
+
+        只去空白、不改名字：`'下午前台 '` → `'下午前台'`。这样查询、导入判重、
+        导出建表名三处都不必各写一套兜底，脏值只存在过一次。
+        """
+        with self.session() as conn:
+            rows = conn.execute("SELECT id, channel FROM records").fetchall()
+            fixes = [(normalize_channel(row["channel"]), row["id"])
+                     for row in rows if row["channel"] != normalize_channel(row["channel"])]
+            if not fixes:
+                return 0
+            conn.executemany("UPDATE records SET channel=? WHERE id=?", fixes)
+        return len(fixes)
 
     def initialize(self):
         """建表与结构迁移。检测到需要迁移时先备份旧库，升级失败可回退。"""
@@ -525,6 +555,8 @@ class Database:
                     "sort_order, is_fixed, enabled) VALUES (?, ?, ?, ?, 1, ?, 1, 1)",
                     (item.code, item.name, item.default_price_cents, item.default_refund_cents, index),
                 )
+        # 结构迁移完再洗历史类型名的空白：只去空白不改名，幂等，没脏值就不写库
+        self._clean_channel_whitespace()
 
     # ---------- 用户账户 ----------
 
@@ -1046,6 +1078,7 @@ class Database:
 
     def create_record(self, record_date, channel, unit, name, items, operator="",
                       charge_cents=None, package_name="", allow_loss=False):
+        channel = normalize_channel(channel)
         self._validate_record(record_date, channel, name, items)
         now = datetime.now().isoformat(timespec="seconds")
         charge = None if charge_cents is None else int(charge_cents)
@@ -1282,6 +1315,7 @@ class Database:
         兼容：deleted_ids is None 且 items 完全没有 id 时，按旧的「整条替换」处理，
         供导入脚本与早期调用方使用。
         """
+        channel = normalize_channel(channel)
         self._validate_record(record_date, channel, name, items)
         now = datetime.now().isoformat(timespec="seconds")
         incremental = deleted_ids is not None or any(line.get("id") for line in items)

@@ -609,7 +609,10 @@ def import_sheet(db, ws, year, operator="导入", dedupe=False, source_file=""):
                 (row["record_date"], row["name"], row["total_cents"])
                 for row in conn.execute(
                     "SELECT record_date, name, total_cents FROM records "
-                    "WHERE channel=? AND record_date BETWEEN ? AND ?", (ws.title, lo, hi)))
+                    # 与查询/统计同口径：类型名归一化后再判重，
+                    # 否则库里带空格的旧账会被当成"没有"，重新导入就重复建账
+                    "WHERE TRIM(COALESCE(channel,''))=? AND record_date BETWEEN ? AND ?",
+                    (ws.title.strip(), lo, hi)))
         kept = []
         for row in parsed_rows:
             total = sum(int(it.get("final_amount_cents") or 0) for it in row["items"])
