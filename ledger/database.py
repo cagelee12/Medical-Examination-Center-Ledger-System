@@ -1624,8 +1624,11 @@ class Database:
             term = f"%{keyword.strip()}%"
             params.extend((term, term))
         if channel:
-            conditions.append("r.channel=?")
-            params.append(channel)
+            # 归一化后再比：历史/导入数据里类型名可能带首尾空格，或者整条为空。
+            # 用 `r.channel=?` 精确匹配，这类账在按类型筛选时会"凭空消失"——
+            # 用户看到的是"明明有这条，选了类型就查不到"。
+            conditions.append("TRIM(COALESCE(r.channel, ''))=?")
+            params.append(channel.strip())
         if start_date:
             conditions.append("r.record_date>=?")
             params.append(start_date)
@@ -1708,8 +1711,11 @@ class Database:
             term = f"%{keyword.strip()}%"
             params.extend((term, term, term))
         if channel:
-            conditions.append("r.channel=?")
-            params.append(channel)
+            # 同 get_records_with_items / 统计页：类型名先归一化再比。
+            # 历史与导入数据里可能带首尾空格（甚至为空），精确匹配会让这些账
+            # 在"按类型筛选"时凭空消失——用户看到的是"选了类型就查不到这条"。
+            conditions.append("TRIM(COALESCE(r.channel, ''))=?")
+            params.append(channel.strip())
         if start_date:
             conditions.append("r.record_date>=?")
             params.append(start_date)
@@ -1755,8 +1761,9 @@ class Database:
             conditions.append("r.record_date <= ?")
             params.append(end_date)
         if channel:
-            conditions.append("r.channel = ?")
-            params.append(channel)
+            # 与查询页同口径：TRIM + COALESCE，避免带空格的历史类型漏统计
+            conditions.append("TRIM(COALESCE(r.channel, '')) = ?")
+            params.append(channel.strip())
         clause = ("WHERE " + " AND ".join(conditions)) if conditions else ""
         return clause, params
 

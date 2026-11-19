@@ -717,6 +717,15 @@ class PackageDialog(QDialog):
         add_row_button = QPushButton("添加一行")
         add_row_button.clicked.connect(lambda: self._add_row(focus=True))
         tools.addWidget(add_row_button)
+        # 项目有上百个，光靠下拉翻很费劲（登记页早有这个搜索框，这里之前漏了）。
+        # 输入关键字只影响下拉里能翻到的选项，不动任何一行已经选好的项目。
+        self.item_search = QLineEdit()
+        self.item_search.setPlaceholderText("搜索项目名称…")
+        self.item_search.setClearButtonEnabled(True)
+        self.item_search.setFixedWidth(190)
+        self.item_search.setToolTip("输入关键字后，各行「项目」下拉只保留名称匹配的选项")
+        self.item_search.textChanged.connect(self._filter_item_choices)
+        tools.addWidget(self.item_search)
         tools.addStretch()
         buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         buttons.button(QDialogButtonBox.Ok).setText("保存套餐")
@@ -736,11 +745,18 @@ class PackageDialog(QDialog):
 
     def _add_row(self, code=None, quantity=1, price=None, final=None, focus=False):
         combo = QComboBox()
+        # 下拉别一次铺满屏幕：上百个项目时，可见行数限制 + 上面的搜索框配合用
+        combo.setMaxVisibleItems(12)
+        combo.setToolTip("可直接键入项目名称筛选（若下拉太长，用上方「搜索项目名称」）")
         enabled_codes = set()
+        keyword = self._item_keyword()
         for item in self.item_map.values():
-            if item["enabled"]:
-                enabled_codes.add(item["code"])
-                combo.addItem(item["name"], item["code"])
+            if not item["enabled"]:
+                continue
+            enabled_codes.add(item["code"])
+            if keyword and keyword not in item["name"].lower() and item["code"] != code:
+                continue
+            combo.addItem(item["name"], item["code"])
         # 编辑旧套餐时项目可能已被停用：临时放回下拉，避免整行被悄悄丢掉
         stale = self.item_map.get(code) if code else None
         if stale is not None and code not in enabled_codes:
@@ -786,6 +802,38 @@ class PackageDialog(QDialog):
         self._refresh_placeholders(row)
         if focus:
             combo.setFocus()
+
+    def _item_keyword(self):
+        """当前搜索关键字（小写）。没有搜索框时返回空串，便于单独构造使用。"""
+        box = getattr(self, "item_search", None)
+        return box.text().strip().lower() if box else ""
+
+    def _filter_item_choices(self, *_args):
+        """按搜索关键字重建各行「项目」下拉，但**保留每行已选中的项目**。
+
+        保留当前项是这条逻辑的关键：重建下拉如果不把已选项加回去，行里会
+        悄悄跳到第一个项目，保存时就把用户选的项目改掉了——搜索只是找得更快，
+        绝不能改已经填好的内容。
+        """
+        keyword = self._item_keyword()
+        for row in self.rows:
+            combo = row["combo"]
+            current = combo.currentData()
+            combo.blockSignals(True)
+            combo.clear()
+            for item in self.item_map.values():
+                # 停用项目只在它正是这一行已选中的时候显示（编辑旧套餐要能回显）
+                if not item["enabled"] and item["code"] != current:
+                    continue
+                # 被关键字过滤掉的选项不显示，但当前选中项始终保留
+                if keyword and keyword not in item["name"].lower() and item["code"] != current:
+                    continue
+                display = item["name"] if item["enabled"] else f'{item["name"]}（已停用）'
+                combo.addItem(display, item["code"])
+            index = combo.findData(current)
+            combo.setCurrentIndex(index if index >= 0 else 0)
+            combo.blockSignals(False)
+            self._refresh_placeholders(row)
 
     def _remove_row(self, row):
         if row not in self.rows:
