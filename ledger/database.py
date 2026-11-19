@@ -1254,6 +1254,15 @@ class Database:
                         )
             if new_items:
                 self._insert_items(conn, record_id, new_items, created_by=actor_name or "")
+            # 增删都做完再查：删到一行不剩就拦下，不要留下一条 0 元的"空账"。
+            # 空账在查询页显示 0.00、自检报 EMPTY_RECORD，再走"导出→导入"会被
+            # 导入器补一条「未分类」，折后从 0 变成实收金额，往返就不是无损的。
+            remaining = conn.execute(
+                "SELECT COUNT(*) FROM record_items WHERE record_id=?", (record_id,)).fetchone()[0]
+            if remaining == 0:
+                raise ValueError(
+                    "这条台账至少要保留一个项目。整条再也不要了的话，"
+                    "请到「记录查询」里删除整条记录。")
             total = conn.execute(
                 "SELECT COALESCE(SUM(final_amount_cents), 0) FROM record_items WHERE record_id=?",
                 (record_id,),
@@ -1473,6 +1482,15 @@ class Database:
             if existing.get(line_id) is None:
                 continue
             conn.execute("DELETE FROM record_items WHERE id=?", (line_id,))
+        # 删到一行不剩就拦下：留下一条 0 元的"空账"在查询页显示 0.00，
+        # 自检报 EMPTY_RECORD；再走"导出→导入"时导入器会给它补一条「未分类」，
+        # 折后从 0 变成实收金额，往返就不无损了。
+        remaining = conn.execute(
+            "SELECT COUNT(*) FROM record_items WHERE record_id=?", (record_id,)).fetchone()[0]
+        if remaining == 0:
+            raise ValueError(
+                "这条台账至少要保留一个项目。整条不要再要了的话，"
+                "请到「记录查询」里删除整条记录。")
         return conn.execute(
             "SELECT COALESCE(SUM(final_amount_cents), 0) FROM record_items WHERE record_id=?",
             (record_id,)).fetchone()[0]
@@ -1901,10 +1919,16 @@ class Database:
     def stats_totals(self, start_date="", end_date="", channel=""):
         clause, params = self._range_conditions(start_date, end_date, channel)
         sql = (
-            "SELECT COUNT(DISTINCT r.id) AS record_count, COALESCE(SUM(ri.quantity), 0) AS total_quantity, "
-            "COALESCE(SUM(ri.unit_price_cents * ri.quantity), 0) AS total_price_cents, "
-            "COALESCE(SUM(ri.final_amount_cents), 0) AS total_refund_cents "
-            "FROM record_items ri JOIN records r ON r.id = ri.record_id " + clause
+            # 与 stats_by_month / stats_charge_overview 同口径：LEFT JOIN，
+            # 没有明细的记录也算一笔（否则自检笔数比界面少，提示"账面对不上"）
+            "SELECT COUNT(DISTINCT r.id) AS record_count, "
+            "COALESCE(SUM(CASE WHEN ri.id IS NULL THEN 0 ELSE ri.quantity END), 0) AS total_quantity, "
+            "COALESCE(SUM(CASE WHEN ri.id IS NULL THEN 0 "
+            "     ELSE ri.unit_price_cents * ri.quantity END), 0) AS total_price_cents, "
+            # 折后：没有明细的用记录自身的 total_cents，与查询页「折后」同一个数
+            "COALESCE(SUM(CASE WHEN ri.id IS NULL THEN r.total_cents "
+            "     ELSE ri.final_amount_cents END), 0) AS total_refund_cents "
+            "FROM records r LEFT JOIN record_items ri ON ri.record_id = r.id " + clause
         )
         with self.session() as conn:
             row = conn.execute(sql, params).fetchone()
@@ -1932,7 +1956,8 @@ class Database:
         clause, params = self._range_conditions(start_date, end_date, channel)
         with self.session() as conn:
             records = [dict(r) for r in conn.execute(
-                "SELECT r.id, r.record_date, r.charge_cents FROM records r "
+                # total_cents 要选出来：没有明细的记录只能靠它算折后（见下面 final）
+                "SELECT r.id, r.record_date, r.charge_cents, r.total_cents FROM records r "
                 f"{clause} ORDER BY r.record_date, r.id", params)]
             lines = [dict(r) for r in conn.execute(
                 # unit_price_cents 必须选出来：line_charge_cents 靠它算"没填实收"的行，
@@ -1957,7 +1982,11 @@ class Database:
                 sum(line_charge_cents(x) for x in group),
                 sum(line_charge_cents(x) for x in group if not x.get("from_package")),
                 any(x.get("from_package") for x in group))
-            final = sum(x["final_amount_cents"] for x in group)
+            # 折后：有明细就按明细累加（明细才是真实分项）；
+            # 没有明细的记录（历史手工改库 / 外部写入）用它自己的 total_cents，
+            # 否则统计页的折后会比查询页少这一笔，两页并排放着就对不上账。
+            final = (sum(x["final_amount_cents"] for x in group) if group
+                     else int(record["total_cents"] or 0))
             quantity = sum(x["quantity"] for x in group)
 
             totals["record_count"] += 1

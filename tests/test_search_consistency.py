@@ -100,6 +100,25 @@ class SearchConsistencyTests(unittest.TestCase):
                          sum(r["real_cents"] for r in self.db.list_records()),
                          "统计实收合计必须与逐单实收之和一致")
 
+    def test_stats_final_matches_query(self):
+        """折后也要对得上：无明细的账不能在这里变成 0。"""
+        stats = self.db.stats_charge_overview("2026-11-19", "2026-11-19")
+        self.assertEqual(stats["totals"]["final_cents"],
+                         sum(r["total_cents"] for r in self.db.list_records()),
+                         "统计页折后合计必须等于查询页逐单折后之和")
+        month_total = sum(m["final_cents"] for m in stats["months"])
+        self.assertEqual(month_total, stats["totals"]["final_cents"],
+                         "按月表折后相加要等于顶部折后")
+
+    def test_self_check_totals_match_stats_page(self):
+        """五口径自检的 stats_totals 必须和统计页同一套数。"""
+        stats = self.db.stats_charge_overview("2026-11-19", "2026-11-19")
+        totals = self.db.stats_totals("2026-11-19", "2026-11-19")
+        self.assertEqual(totals["record_count"], stats["totals"]["record_count"],
+                         "自检笔数不能比界面少")
+        self.assertEqual(totals["total_refund_cents"], stats["totals"]["final_cents"],
+                         "自检折后不能比界面少")
+
     def test_self_check_month_count_includes_empty_record(self):
         """五口径自检用的 stats_by_month 也要算上空明细那一笔。"""
         months = self.db.stats_by_month("2026-11-19", "2026-11-19")
@@ -125,6 +144,48 @@ class SearchConsistencyTests(unittest.TestCase):
         finally:
             wb.close()
         self.assertEqual(rows, self._query(), "导出文件数据行数要等于查询条数")
+
+
+class DeleteAllItemsGuardTests(unittest.TestCase):
+    """明细不能被删光，否则留下 0 元空账（导出再导入还会被补一条「未分类」）。"""
+
+    def setUp(self):
+        self._temp = tempfile.TemporaryDirectory()
+        self.db = Database(Path(self._temp.name) / "d.db")
+
+    def tearDown(self):
+        self._temp.cleanup()
+
+    def _mk(self):
+        return self.db.create_record("2026-11-19", "禾连", "C", "测试",
+                                     [line()], operator="李刻勤")
+
+    def test_delete_last_line_is_blocked(self):
+        rid = self._mk()
+        item_id = self.db.get_record(rid)["items"][0]["id"]
+        with self.assertRaises(ValueError):
+            self.db.append_record_items(
+                rid, deleted_ids=[item_id],
+                actor={"id": 1, "name": "李刻勤", "is_admin": True})
+        self.assertEqual(len(self.db.get_record(rid)["items"]), 1, "被拦后明细要回滚回来")
+
+    def test_delete_all_but_add_one_is_allowed(self):
+        rid = self._mk()
+        item_id = self.db.get_record(rid)["items"][0]["id"]
+        self.db.append_record_items(
+            rid, new_items=[line("lab", 11300, 2600)], deleted_ids=[item_id],
+            actor={"id": 1, "name": "李刻勤", "is_admin": True})
+        codes = [i["item_code"] for i in self.db.get_record(rid)["items"]]
+        self.assertEqual(codes, ["lab"], "换成另一个项目应当允许")
+
+    def test_partial_delete_still_works(self):
+        rid = self.db.create_record("2026-11-19", "禾连", "C", "两行",
+                                    [line(), line("lab", 11300, 2600)], operator="李刻勤")
+        items = self.db.get_record(rid)["items"]
+        self.db.append_record_items(
+            rid, deleted_ids=[items[0]["id"]],
+            actor={"id": 1, "name": "李刻勤", "is_admin": True})
+        self.assertEqual(len(self.db.get_record(rid)["items"]), 1)
 
 
 if __name__ == "__main__":
