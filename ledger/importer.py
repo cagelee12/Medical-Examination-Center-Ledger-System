@@ -32,6 +32,7 @@ from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 import openpyxl
 
 from . import money_guard as mg
+from .database import normalize_channel
 
 # 真实表头标签 -> 软件项目代码（"custom:名字" 表示自动新建自定义项目）
 LABEL_ALIAS = {
@@ -325,6 +326,9 @@ def _row_snapshot(ws, r, max_col, headers):
 
 def import_sheet(db, ws, year, operator="导入", dedupe=False, source_file=""):
     """导入单个工作表，返回 ImportReport。"""
+    # 表名先归一化（去首尾空白、含全角空格与 Tab）：判重和写入都用它，
+    # 否则一张叫「下午前台 」的工作表会写进带空格的类型名，跟库里的干净名字对不上。
+    channel = normalize_channel(ws.title)
     report = ImportReport(sheet=ws.title)
     max_col = ws.max_column
     max_row = ws.max_row
@@ -612,7 +616,7 @@ def import_sheet(db, ws, year, operator="导入", dedupe=False, source_file=""):
                     # 与查询/统计同口径：类型名归一化后再判重，
                     # 否则库里带空格的旧账会被当成"没有"，重新导入就重复建账
                     "WHERE TRIM(COALESCE(channel,''))=? AND record_date BETWEEN ? AND ?",
-                    (ws.title.strip(), lo, hi)))
+                    (channel, lo, hi)))
         kept = []
         for row in parsed_rows:
             total = sum(int(it.get("final_amount_cents") or 0) for it in row["items"])
@@ -654,7 +658,7 @@ def import_sheet(db, ws, year, operator="导入", dedupe=False, source_file=""):
                     "charge_cents, "
                     "created_at, updated_at, created_by, updated_by, import_batch_id, check_status) "
                     "VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?)",
-                    (row["record_date"], ws.title, row["unit"], row["name"],
+                    (row["record_date"], channel, row["unit"], row["name"],
                      row.get("amount_cents"), now, now,
                      operator, operator, report.batch_id, row["check_status"]),
                 )
@@ -739,10 +743,11 @@ def import_workbook(db, path, year=None, operator="导入", dedupe=False):
     if year is None:
         year = date.today().year
     wb = openpyxl.load_workbook(path, data_only=True, read_only=False)
-    channel_names = {ch["name"] for ch in db.get_channels()}
+    # 匹配时也归一化：模板导出的表名偶尔带尾随空格，按原样比会整张表被判"未知"丢掉
+    channel_names = {normalize_channel(ch["name"]) for ch in db.get_channels()}
     reports, skipped_sheets = [], []
     for ws in wb.worksheets:
-        if ws.title not in channel_names:
+        if normalize_channel(ws.title) not in channel_names:
             skipped_sheets.append(ws.title)
             continue
         reports.append(import_sheet(db, ws, year, operator=operator, dedupe=dedupe,

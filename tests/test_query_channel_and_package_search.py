@@ -209,6 +209,83 @@ class PackageSearchEdgeTests(unittest.TestCase):
         dlg.close()
 
 
+class ExportDirtyChannelTests(unittest.TestCase):
+    """导出：空类型归「未分类」且要有表头，不能多出一张空白的 Sheet 表。"""
+
+    def setUp(self):
+        self._temp = tempfile.TemporaryDirectory()
+        self.db = Database(Path(self._temp.name) / "e.db")
+
+    def tearDown(self):
+        self._temp.cleanup()
+
+    def _export(self):
+        from openpyxl import load_workbook
+
+        from ledger.exporter import export_excel
+        rid = self.db.create_record("2026-11-19", "钱条", "B", "空类型",
+                                    [line()], operator="李刻勤")
+        self.db.create_record("2026-11-19", "单位刷卡", "A", "正常",
+                              [line()], operator="李刻勤")
+        with self.db.session() as conn:
+            conn.execute("UPDATE records SET channel='' WHERE id=?", (rid,))
+        out = Path(self._temp.name) / "x.xlsx"
+        export_excel(self.db, out)
+        wb = load_workbook(out)
+        try:
+            return wb.sheetnames, {
+                name: (wb[name].cell(1, 1).value, wb[name].cell(2, 1).value)
+                for name in wb.sheetnames
+            }
+        finally:
+            wb.close()
+
+    def test_no_blank_sheet_bucket(self):
+        names, _ = self._export()
+        self.assertNotIn("Sheet", names, "不能出现 openpyxl 自动改名的空白 Sheet 表")
+        self.assertIn("未分类", names, "空类型应归到「未分类」")
+
+    def test_uncategorized_has_header(self):
+        _, rows = self._export()
+        header, first_data = rows["未分类"]
+        self.assertEqual(header, "日期", "「未分类」表必须有表头")
+        self.assertIsNotNone(first_data, "数据要从第 2 行开始，不能顶到表头")
+
+    def test_normal_sheet_unchanged(self):
+        _, rows = self._export()
+        self.assertEqual(rows["单位刷卡"][0], "日期")
+        self.assertIsNotNone(rows["单位刷卡"][1])
+
+
+class ImportDirtySheetNameTests(unittest.TestCase):
+    """导入：工作表名带尾随空格时不能被判成「未知工作表」丢掉。"""
+
+    def test_sheet_name_with_space_is_imported_clean(self):
+        import openpyxl
+
+        from ledger.importer import import_workbook
+        tmp = Path(tempfile.mkdtemp())
+        wb = openpyxl.Workbook()
+        ws = wb.active
+        ws.title = "下午前台 "
+        ws.cell(1, 1, "日期")
+        ws.cell(1, 2, "姓名")
+        ws.cell(1, 3, "胸片")
+        ws.cell(2, 1, "2026-11-19")
+        ws.cell(2, 2, "测试")
+        ws.cell(2, 3, 47)
+        src = tmp / "s.xlsx"
+        wb.save(src)
+        wb.close()
+
+        db = Database(tmp / "i.db")
+        _reports, skipped = import_workbook(db, src, year=2026)
+        self.assertEqual(skipped, [], "带空格的工作表不该被判未知")
+        rows = db.list_records()
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["channel"], "下午前台", "入库的类型名要是干净的")
+
+
 class PackageItemSearchTests(unittest.TestCase):
     """套餐对话框的项目搜索：只过滤可选项，不动已选内容。"""
 

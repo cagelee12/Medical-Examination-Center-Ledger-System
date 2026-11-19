@@ -68,8 +68,13 @@ def _build_dynamic_layout(database, records):
 
 
 def _build_sheet_names(database, records):
-    """固定 5 类始终导出；自定义类型启用时导出，停用但仍有记录时也保留。"""
-    used_channels = {record["channel"] for record in records}
+    """固定 5 类始终导出；自定义类型启用时导出，停用但仍有记录时也保留。
+
+    名字必须与记录循环里用的是同一个口径（归一化 + 空类型→「未分类」），
+    否则这里会按空串建一张 openpyxl 自动改名的 `Sheet` 表，而记录循环又去
+    "现场"建一张「未分类」——后者只有数据没有表头。
+    """
+    used_channels = {normalize_channel(record["channel"]) or "未分类" for record in records}
     names = list(CHANNELS)
     for channel in database.get_channels():
         if channel["name"] in names:
@@ -79,6 +84,28 @@ def _build_sheet_names(database, records):
     for name in sorted(used_channels - set(names)):
         names.append(name)
     return names
+
+
+def _init_detail_sheet(worksheet, headers, column_formats):
+    """明细表统一的表头、冻结行、列宽与样式。
+
+    建表有两处来源（预设表名 / 记录里冒出的新类型），两处必须走同一个函数——
+    以前"现场建表"那处只套了样式没写表头，导出的「未分类」表整行空着、数据从第 2 行开始。
+    """
+    worksheet.sheet_view.showGridLines = False
+    worksheet.freeze_panes = "A2"
+    worksheet.row_dimensions[1].height = 32
+    for col, header in enumerate(headers, 1):
+        cell = worksheet.cell(1, col, header)
+        cell.fill = HEADER_FILL
+        cell.font = HEADER_FONT
+        cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+        cell.border = THIN_BORDER
+        worksheet.column_dimensions[get_column_letter(col)].width = 13
+    for col in (1, 2, 3):
+        worksheet.column_dimensions[get_column_letter(col)].width = 16
+    worksheet.column_dimensions["D"].width = 14
+    _apply_column_styles(worksheet, len(headers), column_formats)
 
 
 def export_stats_excel(database, destination, start_date="", end_date="", channel=""):
@@ -186,20 +213,7 @@ def export_excel(database, destination, keyword="", channel="", start_date="", e
     for sheet_name in sheet_names:
         ws = wb.create_sheet(sheet_name)
         sheets[sheet_name] = ws
-        ws.sheet_view.showGridLines = False
-        ws.freeze_panes = "A2"
-        ws.row_dimensions[1].height = 32
-        for col, header in enumerate(headers, 1):
-            cell = ws.cell(1, col, header)
-            cell.fill = HEADER_FILL
-            cell.font = HEADER_FONT
-            cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
-            cell.border = THIN_BORDER
-            ws.column_dimensions[get_column_letter(col)].width = 13
-        for col in (1, 2, 3):
-            ws.column_dimensions[get_column_letter(col)].width = 16
-        ws.column_dimensions["D"].width = 14
-        _apply_column_styles(ws, len(headers), column_formats)
+        _init_detail_sheet(ws, headers, column_formats)
 
     for record in records:
         # 工作表名按归一化后的类型名建：历史数据里带尾随空格的类型会另开一张
@@ -210,7 +224,7 @@ def export_excel(database, destination, keyword="", channel="", start_date="", e
             ws = wb.create_sheet(channel_name)
             sheets[channel_name] = ws
             row_by_channel[channel_name] = 2
-            _apply_column_styles(ws, len(headers), column_formats)
+            _init_detail_sheet(ws, headers, column_formats)
         ws = sheets[channel_name]
         row_index = row_by_channel[channel_name]
         row_by_channel[channel_name] += 1
