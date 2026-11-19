@@ -257,6 +257,47 @@ class ExportDirtyChannelTests(unittest.TestCase):
         self.assertIsNotNone(rows["单位刷卡"][1])
 
 
+class DirtyChannelDictTests(unittest.TestCase):
+    """类型字典里残留空格时：录入不报错、导出不多出脏名表。
+
+    字典本身不物理改名（改名字要担心撞唯一约束），只让各处匹配容错。
+    """
+
+    def setUp(self):
+        self._temp = tempfile.TemporaryDirectory()
+        self.db = Database(Path(self._temp.name) / "d.db")
+        self.db.add_channel("周末团检")
+        with self.db.session() as conn:
+            conn.execute("UPDATE channels SET name='周末团检 ' WHERE name='周末团检'")
+
+    def tearDown(self):
+        self._temp.cleanup()
+
+    def test_can_record_with_dirty_dict_name(self):
+        rid = self.db.create_record("2026-11-19", "周末团检", "A", "测试",
+                                    [line()], operator="李刻勤")
+        self.assertEqual(self.db.get_record(rid)["channel"], "周末团检",
+                         "入库的类型名要是干净的")
+
+    def test_export_has_no_dirty_sheet(self):
+        from openpyxl import load_workbook
+
+        from ledger.exporter import export_excel
+        self.db.create_record("2026-11-19", "周末团检", "A", "测试",
+                              [line()], operator="李刻勤")
+        out = Path(self._temp.name) / "x.xlsx"
+        export_excel(self.db, out)
+        wb = load_workbook(out)
+        try:
+            names = wb.sheetnames
+            self.assertEqual([n for n in names if n != n.strip()], [],
+                             "不能出现带空格的表名")
+            self.assertIn("周末团检", names)
+            self.assertNotIn("周末团检 ", names)
+        finally:
+            wb.close()
+
+
 class ImportDirtySheetNameTests(unittest.TestCase):
     """导入：工作表名带尾随空格时不能被判成「未知工作表」丢掉。"""
 

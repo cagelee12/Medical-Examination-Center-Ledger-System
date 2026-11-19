@@ -1073,7 +1073,11 @@ class Database:
 
     @staticmethod
     def _ensure_channel_exists(conn, channel):
-        if not conn.execute("SELECT 1 FROM channels WHERE name=?", (channel,)).fetchone():
+        # 类型字典里若残留首尾空格（历史手工改库、老版本加的类型），
+        # 精确匹配会让"录这种类型"报「请选择有效的台账类型」——用户明明选了。
+        # 这里归一化后再比，字典本身不改（改名字要担心撞唯一约束）。
+        if not conn.execute(
+                "SELECT 1 FROM channels WHERE TRIM(COALESCE(name, ''))=?", (channel,)).fetchone():
             raise ValueError("请选择有效的台账类型。")
 
     def create_record(self, record_date, channel, unit, name, items, operator="",

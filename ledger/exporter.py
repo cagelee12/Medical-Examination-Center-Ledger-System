@@ -77,10 +77,13 @@ def _build_sheet_names(database, records):
     used_channels = {normalize_channel(record["channel"]) or "未分类" for record in records}
     names = list(CHANNELS)
     for channel in database.get_channels():
-        if channel["name"] in names:
+        # 字典里的名字也归一化：残留空格的类型会另建一张 `'周末团检 '` 空表，
+        # 而记录循环给的是干净名字，两边对不上。
+        name = normalize_channel(channel["name"])
+        if name in names:
             continue
-        if channel["enabled"] or channel["name"] in used_channels:
-            names.append(channel["name"])
+        if channel["enabled"] or name in used_channels:
+            names.append(name)
     for name in sorted(used_channels - set(names)):
         names.append(name)
     return names
