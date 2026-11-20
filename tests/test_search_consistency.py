@@ -146,6 +146,86 @@ class SearchConsistencyTests(unittest.TestCase):
         self.assertEqual(rows, self._query(), "导出文件数据行数要等于查询条数")
 
 
+class ItemlessStatsTests(unittest.TestCase):
+    """无明细账在"项目维度"也要有归属，否则自检与统计卡片对不上（2026-11-20 审查）。"""
+
+    def setUp(self):
+        self._temp = tempfile.TemporaryDirectory()
+        self.db = Database(Path(self._temp.name) / "x.db")
+        self.db.create_record("2026-11-20", "禾连", "Alpha", "正常人", [line()],
+                              operator="乙")
+        with self.db.session() as conn:
+            conn.execute(
+                "INSERT INTO records(record_date, channel, unit, name, total_cents, "
+                "charge_cents, package_name, created_at, updated_at, created_by, updated_by) "
+                "VALUES ('2026-11-20','禾连','Alpha','无明细',4700,4700,'',?,?,'乙','乙')",
+                ("2026-11-20T10:00:00", "2026-11-20T10:00:00"))
+
+    def tearDown(self):
+        self._temp.cleanup()
+
+    def test_item_rows_sum_equals_totals(self):
+        """统计卡片：表格行加总要等于卡片合计。"""
+        st = self.db.stats_charge_overview("2026-11-20", "2026-11-20")
+        self.assertEqual(sum(x["final_cents"] for x in st["items"]),
+                         st["totals"]["final_cents"],
+                         "各项目折后之和必须等于总折后")
+        names = [x["item_name"] for x in st["items"]]
+        self.assertIn("未分类（无明细）", names, "无明细账要单独成行")
+
+    def test_stats_by_item_matches_book_total(self):
+        """自检的按项目汇总之和不能比账面少。"""
+        book_total = sum(r["total_cents"] for r in self.db.list_records())
+        by_item = sum(x["total_refund_cents"] for x in self.db.stats_by_item(
+            "2026-11-20", "2026-11-20"))
+        self.assertEqual(by_item, book_total, "stats_by_item 少算了无明细账")
+
+    def test_check_books_has_no_item_sum_mismatch(self):
+        from ledger.books import check_books
+        book = check_books(self.db)
+        codes = [f.code for f in book.findings]
+        self.assertNotIn("ITEM_SUM_MISMATCH", codes, "自检不该再误报按项目汇总不一致")
+
+
+class NegativeAmountTests(unittest.TestCase):
+    """负数实收必须显式拦下，不能靠亏钱守卫兜底（allow_loss=True 会放行）。"""
+
+    def setUp(self):
+        self._temp = tempfile.TemporaryDirectory()
+        self.db = Database(Path(self._temp.name) / "n.db")
+
+    def tearDown(self):
+        self._temp.cleanup()
+
+    def test_negative_package_price_blocked(self):
+        with self.assertRaises(ValueError):
+            self.db.create_record("2026-11-20", "禾连", "A", "x", [line()],
+                                  operator="乙", charge_cents=-5000, allow_loss=True)
+
+    def test_negative_line_charge_blocked(self):
+        with self.assertRaises(ValueError):
+            self.db.create_record("2026-11-20", "禾连", "A", "y",
+                                  [{**line(), "charge_cents": -5000}],
+                                  operator="乙", allow_loss=True)
+
+    def test_negative_on_update_blocked(self):
+        rid = self.db.create_record("2026-11-20", "禾连", "A", "z", [line()],
+                                    operator="乙", charge_cents=8000)
+        rec = self.db.get_record(rid)
+        with self.assertRaises(ValueError):
+            self.db.update_record(rid, "2026-11-20", "禾连", "A", "z",
+                                  [dict(i, code=i["item_code"]) for i in rec["items"]],
+                                  operator="乙", deleted_ids=[], charge_cents=-100,
+                                  allow_loss=True)
+
+    def test_zero_is_allowed(self):
+        """0 元（免费项目）是合法的，不能被误拦。"""
+        rid = self.db.create_record("2026-11-20", "禾连", "A", "免费",
+                                    [{**line(), "charge_cents": 0, "final_amount_cents": 0}],
+                                    operator="乙")
+        self.assertEqual(self.db.get_record(rid)["items"][0]["charge_cents"], 0)
+
+
 class DeleteAllItemsGuardTests(unittest.TestCase):
     """明细不能被删光，否则留下 0 元空账（导出再导入还会被补一条「未分类」）。"""
 

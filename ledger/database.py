@@ -1053,6 +1053,10 @@ class Database:
             price = int(line.get("unit_price_cents", 0))
             refund = int(line.get("refund_cents") or 0)
             final = line_final_cents(line)
+            line_charge = line.get("charge_cents")
+            if line_charge is not None and int(line_charge) < 0:
+                # 同上：负数行实收要在写库前拦，不能靠亏钱守卫兜底
+                raise ValueError(f"「{item_name}」的实收金额不能是负数。")
             # 同一项目允许出现多行（彩超按部位、化验按组套，单价各不相同），
             # 只拦"代码+数量+单价+折后+实收"完全一样的重复行，那才是误点两次。
             # 实收必须进签名：单价相同但一个人医保价、一个人自费价，是两笔真实的钱。
@@ -1103,6 +1107,10 @@ class Database:
         self._validate_record(record_date, channel, name, items)
         now = datetime.now().isoformat(timespec="seconds")
         charge = None if charge_cents is None else int(charge_cents)
+        if charge is not None and charge < 0:
+            # 显式拦住，不靠"亏钱守卫"顺带挡：allow_loss=True 时那个守卫会放行，
+            # 负数就会入库（实测能存成 -50 元）。
+            raise ValueError("实收金额不能是负数。")
         with self.session() as conn:
             self._ensure_channel_exists(conn, channel)
             cur = conn.execute(
@@ -1356,6 +1364,9 @@ class Database:
             # 以前的默认值是 None / ""，与"明确要求清空"长得一模一样：脚本只改姓名、
             # 漏传这两个参数，一单 80 元的套餐账就被改回按明细合计 154 元，且不报错。
             # 现在：不传 = 保持；传 None / "" = 用户明确清空（取消套餐走这条）。
+            if charge_cents is not _MISSING and charge_cents is not None \
+                    and int(charge_cents) < 0:
+                raise ValueError("实收金额不能是负数。")
             if charge_cents is _MISSING or package_name is _MISSING:
                 current = conn.execute(
                     "SELECT charge_cents, package_name FROM records WHERE id=?",
@@ -1870,13 +1881,23 @@ class Database:
         """按项目汇总：笔数、数量合计、收费合计、返款（折后）合计。"""
         clause, params = self._range_conditions(start_date, end_date, channel)
         sql = (
-            "SELECT ri.item_code, ri.item_name, COUNT(*) AS record_count, "
-            "COALESCE(SUM(ri.quantity), 0) AS total_quantity, "
-            "COALESCE(SUM(ri.unit_price_cents * ri.quantity), 0) AS total_price_cents, "
-            "COALESCE(SUM(ri.final_amount_cents), 0) AS total_refund_cents "
-            "FROM record_items ri JOIN records r ON r.id = ri.record_id "
-            f"{clause} GROUP BY ri.item_code, ri.item_name "
-            "ORDER BY total_refund_cents DESC, ri.item_name"
+            # 与 stats_totals / stats_by_month / 统计页同一套：
+            # LEFT JOIN 让没有明细的账也出现，归到一行「未分类（无明细）」，
+            # 否则"按项目汇总之和"会比账面少这笔，自检报 ITEM_SUM_MISMATCH。
+            "SELECT COALESCE(ri.item_code, '__no_item__') AS item_code, "
+            "COALESCE(ri.item_name, '未分类（无明细）') AS item_name, "
+            "COUNT(*) AS record_count, "
+            "COALESCE(SUM(CASE WHEN ri.id IS NULL THEN 0 ELSE ri.quantity END), 0) "
+            "  AS total_quantity, "
+            "COALESCE(SUM(CASE WHEN ri.id IS NULL THEN 0 "
+            "  ELSE ri.unit_price_cents * ri.quantity END), 0) AS total_price_cents, "
+            "COALESCE(SUM(CASE WHEN ri.id IS NULL THEN r.total_cents "
+            "  ELSE ri.final_amount_cents END), 0) AS total_refund_cents "
+            "FROM records r LEFT JOIN record_items ri ON ri.record_id = r.id "
+            f"{clause} "
+            "GROUP BY COALESCE(ri.item_code, '__no_item__'), "
+            "         COALESCE(ri.item_name, '未分类（无明细）') "
+            "ORDER BY total_refund_cents DESC, item_name"
         )
         with self.session() as conn:
             rows = conn.execute(sql, params).fetchall()
@@ -2018,6 +2039,16 @@ class Database:
                 item["_records"].add(record["id"])
                 item["total_quantity"] += line["quantity"]
                 item["final_cents"] += line["final_amount_cents"]
+
+            if not group:
+                # 没有明细的账（历史手工改库 / 外部写入）：项目维度没有项目可归。
+                # 单独记一行「未分类（无明细）」，否则"各项目折后之和"比总额少这一笔——
+                # 表格行与卡片合计对不上，自检也会报 ITEM_SUM_MISMATCH。
+                item = items.setdefault("__no_item__", {
+                    "item_code": "__no_item__", "item_name": "未分类（无明细）",
+                    "_records": set(), "total_quantity": 0, "final_cents": 0})
+                item["_records"].add(record["id"])
+                item["final_cents"] += final
 
         for item in items.values():
             item["record_count"] = len(item.pop("_records"))

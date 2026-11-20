@@ -2111,13 +2111,30 @@ class MainWindow(QMainWindow):
             self.cancel_package_button.setVisible(self.entry_charge_cents is not None)
 
     def _cancel_package(self):
-        """手动取消套餐打包价。"""
+        """手动取消套餐打包价。
+
+        必须先说清代价：取消后实收会改成"各行实收之和"，和打包价往往差很多
+        （健康证 80 元、明细合计 160 元，一点就翻倍）。导入进来的账也带着
+        `charge_cents`（Excel 的「金额」列），按钮同样会亮——这类账其实没有
+        "套餐"可取消，误点的后果和真套餐一样。
+        """
         if self.entry_charge_cents is None:
             return
+        before = int(self.entry_charge_cents)
+        after = sum(line_charge_cents(line) for line in self.entry_lines)
+        if after != before:
+            answer = QMessageBox.question(
+                self, "取消套餐打包价",
+                f"取消后，这一单的实收将从 {money(before)} 改成按明细合计 {money(after)}。\n\n"
+                f"（差额 {money(after - before)}）\n\n确定要取消吗？",
+                QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+            if answer != QMessageBox.Yes:
+                return
         self.draft.clear_package()
         self.refresh_entry_table()
         self._sync_apply_package_button()
-        self.statusBar().showMessage("已取消套餐打包价，这一单改按明细单价结算。", 6000)
+        self.statusBar().showMessage(
+            f"已取消套餐打包价，这一单改按明细合计 {money(after)} 结算。", 6000)
 
     def _maybe_clear_package(self):
         """套餐项目被删光后，打包价必须一起失效。
@@ -2397,7 +2414,8 @@ class MainWindow(QMainWindow):
                     f"各项单价合计 {money(gross)}，导出「金额」列写实收金额。")
         else:
             self.total_label.setToolTip(
-                "实收＝单价 × 数量合计（套用打包价套餐时取套餐实收）；"
+                "实收＝各行实收之和（行实收默认等于单价 × 数量，可单独改低）；"
+                "套了打包价套餐时＝套餐价 + 套餐外各行实收。"
                 "折后＝各行人工填写的诊断费/返款之和。")
         self._sync_line_buttons()
         self._schedule_autosave_if_ready()
