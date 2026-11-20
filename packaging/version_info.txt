@@ -3,8 +3,8 @@
 # 改版本时与 ledger/constants.py 的 APP_VERSION 保持一致。
 VSVersionInfo(
     ffi=FixedFileInfo(
-        filevers=(1, 16, 9, 0),
-        prodvers=(1, 16, 9, 0),
+        filevers=(1, 16, 10, 0),
+        prodvers=(1, 16, 10, 0),
         mask=0x3F,
         flags=0x0,
         OS=0x40004,
@@ -20,12 +20,12 @@ VSVersionInfo(
                     [
                         StringStruct("CompanyName", "体检中心"),
                         StringStruct("FileDescription", "体检中心台账（记账软件）"),
-                        StringStruct("FileVersion", "1.16.9.0"),
+                        StringStruct("FileVersion", "1.16.10.0"),
                         StringStruct("InternalName", "体检中心台账"),
                         StringStruct("LegalCopyright", "内部使用"),
                         StringStruct("OriginalFilename", "体检中心台账.exe"),
                         StringStruct("ProductName", "体检中心台账"),
-                        StringStruct("ProductVersion", "1.16.9.0"),
+                        StringStruct("ProductVersion", "1.16.10.0"),
                     ],
                 )
             ]

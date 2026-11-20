@@ -1889,7 +1889,11 @@ class Database:
             "SELECT strftime('%Y-%m', r.record_date) AS month, COUNT(DISTINCT r.id) AS record_count, "
             "COALESCE(SUM(ri.quantity), 0) AS total_quantity, "
             "COALESCE(SUM(ri.unit_price_cents * ri.quantity), 0) AS total_price_cents, "
-            "COALESCE(SUM(ri.final_amount_cents), 0) AS total_refund_cents "
+            # 折后：与 stats_totals / stats_charge_overview 同一个算法——
+            # 没有明细的记录用记录自己的 total_cents，不能按明细累加成 0，
+            # 否则「按月汇总之和」会比账面少这一笔（自检报 MONTH_SUM_MISMATCH）。
+            "COALESCE(SUM(CASE WHEN ri.id IS NULL THEN r.total_cents "
+            "     ELSE ri.final_amount_cents END), 0) AS total_refund_cents "
             # LEFT JOIN：没有明细的记录也要算进笔数，否则五口径自检会比查询页少一笔
             "FROM records r LEFT JOIN record_items ri ON ri.record_id = r.id "
             f"{clause} GROUP BY month ORDER BY month"
