@@ -991,27 +991,35 @@ class Database:
             raise ValueError("请至少添加一个体检项目。")
 
     @staticmethod
-    def _check_line_charge(line, item_name=""):
-        """行实收不能为负数。
+    def _check_line_charge(line, item_name="", original=None):
+        """行实收不能为负数；但**库里本来就是负数的行允许原样保留**。
 
-        单独抽出来是因为"写明细行"有四个入口：新建（_insert_items）、全量替换、
-        增量改（_update_items_incremental）、补录改（append_record_items）。
-        每个都手写一遍就会漏——实测漏过两处，负数能从 update_record 的 items
-        和 append_record_items 的 updated_items 直接写进库。
+        为什么留这个口子：导入器会把红冲/退款的负数账导进来（标记待查），
+        这类账在库里就是负的。如果一律拦死，前台连改个姓名都存不上，
+        报错还指向"金额为负"——只能去改库，反而更危险。
+
+        所以规则是：**只拦新产生的负数**。`original` 传库里这一行的原值，
+        值与原值相同就放过；新增行（original=None）一律拦。
 
         Args:
             line: 明细行（读 charge_cents，None 表示按单价×数量，合法）
             item_name: 报错时显示的项目名
+            original: 库里同一行的原值；新增行传 None
         Raises:
-            ValueError: 值为负
+            ValueError: 产生了新的负数
         """
         value = line.get("charge_cents")
-        if value is not None and int(value) < 0:
-            label = f"「{item_name}」" if item_name else "明细行"
-            raise ValueError(f"{label}的实收金额不能是负数。")
+        if value is None or int(value) >= 0:
+            return
+        if original is not None:
+            old_value = original.get("charge_cents")
+            if old_value is not None and int(value) == int(old_value):
+                return          # 原样保留已有的冲销金额
+        label = f"「{item_name}」" if item_name else "明细行"
+        raise ValueError(f"{label}的实收金额不能是负数。")
 
     @staticmethod
-    def _check_line(code, quantity, price, final, index, item_name=""):
+    def _check_line(code, quantity, price, final, index, item_name="", original=None):
         """写库前的金额闸门，规则来自 money_guard.validate_line（与导入共用一套）。
 
         交互录入有人在场，不成立的金额一律当场拒绝、给出可执行的原因，而不是静默
@@ -1019,12 +1027,18 @@ class Database:
         批量导入走 importer 自己的路径，那边是"入库 + pending"。
 
         v1.12 起第 4 个参数是**折后金额**（人工填的诊断费/返款），不再是每份返款。
+
+        `original` 传库里这一行的原值：导入的冲销账折后本来就是负的，原样保存时
+        不该被"折后为负"再拦一次（否则改个姓名都存不上）。
         """
         issues, blocked = validate_line(quantity, price, final, row_no=index,
                                         label=item_name or code)
         if blocked:
             raise ValueError(issues[0].message)
         review = suspect_issues(issues)
+        if original is not None and final == int(original.get("final_amount_cents") or 0):
+            # 折后金额一字未改：它是库里本来就有的负数（冲销账），放过这一条
+            review = [i for i in review if "折后金额为负" not in i.message]
         if review:
             raise ValueError("金额异常，未保存：" + "；".join(i.message for i in review))
 
@@ -1229,8 +1243,8 @@ class Database:
                 refund = int(line.get("refund_cents") or 0)
                 final = line_final_cents(line)
                 Database._check_line(line["code"], quantity, price, final,
-                                     line.get("id", 0), item_row["name"])
-                Database._check_line_charge(line, item_row["name"])
+                                     line.get("id", 0), item_row["name"], row)
+                Database._check_line_charge(line, item_row["name"], row)
                 # 哨兵语义（不要用 COALESCE，它会把"明确清空"也当成"没传"）：
                 #   键不存在        → 保持库里的值
                 #   键存在且为 None → 明确清空（改回"按单价 × 数量"走这条）
@@ -1435,12 +1449,12 @@ class Database:
             if signature in signatures:
                 raise ValueError(f"「{item_row['name']}」已按相同数量和价格添加过，请直接修改数量。")
             signatures.add(signature)
-            Database._check_line(code, quantity, price, final, index, item_row["name"])
-            # 实收负数在这一层就挡（对新增行、已有行一视同仁）：
-            # 以前只挡了"已有行 UPDATE"那一支，混着改一行的同时新增一行仍能把 -3 元写进库。
-            Database._check_line_charge(line, item_row["name"])
             line_id = line.get("id")
             row = existing.get(line_id) if line_id else None
+            # 两道校验都要在拿到 row 之后：冲销账（库里本来就是负数）原样保存要放过，
+            # 新增行（row=None）一律拦。放前面就拿不到原值，只能一律拦死。
+            Database._check_line(code, quantity, price, final, index, item_row["name"], row)
+            Database._check_line_charge(line, item_row["name"], row)
             if row is None:
                 if line_id:
                     # 这一行说自己来自某条明细，但那条明细不在本记录里——
@@ -1907,7 +1921,8 @@ class Database:
             # 否则"按项目汇总之和"会比账面少这笔，自检报 ITEM_SUM_MISMATCH。
             "SELECT COALESCE(ri.item_code, '__no_item__') AS item_code, "
             "COALESCE(ri.item_name, '未分类（无明细）') AS item_name, "
-            "COUNT(*) AS record_count, "
+            # 笔数按**记录数**算，与统计页 items 同口径（同一单同项目多行只算 1 笔）
+            "COUNT(DISTINCT r.id) AS record_count, "
             "COALESCE(SUM(CASE WHEN ri.id IS NULL THEN 0 ELSE ri.quantity END), 0) "
             "  AS total_quantity, "
             "COALESCE(SUM(CASE WHEN ri.id IS NULL THEN 0 "

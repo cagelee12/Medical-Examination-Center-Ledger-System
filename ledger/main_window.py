@@ -2335,6 +2335,29 @@ class MainWindow(QMainWindow):
                 "该明细行由其他人员录入，仅可删除本账户追加的项目。\n"
                 "如需调整他人录入的明细，请联系原记账人或管理员。")
             return
+        # 删掉"最后一行套餐内明细"会让打包价失效、实收跟着变——这和手动点
+        # 「取消套餐」是同一件事，也该先把金额说清楚，不能只在状态栏闪一句。
+        line = self.entry_lines[row]
+        package_rows = [i for i, x in enumerate(self.entry_lines) if x.get("from_package")]
+        if (self.entry_charge_cents is not None and line.get("from_package")
+                and package_rows == [row]):
+            before = int(self.entry_charge_cents)
+            after = sum(line_charge_cents(x)
+                        for i, x in enumerate(self.entry_lines) if i != row)
+            if after != before:
+                if len(self.entry_lines) == 1:
+                    # 删完这一行页面就空了，说"按明细合计 0 元"容易被听成"变成免费单"
+                    detail = (f"删掉这一行后这一单就没有项目了，打包价 {money(before)} "
+                              f"会一起取消。保存前记得重新添加项目。")
+                else:
+                    detail = (f"删掉这一行后套餐里就没有项目了，打包价 {money(before)} 会一起取消，"
+                              f"\n这一单改为按明细合计 {money(after)} 结算。")
+                answer = QMessageBox.question(
+                    self, "删掉最后一个套餐项目",
+                    f"{detail}\n\n确定要删除吗？",
+                    QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+                if answer != QMessageBox.Yes:
+                    return
         self.draft.remove(row)          # 已入库的行自动记进待删列表
         self._maybe_clear_package()     # 套餐行删光了，打包价跟着失效
         self.refresh_entry_table()
