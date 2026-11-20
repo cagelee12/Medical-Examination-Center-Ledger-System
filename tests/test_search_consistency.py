@@ -232,6 +232,22 @@ class NegativeAmountTests(unittest.TestCase):
         self.assertEqual(self.db.get_record(rid)["items"][0]["charge_cents"], None,
                          "被拦后不能留下负数")
 
+    def test_negative_line_charge_on_new_row_in_update_blocked(self):
+        """改一行、同时新增一行：新增行走的是 INSERT 分支，1.16.12 漏挡的就是这条路。"""
+        rid = self.db.create_record("2026-11-20", "禾连", "A", "mix", [line(), line("lab", 11300, 2600)],
+                                    operator="乙", charge_cents=30000)
+        rec = self.db.get_record(rid)
+        items = [dict(i, code=i["item_code"]) for i in rec["items"]]
+        items[0]["unit_price_cents"] = 4800
+        items.append({"code": "chest", "quantity": 1, "unit_price_cents": 4700,
+                      "final_amount_cents": 800, "charge_cents": -300})
+        with self.assertRaises(ValueError):
+            self.db.update_record(rid, "2026-11-20", "禾连", "A", "mix", items,
+                                  operator="乙", deleted_ids=[], charge_cents=30000,
+                                  allow_loss=True)
+        charges = [i["charge_cents"] for i in self.db.get_record(rid)["items"]]
+        self.assertNotIn(-300, charges, "被拦后不能留下负数行")
+
     def test_negative_line_charge_on_append_blocked(self):
         """补录时 updated_items 里某一行的实收为负。"""
         rid = self.db.create_record("2026-11-20", "禾连", "A", "a", [line()],

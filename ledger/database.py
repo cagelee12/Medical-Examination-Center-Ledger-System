@@ -1436,6 +1436,9 @@ class Database:
                 raise ValueError(f"「{item_row['name']}」已按相同数量和价格添加过，请直接修改数量。")
             signatures.add(signature)
             Database._check_line(code, quantity, price, final, index, item_row["name"])
+            # 实收负数在这一层就挡（对新增行、已有行一视同仁）：
+            # 以前只挡了"已有行 UPDATE"那一支，混着改一行的同时新增一行仍能把 -3 元写进库。
+            Database._check_line_charge(line, item_row["name"])
             line_id = line.get("id")
             row = existing.get(line_id) if line_id else None
             if row is None:
@@ -1474,7 +1477,6 @@ class Database:
             #   键存在且有值    → 改成该值
             # 以前 from_package 用 None 当哨兵、charge_cents 用 COALESCE，
             # 两者都没法表达"清零"，想把手填的实收改回按单价算做不到。
-            Database._check_line_charge(line, item_row["name"])
             charge_raw = line.get("charge_cents", _MISSING)
             if charge_raw is _MISSING:
                 charge_value = row.get("charge_cents")

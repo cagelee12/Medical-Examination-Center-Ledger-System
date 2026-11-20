@@ -6,6 +6,56 @@
 
 ---
 
+## [1.16.13] - 2026-11-20
+
+审查 1.16.11 / 1.16.12 的两条改动（项目汇总口径、负数封死），发现负数只封住了一半。
+
+### 1. 负数实收还能从「改一行 + 新增一行」写进库（P2）
+
+1.16.12 的 `_check_line_charge` 加在了四个入口里，但 `_update_items_incremental`
+里只加在**已有行 UPDATE**那一条分支，`INSERT` 新行那一条没加：
+
+```python
+Database._check_line(...)          # 只校验单价/折后
+line_id = line.get("id")
+row = existing.get(line_id)
+if row is None:                    # ← 新行直接 INSERT，没有负数校验
+```
+
+实测（编辑一条两行的账：改第一行单价，同时新增一行实收 -3.00 元，`allow_loss=True`）：
+
+```
+FAIL 没拦住，库里明细实收： [('胸片', None), ('彩超', -300)]
+```
+
+从界面点不出来（实收输入框下限是 0），但脚本、补录、其他工具的调用方都能写到这个洞；
+而且 1.16.12 的提交说明是"封死两条绕过路径"，实际还有第三条。
+
+修：把 `_check_line_charge` 提到分支之前，新行/旧行一视同仁：
+
+```python
+Database._check_line(...)
+Database._check_line_charge(line, item_row["name"])   # ← 对两支都生效
+line_id = line.get("id")
+```
+
+### 2. 回归测试
+
+`tests/test_search_consistency.py::NegativeAmountTests` 增加
+`test_negative_line_charge_on_new_row_in_update_blocked`，用上述混合场景复现。
+全量 **523 项通过**。
+
+### 3. 审出来的、不改但要记一笔
+
+- **同一项目多行时两个"笔数"口径不同**：统计页项目表按记录数（1），
+  `stats_by_item`（只给自检用）按明细行数（2）。钱一致，笔数不一致，界面上看不到，暂不动。
+- **导入允许负数（冲销账），界面却改不了**：`charge_spin` 下限是 0，
+  这类账回显成 0.00，保存时又会被负数闸门拦下——想改只能回 Excel。属产品口径问题，待定。
+- **删光套餐行会自动取消打包价**，只给状态栏提示、没有确认框；
+而手动点「取消套餐」现在有金额确认框。两处待遇不一致，待定。
+
+---
+
 ## [1.16.12] - 2026-11-20
 
 1.16.11 的负数校验只修了一半（复核指出，实测确认）。
