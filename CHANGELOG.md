@@ -6,6 +6,42 @@
 
 ---
 
+## [1.16.12] - 2026-11-20
+
+1.16.11 的负数校验只修了一半（复核指出，实测确认）。
+
+### 明细行的负数实收还有两条路能写进库
+
+1.16.11 在 `_insert_items`（新建）、`create_record`（记录级打包价）、
+`update_record`（记录级打包价）三处加了校验，但**直接 UPDATE 明细行**的两处漏了：
+
+| 路径 | 场景 | 实测 |
+|---|---|---|
+| `append_record_items` 的 `updated_items` | 补录时改某行实收 | -5000 入库 |
+| `_update_items_incremental` | 编辑已有账时改某行实收 | -5000 入库 |
+
+> 我的测试只覆盖了记录级（`test_negative_on_update_blocked` 传的是
+> `charge_cents=` 而非行内的），所以看起来是绿的。报告指出后改名
+> `test_negative_record_charge_on_update_blocked` 并补了两条行级用例。
+
+### 修法：抽成一个校验，四个写明细的入口共用
+
+```python
+Database._check_line_charge(line, item_name)     # 负值抛 ValueError
+```
+
+调用点：`_insert_items`（新建）、`append_record_items.updated_items`（补录改行）、
+`_update_items_incremental`（编辑改行）。抽函数的原因写在 docstring 里——
+"写明细行有四个入口，每个都手写一遍就会漏"，这次就是漏了两个。
+
+回归验证：正常改实收、清空成 None（回到单价×数量）、补录改实收三项均不受影响；
+0 元（免费项目）仍允许。
+
+### 测试
+
+`tests/test_search_consistency.py` 24 → 26 项（两条行级负数路径）。
+全量 **522 项通过**。
+
 ## [1.16.11] - 2026-11-20
 
 独立审查（2026-11-20）的六条，逐条自查后全部属实，修完。

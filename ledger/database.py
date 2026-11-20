@@ -991,6 +991,26 @@ class Database:
             raise ValueError("请至少添加一个体检项目。")
 
     @staticmethod
+    def _check_line_charge(line, item_name=""):
+        """行实收不能为负数。
+
+        单独抽出来是因为"写明细行"有四个入口：新建（_insert_items）、全量替换、
+        增量改（_update_items_incremental）、补录改（append_record_items）。
+        每个都手写一遍就会漏——实测漏过两处，负数能从 update_record 的 items
+        和 append_record_items 的 updated_items 直接写进库。
+
+        Args:
+            line: 明细行（读 charge_cents，None 表示按单价×数量，合法）
+            item_name: 报错时显示的项目名
+        Raises:
+            ValueError: 值为负
+        """
+        value = line.get("charge_cents")
+        if value is not None and int(value) < 0:
+            label = f"「{item_name}」" if item_name else "明细行"
+            raise ValueError(f"{label}的实收金额不能是负数。")
+
+    @staticmethod
     def _check_line(code, quantity, price, final, index, item_name=""):
         """写库前的金额闸门，规则来自 money_guard.validate_line（与导入共用一套）。
 
@@ -1053,10 +1073,7 @@ class Database:
             price = int(line.get("unit_price_cents", 0))
             refund = int(line.get("refund_cents") or 0)
             final = line_final_cents(line)
-            line_charge = line.get("charge_cents")
-            if line_charge is not None and int(line_charge) < 0:
-                # 同上：负数行实收要在写库前拦，不能靠亏钱守卫兜底
-                raise ValueError(f"「{item_name}」的实收金额不能是负数。")
+            Database._check_line_charge(line, item_name)
             # 同一项目允许出现多行（彩超按部位、化验按组套，单价各不相同），
             # 只拦"代码+数量+单价+折后+实收"完全一样的重复行，那才是误点两次。
             # 实收必须进签名：单价相同但一个人医保价、一个人自费价，是两笔真实的钱。
@@ -1213,6 +1230,7 @@ class Database:
                 final = line_final_cents(line)
                 Database._check_line(line["code"], quantity, price, final,
                                      line.get("id", 0), item_row["name"])
+                Database._check_line_charge(line, item_row["name"])
                 # 哨兵语义（不要用 COALESCE，它会把"明确清空"也当成"没传"）：
                 #   键不存在        → 保持库里的值
                 #   键存在且为 None → 明确清空（改回"按单价 × 数量"走这条）
@@ -1456,6 +1474,7 @@ class Database:
             #   键存在且有值    → 改成该值
             # 以前 from_package 用 None 当哨兵、charge_cents 用 COALESCE，
             # 两者都没法表达"清零"，想把手填的实收改回按单价算做不到。
+            Database._check_line_charge(line, item_row["name"])
             charge_raw = line.get("charge_cents", _MISSING)
             if charge_raw is _MISSING:
                 charge_value = row.get("charge_cents")

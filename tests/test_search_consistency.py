@@ -208,7 +208,8 @@ class NegativeAmountTests(unittest.TestCase):
                                   [{**line(), "charge_cents": -5000}],
                                   operator="乙", allow_loss=True)
 
-    def test_negative_on_update_blocked(self):
+    def test_negative_record_charge_on_update_blocked(self):
+        """记录级（打包价）传负数要拦。"""
         rid = self.db.create_record("2026-11-20", "禾连", "A", "z", [line()],
                                     operator="乙", charge_cents=8000)
         rec = self.db.get_record(rid)
@@ -217,6 +218,33 @@ class NegativeAmountTests(unittest.TestCase):
                                   [dict(i, code=i["item_code"]) for i in rec["items"]],
                                   operator="乙", deleted_ids=[], charge_cents=-100,
                                   allow_loss=True)
+
+    def test_negative_line_charge_on_update_blocked(self):
+        """编辑已有账时，items 里某一行的实收为负 —— 走的是 UPDATE 明细，不是 insert。"""
+        rid = self.db.create_record("2026-11-20", "禾连", "A", "u", [line()],
+                                    operator="乙", charge_cents=8000)
+        rec = self.db.get_record(rid)
+        items = [dict(i, code=i["item_code"]) for i in rec["items"]]
+        items[0]["charge_cents"] = -5000
+        with self.assertRaises(ValueError):
+            self.db.update_record(rid, "2026-11-20", "禾连", "A", "u", items,
+                                  operator="乙", deleted_ids=[], allow_loss=True)
+        self.assertEqual(self.db.get_record(rid)["items"][0]["charge_cents"], None,
+                         "被拦后不能留下负数")
+
+    def test_negative_line_charge_on_append_blocked(self):
+        """补录时 updated_items 里某一行的实收为负。"""
+        rid = self.db.create_record("2026-11-20", "禾连", "A", "a", [line()],
+                                    operator="乙", charge_cents=8000)
+        item = self.db.get_record(rid)["items"][0]
+        with self.assertRaises(ValueError):
+            self.db.append_record_items(
+                rid,
+                updated_items=[{"id": item["id"], "code": "chest", "quantity": 1,
+                                "unit_price_cents": 4700, "final_amount_cents": 800,
+                                "charge_cents": -5000}],
+                actor={"id": 1, "name": "李刻勤", "is_admin": True})
+        self.assertIsNone(self.db.get_record(rid)["items"][0]["charge_cents"])
 
     def test_zero_is_allowed(self):
         """0 元（免费项目）是合法的，不能被误拦。"""
