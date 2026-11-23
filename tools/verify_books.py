@@ -1,5 +1,10 @@
 # -*- coding: utf-8 -*-
-"""账目自检命令行：核对「单项准确 / 返款准确 / 月度汇总对得上」。
+"""账目自检命令行：两条线分开核对。
+
+- **折后（返款）线**：返给检查科室的钱，看明细与各种汇总对不对得上；
+- **实收线**：中心实际收到的钱，是跟医院财务对账的主口径，单独一组比对。
+
+
 
     python tools/verify_books.py --db ledger.db --month 2026-10
     python tools/verify_books.py --db ledger.db --start 2026-09-01 --end 2026-09-30
@@ -49,15 +54,21 @@ def main():
           f"渠道：{args.channel or '全部'}")
     print(f"记录 {result.record_count} 笔，明细 {result.item_count} 行")
     print("-" * 62)
+    print("【折后线】返给检查科室的钱")
     for label, cents in result.totals():
         print(f"  {label:<22}{cents / 100:>16,.2f}")
     print(f"  {'项目原价合计':<22}{result.price_cents / 100:>16,.2f}")
+    print("-" * 62)
+    print("【实收线】中心实收，对财务的主口径")
+    for label, cents in result.charge_totals():
+        print(f"  {label:<22}{cents / 100:>16,.2f}")
     print(f"  {'其中待查（已入账）':<20}{result.pending_cents / 100:>16,.2f}")
     print("-" * 62)
 
     if result.ok:
-        print(f"结论：一致。{result.record_count} 笔记录、{result.item_count} 行明细，"
-              f"明细之和与五条汇总口径完全相同，且没有待查记录。")
+        print(f"结论：两条线都一致。{result.record_count} 笔记录、{result.item_count} 行明细；"
+              f"折后五条汇总口径相同，实收四处（账面/查询页/统计页/按月）相同，"
+              f"且没有待查记录。")
         if result.warn_count:
             print(f"另有 {result.warn_count} 条提示（不影响金额）：")
             for finding in result.findings[:20]:

@@ -1,6 +1,16 @@
 # -*- coding: utf-8 -*-
 """账目自检：验证「单项准确 / 返款准确 / 月度汇总对得上」三条验收标准。
 
+**两条独立的线，各查各的**
+--------------------------
+- **折后（返款）线**：返给检查科室的钱。1~3 层下面这些校验都属于它。
+- **实收线**：体检中心实实在在收到的钱，是跟医院财务对账的主口径。
+  单独一组比对（`charge_totals()`），从库里的原始行重算一遍，
+  再和查询页 / 统计页 / 按月三处对齐。
+
+为什么必须分开：折后对得上，不代表实收对得上。套餐打包价被清掉、
+套餐外项目漏收、整单实收被重复加，这些错都不会让折后变一分钱。
+
 三层校验，逐层收口
 ------------------
 1. 明细合法  明细行 final_amount_cents 非负、为整数分（v1.12 起折后人工填写，不再派生）
@@ -18,15 +28,26 @@
 """
 from dataclasses import dataclass, field
 
+from .database import line_charge_cents, resolve_charge_cents
+
 FAIL = "FAIL"
 WARN = "WARN"
 
+# 折后（返款）线 —— 返给检查科室的钱
 TOTAL_LABELS = (
     ("book_cents", "账面合计（记录合计之和）"),
     ("detail_cents", "明细合计（Σ 返款合计）"),
     ("stats_cents", "统计页汇总"),
     ("item_sum_cents", "Σ 按项目汇总"),
     ("month_sum_cents", "Σ 按月汇总"),
+)
+
+# 实收线 —— 中心实际收到的钱，跟财务对账的主口径
+CHARGE_LABELS = (
+    ("book_charge_cents", "账面实收（库里逐单重算）"),
+    ("page_charge_cents", "查询页实收"),
+    ("stats_charge_cents", "统计页实收"),
+    ("month_charge_cents", "Σ 按月实收"),
 )
 
 
@@ -57,6 +78,11 @@ class BookCheck:
     month_sum_cents: int = 0
     pending_cents: int = 0
     pending_count: int = 0
+    # 实收线（与上面折后线互相独立）
+    book_charge_cents: int = 0
+    page_charge_cents: int = 0
+    stats_charge_cents: int = 0
+    month_charge_cents: int = 0
     findings: list = field(default_factory=list)
 
     @property
@@ -77,8 +103,12 @@ class BookCheck:
         return sum(1 for f in self.findings if f.level == WARN)
 
     def totals(self):
-        """给 CLI / 界面统一出数：(说明, 分)。"""
+        """折后（返款）口径，给 CLI / 界面统一出数：(说明, 分)。"""
         return [(label, getattr(self, key)) for key, label in TOTAL_LABELS]
+
+    def charge_totals(self):
+        """实收口径，单独一组出数 —— 不要和折后混在一张表里看。"""
+        return [(label, getattr(self, key)) for key, label in CHARGE_LABELS]
 
 
 def _where(clause, extra=""):
@@ -192,6 +222,48 @@ def check_books(db, start="", end="", channel=""):
             f"统计页笔数 {totals['record_count']} 与账面 {result.record_count} 不一致"
             "（通常是某条记录没有任何明细，金额为 0 不影响总额）",
             diff_cents=0))
+
+    # ---- 实收线：与上面的折后线完全独立 ----
+    # 从库里的原始行重算一遍（不经 list_records 的 SQL），这样如果哪条 SQL 悄悄
+    # 漏了套餐价 / 多加了套餐外行，两个数就会分叉——自己跟自己比没有意义。
+    with db.session() as conn:
+        rec_rows = conn.execute(
+            f"SELECT r.id, r.charge_cents FROM records r {clause}", params).fetchall()
+        line_rows = conn.execute(
+            "SELECT ri.record_id, ri.quantity, ri.unit_price_cents, ri.charge_cents, "
+            "ri.from_package FROM record_items ri JOIN records r ON r.id = ri.record_id "
+            f"{clause}", params).fetchall()
+    by_record = {}
+    for line_row in line_rows:
+        by_record.setdefault(line_row["record_id"], []).append(dict(line_row))
+    book_charge = 0
+    for rec_row in rec_rows:
+        group = by_record.get(rec_row["id"], [])
+        book_charge += resolve_charge_cents(
+            rec_row["charge_cents"],
+            sum(line_charge_cents(x) for x in group),
+            sum(line_charge_cents(x) for x in group if not x["from_package"]),
+            any(x["from_package"] for x in group))
+    result.book_charge_cents = book_charge
+    result.page_charge_cents = sum(
+        record["real_cents"] for record in db.list_records(
+            start_date=start, end_date=end, channel=channel))
+    overview = db.stats_charge_overview(start, end, channel)
+    result.stats_charge_cents = overview["totals"]["charge_cents"]
+    result.month_charge_cents = sum(m["charge_cents"] for m in overview["months"])
+
+    for key, code, name in (
+            ("page_charge_cents", "CHARGE_PAGE_MISMATCH", "查询页实收"),
+            ("stats_charge_cents", "CHARGE_STATS_MISMATCH", "统计页实收"),
+            ("month_charge_cents", "CHARGE_MONTH_MISMATCH", "按月实收之和")):
+        diff = getattr(result, key) - result.book_charge_cents
+        if diff:
+            result.findings.append(Finding(
+                code, FAIL,
+                f"【实收】{name} {getattr(result, key) / 100:,.2f} 元与账面实收 "
+                f"{result.book_charge_cents / 100:,.2f} 元差 {diff / 100:+,.2f} 元"
+                "（实收是跟财务对账的主口径，先查这里）",
+                diff_cents=diff))
 
     if result.pending_count:
         result.findings.append(Finding(

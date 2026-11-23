@@ -182,5 +182,108 @@ class RemoveLastPackageLineTests(unittest.TestCase):
         win.close()
 
 
+class ChargeLineSelfCheckTests(unittest.TestCase):
+    """自检必须有独立的实收线：折后对得上不代表实收对得上。"""
+
+    def setUp(self):
+        self._temp = tempfile.TemporaryDirectory()
+        self.db = Database(Path(self._temp.name) / "c.db")
+        # 四种形态各一条：普通 / 套餐打包价 / 行实收低于定价 / 无明细
+        self.db.create_record("2026-11-20", "禾连", "A", "普通",
+                              [line("chest", 4700, 2000)], operator="乙")
+        self.db.create_record("2026-11-20", "单位刷卡", "", "套餐",
+                              [line("chest", 4700, 800), line("lab", 11300, 3390)],
+                              operator="乙", charge_cents=8000)
+        self.db.create_record("2026-11-20", "钱条", "C", "打折",
+                              [line("chest", 4700, 1000, charge=3000)], operator="乙")
+        with self.db.session() as conn:
+            conn.execute(
+                "INSERT INTO records(record_date, channel, unit, name, total_cents, "
+                "charge_cents, package_name, created_at, updated_at, created_by, updated_by) "
+                "VALUES ('2026-11-20','禾连','A','无明细',4700,4700,'',?,?,'乙','乙')",
+                ("2026-11-20T10:00:00", "2026-11-20T10:00:00"))
+
+    def tearDown(self):
+        self._temp.cleanup()
+
+    def test_four_charge_totals_agree(self):
+        from ledger.books import check_books
+        book = check_books(self.db, "2026-11-20", "2026-11-20")
+        # 4700 + 8000 + 3000 + 4700 = 20400
+        self.assertEqual(book.book_charge_cents, 20400, "账面实收（逐单重算）")
+        self.assertEqual(book.page_charge_cents, book.book_charge_cents, "查询页")
+        self.assertEqual(book.stats_charge_cents, book.book_charge_cents, "统计页")
+        self.assertEqual(book.month_charge_cents, book.book_charge_cents, "按月")
+        codes = [f.code for f in book.findings]
+        for code in ("CHARGE_PAGE_MISMATCH", "CHARGE_STATS_MISMATCH",
+                     "CHARGE_MONTH_MISMATCH"):
+            self.assertNotIn(code, codes, f"{code} 不该出现")
+
+    def test_charge_totals_are_separate_from_final(self):
+        """两组数是两件事，不能混着显示。"""
+        from ledger.books import check_books
+        book = check_books(self.db, "2026-11-20", "2026-11-20")
+        final_labels = [x[0] for x in book.totals()]
+        charge_labels = [x[0] for x in book.charge_totals()]
+        self.assertIn("账面合计（记录合计之和）", final_labels)
+        self.assertIn("账面实收（库里逐单重算）", charge_labels)
+        self.assertNotIn("账面实收（库里逐单重算）", final_labels)
+
+
+class ReversalSpinDisplayTests(unittest.TestCase):
+    """冲销账的负数要能显示出来，新建一笔时下限要复位。"""
+
+    @classmethod
+    def setUpClass(cls):
+        from PySide6.QtWidgets import QApplication
+
+        import app as appmod
+        cls.app = QApplication.instance() or QApplication([])
+        if not cls.app.styleSheet():
+            cls.app.setStyle("Fusion")
+            appmod.configure_font(cls.app)
+            cls.app.setStyleSheet(appmod.STYLE)
+
+    def setUp(self):
+        self._temp = tempfile.TemporaryDirectory()
+        self.db = Database(Path(self._temp.name) / "s.db")
+        self.db.create_user("李刻勤", "1234", is_admin=True)
+        self.user = self.db.verify_user("李刻勤", "1234")
+        self.rid = self.db.create_record("2026-11-20", "禾连", "A", "冲销",
+                                         [line()], operator="李刻勤")
+        with self.db.session() as conn:
+            conn.execute("UPDATE records SET charge_cents=-5000, total_cents=-5000 WHERE id=?",
+                         (self.rid,))
+            conn.execute("UPDATE record_items SET charge_cents=-5000, final_amount_cents=-5000 "
+                         "WHERE record_id=?", (self.rid,))
+
+    def tearDown(self):
+        self._temp.cleanup()
+
+    def _window(self):
+        from ledger.main_window import MainWindow
+        win = MainWindow(self.db, self.user)
+        win._open_record(self.rid)
+        win.refresh_entry_table()
+        win.entry_table.selectRow(0)
+        win.load_selected_entry_line()
+        return win
+
+    def test_negative_is_displayed_not_clamped(self):
+        win = self._window()
+        self.assertAlmostEqual(win.charge_spin.value(), -50.0, places=2,
+                               msg="实收输入框不能把 -50 压成 0")
+        self.assertAlmostEqual(win.final_spin.value(), -50.0, places=2,
+                               msg="折后输入框同样要显示真实负数")
+        win.close()
+
+    def test_new_record_resets_to_non_negative(self):
+        win = self._window()
+        win.new_record()
+        self.assertEqual(win.charge_spin.minimum(), 0.0, "新建一笔不能输负数")
+        self.assertEqual(win.final_spin.minimum(), 0.0)
+        win.close()
+
+
 if __name__ == "__main__":
     unittest.main()

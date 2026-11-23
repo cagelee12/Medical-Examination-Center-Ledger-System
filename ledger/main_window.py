@@ -2028,6 +2028,15 @@ class MainWindow(QMainWindow):
         self._charge_manual = False
         self._sync_charge_from_price()
 
+    def _reset_charge_limits(self):
+        """把实收 / 折后输入框的下限复位为 0。
+
+        回填冲销账时下限被临时放开成负数；换行、新建、清空之后必须复位，
+        否则下一笔就也能直接输负数了。
+        """
+        self.charge_spin.setMinimum(0.0)
+        self.final_spin.setMinimum(0.0)
+
     def _current_line(self):
         return {
             "code": self.item_combo.currentData(),
@@ -2377,9 +2386,17 @@ class MainWindow(QMainWindow):
             self.item_combo.setCurrentIndex(self.item_combo.findData(line["code"]))
             self.quantity_spin.setValue(line["quantity"])
             self.price_spin.setValue(line["unit_price_cents"] / 100)
-            # 这一行原本填的实收优先；没填过才按单价×数量回显
-            self.charge_spin.setValue(line_charge_cents(line) / 100)
-            self.final_spin.setValue(line_final_cents(line) / 100)
+            # 这一行原本填的实收优先；没填过才按单价×数量回显。
+            # 冲销账（导入的红冲/退货）实收与折后都是负数：限位 0 的控件会把它
+            # 压成 0.00，前台看到的是"这单没收钱"，还会被误存成 0。
+            # 所以按这一行的实际值放开下限——只有在回填已有负数时才会放开，
+            # 新建行和普通行仍然是 0 起步、输不进负数。
+            charge_yuan = line_charge_cents(line) / 100
+            self.charge_spin.setMinimum(min(0.0, charge_yuan))
+            self.charge_spin.setValue(charge_yuan)
+            final_yuan = line_final_cents(line) / 100
+            self.final_spin.setMinimum(min(0.0, final_yuan))
+            self.final_spin.setValue(final_yuan)
         finally:
             del blockers  # 释放即恢复信号
         # 从已有行回填的实收算"人定的值"，之后改数量不该把它冲掉
@@ -2598,6 +2615,8 @@ class MainWindow(QMainWindow):
             self.package_combo.setCurrentIndex(0)
         self.item_combo.setCurrentIndex(0)
         self.quantity_spin.setValue(1)
+        # 上一笔若是冲销账，实收/折后下限被放开过负数，这里必须复位
+        self._reset_charge_limits()
         self.on_entry_item_changed()
         self.refresh_entry_table()
         self._refresh_entry_item_prices()
