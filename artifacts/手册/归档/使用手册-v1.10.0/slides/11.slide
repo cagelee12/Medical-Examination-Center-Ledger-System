@@ -1,0 +1,59 @@
+<Slide style={{ width: 1280, height: 720, background: '#F3F6FA', padding: 60, position: 'relative' }}>
+    <Box style={{ display: 'flex', flexDirection: 'column', width: 1160 }}>
+        <Text style={{ fontSize: 14, color: '#46586E' }}>03　查账</Text>
+        <Box style={{ height: 8 }} />
+        <Text style={{ fontSize: 34, color: '#0F1B2B', fontWeight: 'bold' }}>查一笔账，改一行数</Text>
+        <Box style={{ height: 14 }} />
+        <Box style={{ width: '100%', height: 1, background: '#D8E2EE' }} />
+        <Box style={{ height: 26 }} />
+
+        <Box style={{ display: 'flex', flexDirection: 'row' }}>
+            <Box style={{ width: 512, display: 'flex', flexDirection: 'column' }}>
+                <Text style={{ fontSize: 19, color: '#16283F', fontWeight: 'bold' }}>四种条件可以叠加</Text>
+                <Box style={{ height: 10 }} />
+                <Text style={{ fontSize: 17, color: '#46586E', lineHeight: 1.6 }}>
+                    日期区间、台账类型、单位、姓名——填几项就按几项过滤，留空表示不限。
+                </Text>
+
+                <Box style={{ height: 24 }} />
+                <Box style={{ width: '100%', height: 1, background: '#D8E2EE' }} />
+                <Box style={{ height: 24 }} />
+
+                <Text style={{ fontSize: 19, color: '#16283F', fontWeight: 'bold' }}>点中一行就能改</Text>
+                <Box style={{ height: 10 }} />
+                <Text style={{ fontSize: 17, color: '#46586E', lineHeight: 1.6 }}>
+                    明细行会填回下方的登记区，改完照常自动保存。删整条记录要再确认一次。
+                </Text>
+
+                <Box style={{ height: 24 }} />
+                <Box style={{ width: '100%', height: 1, background: '#D8E2EE' }} />
+                <Box style={{ height: 24 }} />
+
+                <Text style={{ fontSize: 19, color: '#16283F', fontWeight: 'bold' }}>只能改自己录的</Text>
+                <Box style={{ height: 10 }} />
+                <Text style={{ fontSize: 17, color: '#46586E', lineHeight: 1.6 }}>
+                    别人的记录可以看、可以往下追加自己的项目，但不能改人家那一行。
+                </Text>
+            </Box>
+
+            <Box style={{ width: 48 }} />
+
+            <Box style={{ width: 600 }}>
+                <Box style={{ width: 600, height: 380, borderRadius: 10, overflow: 'hidden', border: '1px solid #D8E2EE' }}>
+                    <Image src="assets/query.png" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                </Box>
+                <Box style={{ height: 12 }} />
+                <Text style={{ fontSize: 14, color: '#46586E' }}>
+                    记录查询：上方筛选、中间结果、右下角可直接导出当前结果
+                </Text>
+            </Box>
+        </Box>
+    </Box>
+
+    <Box style={{ position: 'absolute', left: 60, bottom: 34 }}>
+        <Text style={{ fontSize: 14, color: '#7E94AE' }}>体检中心台账 · 使用手册</Text>
+    </Box>
+    <Box style={{ position: 'absolute', right: 60, bottom: 34 }}>
+        <Text style={{ fontSize: 14, color: '#7E94AE' }}>11</Text>
+    </Box>
+</Slide>

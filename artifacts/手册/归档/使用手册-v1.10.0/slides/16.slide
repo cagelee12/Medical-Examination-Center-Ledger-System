@@ -1,0 +1,41 @@
+<Slide style={{ width: 1280, height: 720, background: '#F3F6FA', padding: 60, position: 'relative' }}>
+    <Box style={{ display: 'flex', flexDirection: 'column', width: 1160 }}>
+        <Text style={{ fontSize: 14, color: '#46586E' }}>04　数据与安全</Text>
+        <Box style={{ height: 8 }} />
+        <Text style={{ fontSize: 34, color: '#0F1B2B', fontWeight: 'bold' }}>数据丢不了的三道保险</Text>
+        <Box style={{ height: 14 }} />
+        <Box style={{ width: '100%', height: 1, background: '#D8E2EE' }} />
+        <Box style={{ height: 34 }} />
+
+        {[
+            { n: '30', unit: '份', t: '自动备份留 30 份', d: '每次启动和退出各存一份，坏了还能往前翻', indent: 0 },
+            { n: '2', unit: '次/天', t: '开机一次、关机一次', d: '当天录的东西，关机时一定进了备份', indent: 110 },
+            { n: '1', unit: '个窗口', t: '只允许开一个', d: '两个窗口同时改，会出现「删了又回来」', indent: 220 },
+        ].map((item) => (
+            <Box key={item.n} style={{
+                display: 'flex', flexDirection: 'row', alignItems: 'center',
+                marginLeft: item.indent, height: 148,
+            }}>
+                <Text style={{ fontSize: 92, color: '#B98E4E', fontWeight: 'bold', lineHeight: 1 }}>
+                    {item.n}
+                </Text>
+                <Text style={{ fontSize: 20, color: '#B98E4E', marginLeft: 8, marginTop: 42 }}>
+                    {item.unit}
+                </Text>
+                <Box style={{ width: 1, height: 76, background: '#D8E2EE', marginLeft: 30, marginRight: 30 }} />
+                <Box style={{ display: 'flex', flexDirection: 'column', width: 600 }}>
+                    <Text style={{ fontSize: 22, color: '#16283F', fontWeight: 'bold' }}>{item.t}</Text>
+                    <Box style={{ height: 10 }} />
+                    <Text style={{ fontSize: 17, color: '#46586E', lineHeight: 1.5 }}>{item.d}</Text>
+                </Box>
+            </Box>
+        ))}
+    </Box>
+
+    <Box style={{ position: 'absolute', left: 60, bottom: 34 }}>
+        <Text style={{ fontSize: 14, color: '#7E94AE' }}>体检中心台账 · 使用手册</Text>
+    </Box>
+    <Box style={{ position: 'absolute', right: 60, bottom: 34 }}>
+        <Text style={{ fontSize: 14, color: '#7E94AE' }}>16</Text>
+    </Box>
+</Slide>

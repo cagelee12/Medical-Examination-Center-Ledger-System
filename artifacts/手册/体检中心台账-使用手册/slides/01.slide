@@ -1,0 +1,35 @@
+<Slide style={{ width: 1280, height: 720, background: '#16283F', position: 'relative', overflow: 'hidden' }}>
+    <Box style={{ position: 'absolute', left: 0, top: 0, width: 8, height: 720, background: '#B98E4E' }} />
+
+    <Box style={{ position: 'absolute', left: 76, top: 126, width: 520 }}>
+        <Text style={{ fontSize: 16, color: '#B98E4E', fontWeight: 'bold', letterSpacing: 4 }}>
+            使 用 手 册
+        </Text>
+        <Box style={{ height: 26 }} />
+        <Text style={{ fontSize: 64, color: '#FFFFFF', fontWeight: 'bold', lineHeight: 1.15 }}>
+            体检中心台账
+        </Text>
+        <Box style={{ height: 20 }} />
+        <Text style={{ fontSize: 22, color: '#B7C8DC', lineHeight: 1.6 }}>
+            前台日常操作：从登录到备份
+        </Text>
+        <Box style={{ height: 14 }} />
+        <Text style={{ fontSize: 18, color: '#7E94AE', lineHeight: 1.7 }}>
+            一本照着做就行的操作说明
+        </Text>
+    </Box>
+
+    <Box style={{
+        position: 'absolute', right: 0, top: 168, width: 648, height: 432,
+        borderRadius: 18, overflow: 'hidden',
+        border: '1px solid rgba(255,255,255,0.14)',
+    }}>
+        <Image src="assets/entry.png" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+    </Box>
+
+    <Box style={{ position: 'absolute', left: 76, bottom: 72 }}>
+        <Text style={{ fontSize: 14, color: '#7E94AE', letterSpacing: 1 }}>
+            v1.11.3　·　2026 年 11 月　·　院内使用
+        </Text>
+    </Box>
+</Slide>

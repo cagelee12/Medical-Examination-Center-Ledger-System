@@ -1,0 +1,106 @@
+{
+  "说明": "新电脑首次启动时，软件会按这份清单批量建号（仅在一个人都还没有时执行）。初始密码见 default_password，各人登录后请自行修改。真名与是否管理员可以改，改完重开软件生效。",
+  "default_password": "1234",
+  "accounts": [
+    {
+      "name": "张双彩",
+      "is_admin": false
+    },
+    {
+      "name": "贾彩霞",
+      "is_admin": false
+    },
+    {
+      "name": "崔海方",
+      "is_admin": false
+    },
+    {
+      "name": "王慧",
+      "is_admin": false
+    },
+    {
+      "name": "王梦",
+      "is_admin": true
+    },
+    {
+      "name": "司洋阳",
+      "is_admin": false
+    },
+    {
+      "name": "张琼文",
+      "is_admin": false
+    },
+    {
+      "name": "柳春平",
+      "is_admin": false
+    },
+    {
+      "name": "刘颖",
+      "is_admin": false
+    },
+    {
+      "name": "张林林",
+      "is_admin": false
+    },
+    {
+      "name": "孙健",
+      "is_admin": false
+    },
+    {
+      "name": "王鹏丽",
+      "is_admin": false
+    },
+    {
+      "name": "李聪聪",
+      "is_admin": false
+    },
+    {
+      "name": "刘贝贝",
+      "is_admin": false
+    },
+    {
+      "name": "胡赛红",
+      "is_admin": false
+    },
+    {
+      "name": "梁文静",
+      "is_admin": false
+    },
+    {
+      "name": "高雨",
+      "is_admin": false
+    },
+    {
+      "name": "安瑞霞",
+      "is_admin": false
+    },
+    {
+      "name": "薛怡静",
+      "is_admin": false
+    },
+    {
+      "name": "沈亚敏",
+      "is_admin": false
+    },
+    {
+      "name": "石欣冉",
+      "is_admin": false
+    },
+    {
+      "name": "贺天福",
+      "is_admin": true
+    },
+    {
+      "name": "张鸣戈",
+      "is_admin": false
+    },
+    {
+      "name": "贾琳莹",
+      "is_admin": false
+    },
+    {
+      "name": "李刻勤",
+      "is_admin": true
+    }
+  ]
+}

@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>体检中心台账 · UI 设计稿 v2（藏蓝账簿 · 精修）</title>
+<style>
+:root{
+  --pri-600:#26578B; --pri-700:#1B4368; --ink-900:#16283F;
+  --pri-300:#9ABAD6; --pri-100:#D9E5F0; --pri-050:#EDF3F9;
+  --gold:#B98E4E; --gold-200:#E8C89A;
+  --paper:#F3F6FA; --surface:#FFFFFF; --surface-alt:#FBFCFE; --header:#F6F8FB;
+  --line:#E1E7EF; --line-soft:#EDF1F6; --line-strong:#C8D2E0;
+  --t1:#0F1B2B; --t2:#46586E; --t3:#5E6C80; --nav-text:#B7C8DC; --nav-muted:#7E94AE;
+  --pending-fg:#A9640A; --pending-bg:#FBF2E1;
+  --ok-fg:#16724A; --ok-bg:#E8F5EE;
+  --danger-fg:#A32A22; --danger-bg:#FBEDEB;
+  --r-card:14px; --r-ctl:8px; --r-badge:14px;
+  --font-ui:"Microsoft YaHei","微软雅黑","PingFang SC",sans-serif;
+  --font-num:"Bahnschrift","Consolas","DIN Alternate",monospace;
+}
+*{box-sizing:border-box;}
+body{margin:0;background:#E7ECF4;font-family:var(--font-ui);color:var(--t1);-webkit-font-smoothing:antialiased;}
+.bar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:10px 22px;background:#0E1E33;color:#C7D6E7;font-size:12.5px;}
+.bar b{color:#fff;font-size:14px;letter-spacing:.3px;}
+.bar span{color:#8FA3B8;border:1px solid #2A3E58;border-radius:20px;padding:2px 9px;font-size:11.5px;}
+.bar .right{margin-left:auto;color:#8FA3B8;}
+.wrap{max-width:1440px;margin:18px auto 40px;padding:0 18px;}
+.section-title{display:flex;align-items:baseline;gap:12px;margin:26px 0 12px;}
+.section-title h2{margin:0;font-size:17px;font-weight:700;}
+.section-title small{color:var(--t3);font-size:12.5px;}
+.note{background:var(--pri-050);border-left:3px solid var(--gold);border-radius:8px;padding:10px 14px;font-size:12.5px;color:var(--t2);line-height:1.7;margin-bottom:16px;}
+
+.app{display:grid;grid-template-columns:212px minmax(0,1fr);gap:16px;background:var(--paper);border:1px solid var(--line);border-radius:var(--r-card);padding:16px;min-height:640px;}
+.nav{background:var(--ink-900);border-radius:var(--r-card);padding:16px 12px;display:flex;flex-direction:column;}
+.nav .logo{display:flex;align-items:center;gap:10px;padding:4px 8px 18px;border-bottom:1px solid rgba(255,255,255,.10);}
+.nav .logo .mark{width:34px;height:34px;border-radius:11px;background:rgba(185,142,78,.20);border:1px solid var(--gold);color:var(--gold-200);display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;}
+.nav .logo .name{color:#fff;font-size:14px;font-weight:700;line-height:1.3;}
+.nav .logo .ver{color:var(--nav-muted);font-size:11px;}
+.nav .group{margin-top:18px;color:var(--nav-muted);font-size:11px;letter-spacing:1px;padding:0 10px 8px;}
+.nav .item{display:flex;align-items:center;min-height:44px;padding:0 14px;border-radius:10px;color:var(--nav-text);font-size:13.5px;font-weight:600;border-left:3px solid transparent;}
+.nav .item.on{background:rgba(185,142,78,.20);color:#fff;border-left-color:var(--gold);}
+.nav .foot{margin-top:auto;color:var(--nav-muted);font-size:11.5px;padding:12px 10px 2px;border-top:1px solid rgba(255,255,255,.10);line-height:1.6;}
+
+.main{display:flex;flex-direction:column;gap:14px;min-width:0;}
+.head{display:flex;align-items:center;gap:12px;}
+.head h1{margin:0;font-size:20px;font-weight:700;}
+.head .sub{color:var(--t3);font-size:12.5px;}
+.head .badge{margin-left:auto;background:var(--pri-050);color:var(--pri-700);border:1px solid #CFE0EF;border-radius:var(--r-badge);padding:6px 12px;font-size:12.5px;font-weight:600;}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);padding:18px 20px;}
+.card h3{margin:0 0 14px;font-size:15px;font-weight:700;}
+.form{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;}
+.field label{display:block;font-size:12.5px;color:var(--t2);font-weight:600;margin-bottom:6px;}
+.field .control{height:30px;border:1px solid var(--line-strong);border-radius:var(--r-ctl);background:#fff;padding:0 12px;display:flex;align-items:center;font-size:13.5px;color:var(--t1);}
+.field .control.focus{border-color:var(--pri-600);box-shadow:0 0 0 2px rgba(38,87,139,.12);}
+.field .control .ph{color:var(--t3);}
+.row2{display:flex;align-items:center;gap:10px;margin-top:14px;padding-top:14px;border-top:1px solid var(--line-soft);}
+.row2 .lbl{font-size:12.5px;color:var(--t2);font-weight:600;}
+.btn{height:30px;padding:0 18px;border:1px solid var(--line-strong);border-radius:var(--r-ctl);background:#fff;color:var(--t1);font-size:13.5px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;font-family:var(--font-ui);}
+.btn.primary{height:36px;background:var(--pri-600);border-color:var(--pri-600);color:#fff;}
+.btn.quiet{height:30px;background:var(--pri-050);border-color:#CFE0EF;color:var(--pri-700);}
+.btn.danger{color:var(--danger-fg);border-color:#E4C8C4;}
+.spacer{flex:1;}
+table{width:100%;border-collapse:separate;border-spacing:0;font-size:13.5px;}
+th{background:var(--header);color:var(--t2);font-size:12.5px;font-weight:700;text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);border-right:1px solid var(--line-soft);}
+td{padding:0 10px;height:34px;border-bottom:1px solid var(--line-soft);}
+tbody tr:nth-child(even){background:var(--surface-alt);}
+.num{text-align:right;font-family:var(--font-num);font-variant-numeric:tabular-nums;font-size:14px;letter-spacing:.2px;}
+.num.strong{font-size:23px;font-weight:700;color:var(--ink-900);}
+.tag{display:inline-block;border-radius:var(--r-badge);padding:3px 10px;font-size:12px;font-weight:600;}
+.tag.pending{color:var(--pending-fg);background:var(--pending-bg);}
+.tag.ok{color:var(--ok-fg);background:var(--ok-bg);}
+.tag.danger{color:var(--danger-fg);background:var(--danger-bg);}
+.total{display:flex;align-items:center;justify-content:flex-end;gap:14px;margin-top:12px;padding:12px 14px;background:var(--pri-050);border-radius:10px;}
+.total .lbl{font-size:13px;color:var(--t2);font-weight:600;}
+.flag{display:inline-block;background:var(--pending-bg);color:var(--pending-fg);border-radius:5px;font-size:11.5px;padding:2px 7px;margin-left:8px;font-weight:600;}
+
+.spec{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;}
+.swatches{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;}
+.sw{border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff;}
+.sw .chip{height:38px;}
+.sw .txt{padding:7px 9px;}
+.sw .txt b{display:block;font-size:12px;font-weight:600;}
+.sw .txt span{font-size:11px;color:var(--t3);font-family:var(--font-num);}
+.compare{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.compare .col{background:var(--surface-alt);border:1px solid var(--line-soft);border-radius:10px;padding:12px;}
+.compare h4{margin:0 0 10px;font-size:13px;font-weight:700;color:var(--t2);}
+.compare .line{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:12.5px;}
+.compare .line em{font-style:normal;color:var(--t3);width:88px;}
+.mini{display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line-strong);border-radius:6px;background:#fff;padding:0 12px;font-size:12.5px;}
+.mini.a{height:22px;color:var(--t3);}
+.mini.b{height:30px;color:var(--t1);font-weight:600;}
+.mini.c{height:36px;background:var(--pri-600);border-color:var(--pri-600);color:#fff;font-weight:600;}
+.scale{display:flex;flex-direction:column;gap:7px;}
+.scale div{display:flex;align-items:baseline;gap:12px;border-bottom:1px solid var(--line-soft);padding-bottom:6px;}
+.scale span{color:var(--t3);font-size:11.5px;width:96px;font-family:var(--font-num);}
+.scale b{font-weight:600;}
+.kv{font-size:12.5px;color:var(--t2);line-height:1.9;}
+.kv code{font-family:var(--font-num);background:var(--pri-050);padding:2px 6px;border-radius:5px;color:var(--pri-700);}
+.foot{margin-top:22px;color:var(--t3);font-size:12px;line-height:1.8;border-top:1px solid var(--line);padding-top:14px;}
+@media(max-width:1000px){.form{grid-template-columns:repeat(2,minmax(0,1fr));}.spec{grid-template-columns:1fr;}.app{grid-template-columns:1fr;}.nav{flex-direction:row;flex-wrap:wrap;align-items:center;}.nav .logo{border:0;padding:0 12px 0 0;}.nav .group,.nav .foot{display:none;}.nav .item{min-height:36px;}}
+</style>
+</head>
+<body>
+<div class="bar">
+  <b>体检中心台账 · UI 设计稿 v2</b>
+  <span>藏蓝账簿 · 精修</span>
+  <span>画布 1440×900 · 2 倍导出 2880×1800</span>
+  <span>sRGB</span>
+  <span class="right">评审用原型 · 真源 theme.tokens.json → QSS，不回流为设计文件</span>
+</div>
+
+<div class="wrap">
+  <div class="section-title"><h2>一、登记页（优化后）</h2><small>桌面程序真实控件映射 · 金额等宽右对齐 · 控件命中区加高</small></div>
+  <div class="note">本页为静态视觉对照，展示「藏蓝账簿精修」的参数效果：<b>不换色</b>，只补齐等宽数字、统一控件尺寸、统一行高与状态色语义。所有色值、尺寸来自 <code>theme.tokens.json</code>。</div>
+
+  <div class="app">
+    <aside class="nav">
+      <div class="logo"><div class="mark">账</div><div><div class="name">体检中心台账</div><div class="ver">v2 精修 · 设计稿</div></div></div>
+      <div class="group">日常操作</div>
+      <div class="item on">台账登记</div>
+      <div class="item">记录查询</div>
+      <div class="item">统计</div>
+      <div class="group">设置与数据</div>
+      <div class="item">价格与项目设置</div>
+      <div class="item">套餐模板</div>
+      <div class="item">数据管理</div>
+      <div class="foot">当前账户：李刻勤<br>数据保存在本机，请勿双开</div>
+    </aside>
+
+    <main class="main">
+      <div class="head"><h1>台账登记</h1><span class="sub">录完点「立即保存」即弹提示并清空，接着录下一笔</span><span class="badge">自动保存：已保存</span></div>
+
+      <section class="card">
+        <h3>基本信息<span class="flag">优化：控件 22 → 30px</span></h3>
+        <div class="form">
+          <div class="field"><label>套餐模板</label><div class="control focus">健康证套餐（可拼音检索）</div></div>
+          <div class="field"><label>日期</label><div class="control">2026-11-08</div></div>
+          <div class="field"><label>台账类型</label><div class="control">单位刷卡</div></div>
+          <div class="field"><label>姓名</label><div class="control">张双彩</div></div>
+        </div>
+        <div class="row2">
+          <span class="lbl">单位</span><div class="control" style="width:220px">郑州工业技师学院</div>
+          <button class="btn quiet">套用套餐</button>
+          <button class="btn">检索项目</button>
+          <span class="spacer"></span>
+          <button class="btn primary">立即保存</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h3>项目明细<span class="flag">优化：金额等宽右对齐 · 行高统一 34px</span></h3>
+        <table>
+          <thead><tr><th style="width:26%">项目</th><th style="width:12%">数量</th><th style="width:18%">收费单价</th><th style="width:18%">每份返款</th><th style="width:16%">折后金额</th><th style="width:10%">状态</th></tr></thead>
+          <tbody>
+            <tr><td>化验</td><td class="num">1</td><td class="num">113.00</td><td class="num">33.90</td><td class="num">33.90</td><td><span class="tag ok">已核对</span></td></tr>
+            <tr><td>彩超</td><td class="num">2</td><td class="num">351.00</td><td class="num">35.10</td><td class="num">70.20</td><td><span class="tag ok">已核对</span></td></tr>
+            <tr><td>核磁</td><td class="num">1</td><td class="num">454.00</td><td class="num">45.40</td><td class="num">45.40</td><td><span class="tag pending">待查</span></td></tr>
+            <tr><td>DR</td><td class="num">1</td><td class="num">0.00</td><td class="num">0.00</td><td class="num">0.00</td><td><span class="tag danger">金额异常</span></td></tr>
+          </tbody>
+        </table>
+        <div class="total"><span class="lbl">合计返款</span><span class="num strong">149.50</span><span class="lbl">元</span></div>
+      </section>
+    </main>
+  </div>
+
+  <div class="section-title"><h2>二、Design Token 与组件规范</h2><small>与 theme.tokens.json 逐项对应 · 改动只改 token，不改这里的散值</small></div>
+  <div class="spec">
+    <section class="card">
+      <h3>色板</h3>
+      <div class="swatches">
+        <div class="sw"><div class="chip" style="background:#26578B"></div><div class="txt"><b>主色</b><span>#26578B</span></div></div>
+        <div class="sw"><div class="chip" style="background:#1B4368"></div><div class="txt"><b>深一档</b><span>#1B4368</span></div></div>
+        <div class="sw"><div class="chip" style="background:#16283F"></div><div class="txt"><b>侧栏 / 大数字</b><span>#16283F</span></div></div>
+        <div class="sw"><div class="chip" style="background:#B98E4E"></div><div class="txt"><b>唯一强调</b><span>#B98E4E</span></div></div>
+        <div class="sw"><div class="chip" style="background:#F3F6FA;border-bottom:1px solid #E1E7EF"></div><div class="txt"><b>页面底</b><span>#F3F6FA</span></div></div>
+        <div class="sw"><div class="chip" style="background:#FFFFFF;border-bottom:1px solid #E1E7EF"></div><div class="txt"><b>卡片</b><span>#FFFFFF</span></div></div>
+        <div class="sw"><div class="chip" style="background:#0F1B2B"></div><div class="txt"><b>正文</b><span>#0F1B2B</span></div></div>
+        <div class="sw"><div class="chip" style="background:#EDF3F9"></div><div class="txt"><b>浅底 / 选中</b><span>#EDF3F9</span></div></div>
+      </div>
+      <h3 style="margin-top:18px">状态色（与品牌色分离）</h3>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <span class="tag pending">待查 #A9640A</span><span class="tag ok">已核对 #16724A</span><span class="tag danger">金额异常 #A32A22</span>
+      </div>
+      <p class="kv" style="margin-top:14px">铜金 <code>#B98E4E</code> 全屏唯一暖色，每页 ≤ 3 处；状态色只表示业务结论，不用来表示"可点击"。</p>
+    </section>
+
+    <section class="card">
+      <h3>控件尺寸对照</h3>
+      <div class="compare">
+        <div class="col"><h4>现状（v1.11.1）</h4>
+          <div class="line"><em>通用按钮</em><span class="mini a">22px</span><span>命中区偏小</span></div>
+          <div class="line"><em>输入框</em><span class="mini a">22px</span><span>与按钮同病</span></div>
+          <div class="line"><em>表格行高</em><span>30 / 34 / 36 / 40</span></div>
+          <div class="line"><em>金额列</em><span>默认字体、左对齐</span></div>
+        </div>
+        <div class="col"><h4>建议（v2）</h4>
+          <div class="line"><em>通用按钮</em><span class="mini b">30px</span><span>主按钮 36px</span></div>
+          <div class="line"><em>输入框</em><span class="mini b">30px</span><span>8px 12px</span></div>
+          <div class="line"><em>表格行高</em><span>统一 34px</span></div>
+          <div class="line"><em>金额列</em><span>等宽 + 右对齐</span></div>
+        </div>
+      </div>
+      <h3 style="margin-top:18px">字号阶梯</h3>
+      <div class="scale">
+        <div><span>12 caption</span><b style="font-size:12px">辅助说明、状态栏</b></div>
+        <div><span>13 field-label</span><b style="font-size:13px">字段标签、表头</b></div>
+        <div><span>14 body</span><b style="font-size:14px">正文与表格</b></div>
+        <div><span>17 section</span><b style="font-size:17px">卡片标题</b></div>
+        <div><span>23 total</span><b style="font-size:23px;color:#16283F">合计金额</b></div>
+        <div><span>26 app-title</span><b style="font-size:26px">应用标题</b></div>
+      </div>
+      <p class="kv" style="margin-top:14px">间距栅格 <code>4 / 8 / 12 / 16 / 20 / 24</code>；圆角 <code>卡片 14 · 控件 8</code>；描边 <code>1px #E1E7EF</code>；正文对比度目标 <code>≥ 4.5:1</code>。</p>
+    </section>
+  </div>
+
+  <div class="foot">
+    设计稿仅用于视觉评审与标注，产品界面的唯一真源是 <b>theme.tokens.json → 生成的 QSS → PySide6 渲染</b>。<br>
+    字体使用 Windows 系统字体（微软雅黑 / Bahnschrift / Consolas），不打包、不内嵌、不转曲；引入第三方字体或素材前需确认商用授权。<br>
+    验证方式：preview_qt_style.py 取色自检、shoot_resolutions.py 三档分辨率截图、tests/test_theme_navy.py 颜色回归。
+  </div>
+</div>
+</body>
+</html>

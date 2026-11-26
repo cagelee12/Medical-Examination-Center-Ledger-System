@@ -1,0 +1,48 @@
+<Slide style={{ width: 1280, height: 720, background: '#F3F6FA', padding: 60, position: 'relative' }}>
+    <Box style={{ display: 'flex', flexDirection: 'column', width: 1160 }}>
+        <Text style={{ fontSize: 14, color: '#46586E' }}>05　数据与安全</Text>
+        <Box style={{ height: 8 }} />
+        <Text style={{ fontSize: 34, color: '#0F1B2B', fontWeight: 'bold' }}>导出给财务，备份给自己</Text>
+        <Box style={{ height: 14 }} />
+        <Box style={{ width: '100%', height: 1, background: '#D8E2EE' }} />
+        <Box style={{ height: 22 }} />
+
+        <Box style={{ width: 720, height: 300, borderRadius: 10, overflow: 'hidden', border: '1px solid #D8E2EE' }}>
+            <Image src="assets/data.png" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+        </Box>
+
+        <Box style={{ height: 24 }} />
+
+        <Box style={{ display: 'flex', flexDirection: 'row', width: 1160 }}>
+            <Box style={{ width: 700, display: 'flex', flexDirection: 'column' }}>
+                <Text style={{ fontSize: 20, color: '#16283F', fontWeight: 'bold' }}>导出：还是原来那张表</Text>
+                <Box style={{ height: 10 }} />
+                <Text style={{ fontSize: 17, color: '#46586E', lineHeight: 1.6 }}>
+                    5 个工作表、55 列结构与手工台账一致，财务拿去能直接用；
+                    「金额」＝病人实付（套了打包价就写套餐价），「折后」＝给科室的诊断费，
+                    自定义的台账类型和项目会追加成新工作表、新列。
+                </Text>
+            </Box>
+
+            <Box style={{
+                width: 420, paddingLeft: 30, borderLeft: '1px solid #D8E2EE',
+                display: 'flex', flexDirection: 'column',
+            }}>
+                <Text style={{ fontSize: 20, color: '#16283F', fontWeight: 'bold' }}>备份：每周拷一次到 U 盘</Text>
+                <Box style={{ height: 10 }} />
+                <Text style={{ fontSize: 17, color: '#46586E', lineHeight: 1.6 }}>
+                    点「备份数据库」选 U 盘或网盘即可。
+                    <Text style={{ fontSize: 17, color: '#16283F', fontWeight: 'bold' }}>恢复只有一步：</Text>
+                    退出软件，把备份文件改名成 ledger.db 覆盖回去。
+                </Text>
+            </Box>
+        </Box>
+    </Box>
+
+    <Box style={{ position: 'absolute', left: 60, bottom: 34 }}>
+        <Text style={{ fontSize: 14, color: '#7E94AE' }}>体检中心台账 · 使用手册</Text>
+    </Box>
+    <Box style={{ position: 'absolute', right: 60, bottom: 34 }}>
+        <Text style={{ fontSize: 14, color: '#7E94AE' }}>17</Text>
+    </Box>
+</Slide>

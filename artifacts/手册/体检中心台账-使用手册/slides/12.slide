@@ -1,0 +1,67 @@
+<Slide style={{ width: 1280, height: 720, background: '#F3F6FA', padding: 60, position: 'relative' }}>
+    <Box style={{ display: 'flex', flexDirection: 'row', width: 1160, height: 600 }}>
+        <Box style={{
+            width: 320, height: 600, background: '#16283F', borderRadius: 12,
+            display: 'flex', flexDirection: 'column', padding: '40px 28px',
+        }}>
+            <Text style={{ fontSize: 13, color: '#B98E4E', fontWeight: 'bold', letterSpacing: 2 }}>03　查账</Text>
+            <Box style={{ height: 18 }} />
+            <Text style={{ fontSize: 34, color: '#FFFFFF', fontWeight: 'bold', lineHeight: 1.35 }}>
+                月底对账
+            </Text>
+            <Text style={{ fontSize: 34, color: '#FFFFFF', fontWeight: 'bold', lineHeight: 1.35 }}>
+                只看两张表
+            </Text>
+            <Box style={{ height: 20 }} />
+            <Box style={{ width: 48, height: 3, background: '#B98E4E', borderRadius: 2 }} />
+            <Box style={{ height: 24 }} />
+            <Text style={{ fontSize: 16, color: '#B7C8DC', lineHeight: 1.7 }}>
+                实收（病人交的钱）只出现在顶部合计和按月表里；
+                项目表回答的是「哪个项目做得多」，不是「赚了多少」。
+                改完日期立刻重算，不用再点「统计」。
+            </Text>
+        </Box>
+
+        <Box style={{ width: 40 }} />
+
+        <Box style={{ width: 800, display: 'flex', flexDirection: 'column' }}>
+            <Box style={{ width: 560, height: 262, borderRadius: 10, overflow: 'hidden', border: '1px solid #D8E2EE' }}>
+                <Image src="assets/stats.png" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+            </Box>
+
+            <Box style={{ height: 14 }} />
+
+            {[
+                { k: '各项目汇总', v: '项目 / 笔数 / 数量合计 / 折后合计。笔数是「含这个项目的台账条数」，同一单做两行也只算 1 笔' },
+                { k: '按月汇总', v: '月份 / 笔数 / 实收合计 / 折后合计。要跟财务对账，看的就是这里的实收' },
+                { k: '项目表没有实收', v: '以前按标价比例把整单金额摊到各项目，摊出来的不是真实收入，这一版删掉了' },
+            ].map((item) => (
+                <Box key={item.k} style={{
+                    display: 'flex', flexDirection: 'row', alignItems: 'flex-start',
+                    paddingTop: 9, paddingBottom: 9, borderTop: '1px solid #D8E2EE',
+                }}>
+                    <Text style={{ width: 130, fontSize: 18, color: '#16283F', fontWeight: 'bold' }}>{item.k}</Text>
+                    <Text style={{ width: 670, fontSize: 16, color: '#46586E', lineHeight: 1.5 }}>{item.v}</Text>
+                </Box>
+            ))}
+
+            <Box style={{ height: 10 }} />
+            <Box style={{
+                background: '#EDF3F9', borderRadius: 8, padding: '11px 18px',
+                borderLeft: '3px solid #B98E4E',
+            }}>
+                <Text style={{ fontSize: 16, color: '#16283F', lineHeight: 1.55 }}>
+                    「账目自检」按人查：选一个记账人，列出他这段时间记的全部账目，
+                    底部给<Text style={{ fontSize: 16, color: '#16283F', fontWeight: 'bold' }}>这个人的实收合计</Text>。
+                </Text>
+            </Box>
+        </Box>
+    </Box>
+
+    <Box style={{ position: 'absolute', left: 60, bottom: 34 }}>
+        <Text style={{ fontSize: 14, color: '#7E94AE' }}>体检中心台账 · 使用手册</Text>
+    </Box>
+    <Box style={{ position: 'absolute', right: 60, bottom: 34 }}>
+        <Text style={{ fontSize: 14, color: '#7E94AE' }}>12</Text>
+    </Box>
+</Slide>

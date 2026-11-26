@@ -1,0 +1,13 @@
+# 仅开发/演练需要，产品运行不需要这些包
+-r requirements.txt
+
+# 测试与覆盖率（README 第 5 节的覆盖率命令依赖它）
+coverage>=7,<8
+
+# 代码检查
+ruff>=0.6
+
+# tools/ 下的一次性脚本：读 .xls、生成图片、设计稿截图
+xlrd>=2,<3
+pillow>=10
+playwright>=1.40

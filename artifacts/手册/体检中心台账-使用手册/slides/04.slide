@@ -1,0 +1,83 @@
+<Slide style={{ width: 1280, height: 720, background: '#F3F6FA', padding: 60, position: 'relative' }}>
+    <Box style={{ display: 'flex', flexDirection: 'column', width: 1160 }}>
+        <Text style={{ fontSize: 14, color: '#46586E' }}>01　开始使用</Text>
+        <Box style={{ height: 8 }} />
+        <Text style={{ fontSize: 34, color: '#0F1B2B', fontWeight: 'bold' }}>先登录，再开始记</Text>
+        <Box style={{ height: 14 }} />
+        <Box style={{ width: '100%', height: 1, background: '#D8E2EE' }} />
+        <Box style={{ height: 26 }} />
+
+        <Box style={{ display: 'flex', flexDirection: 'row' }}>
+            <Box style={{ width: 560 }}>
+                <Box style={{ width: 560, height: 336, borderRadius: 10, overflow: 'hidden', border: '1px solid #D8E2EE' }}>
+                    <Image src="assets/login.png" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                </Box>
+                <Box style={{ height: 12 }} />
+                <Text style={{ fontSize: 14, color: '#46586E' }}>
+                    左：院名与三条能力说明　右：账户、密码与登录按钮
+                </Text>
+            </Box>
+
+            <Box style={{ width: 56 }} />
+
+            <Box style={{ width: 544, display: 'flex', flexDirection: 'column' }}>
+                <Box style={{ display: 'flex', flexDirection: 'row' }}>
+                    <Text style={{ width: 44, fontSize: 26, color: '#B98E4E', fontWeight: 'bold' }}>1</Text>
+                    <Box style={{ width: 484 }}>
+                        <Text style={{ fontSize: 20, color: '#0F1B2B', fontWeight: 'bold' }}>账户名填本人姓名</Text>
+                        <Box style={{ height: 8 }} />
+                        <Text style={{ fontSize: 18, color: '#46586E', lineHeight: 1.55 }}>
+                            2–10 个汉字，不能是字母或数字
+                        </Text>
+                    </Box>
+                </Box>
+
+                <Box style={{ height: 26 }} />
+
+                <Box style={{ display: 'flex', flexDirection: 'row' }}>
+                    <Text style={{ width: 44, fontSize: 26, color: '#B98E4E', fontWeight: 'bold' }}>2</Text>
+                    <Box style={{ width: 484 }}>
+                        <Text style={{ fontSize: 20, color: '#0F1B2B', fontWeight: 'bold' }}>密码是 4–12 位数字</Text>
+                        <Box style={{ height: 8 }} />
+                        <Text style={{ fontSize: 18, color: '#46586E', lineHeight: 1.55 }}>
+                            初始密码 1234，第一次登录后请自己改掉
+                        </Text>
+                    </Box>
+                </Box>
+
+                <Box style={{ height: 26 }} />
+
+                <Box style={{ display: 'flex', flexDirection: 'row' }}>
+                    <Text style={{ width: 44, fontSize: 26, color: '#B98E4E', fontWeight: 'bold' }}>3</Text>
+                    <Box style={{ width: 484 }}>
+                        <Text style={{ fontSize: 20, color: '#0F1B2B', fontWeight: 'bold' }}>账户已经建好了</Text>
+                        <Box style={{ height: 8 }} />
+                        <Text style={{ fontSize: 18, color: '#46586E', lineHeight: 1.55 }}>
+                            名单随程序走：新电脑第一次打开会自动建好 25 个号，
+                            管理员是李刻勤、王梦、贺天福
+                        </Text>
+                    </Box>
+                </Box>
+            </Box>
+        </Box>
+
+        <Box style={{ height: 20 }} />
+
+        <Box style={{
+            width: '100%', height: 54, background: '#EDF3F9', borderRadius: 8,
+            borderLeft: '3px solid #B98E4E', display: 'flex', flexDirection: 'row', alignItems: 'center',
+            paddingLeft: 18,
+        }}>
+            <Text style={{ fontSize: 18, color: '#16283F' }}>
+                忘记密码不用慌：找管理员在「账户管理」里重置，软件不提供自助找回
+            </Text>
+        </Box>
+    </Box>
+
+    <Box style={{ position: 'absolute', left: 60, bottom: 34 }}>
+        <Text style={{ fontSize: 14, color: '#7E94AE' }}>体检中心台账 · 使用手册</Text>
+    </Box>
+    <Box style={{ position: 'absolute', right: 60, bottom: 34 }}>
+        <Text style={{ fontSize: 14, color: '#7E94AE' }}>04</Text>
+    </Box>
+</Slide>

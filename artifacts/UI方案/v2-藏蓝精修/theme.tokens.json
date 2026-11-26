@@ -1,0 +1,114 @@
+{
+  "meta": {
+    "name": "藏蓝账簿 · v2 精修",
+    "version": "2.0.0-proposal",
+    "date": "2026-11-08",
+    "status": "已落地：v1.11.2（2026-11-08）",
+    "source_of_truth": "本文件是 Design Token 的唯一真源；QSS 与 HTML 设计稿都由它派生，不允许再在代码里写死色值",
+    "based_on": "app.py STYLE（v1.11.1 实际实现）与 artifacts/UI方案/方案B-藏蓝/落地规格.md",
+    "color_mode": "sRGB，屏幕显示专用，不用于印刷"
+  },
+  "color": {
+    "brand": {
+      "primary_600": "#26578B",
+      "primary_700": "#1B4368",
+      "ink_900": "#16283F",
+      "primary_300": "#9ABAD6",
+      "primary_100": "#D9E5F0",
+      "primary_050": "#EDF3F9"
+    },
+    "accent": {
+      "gold_600": "#B98E4E",
+      "gold_200": "#E8C89A",
+      "gold_on_nav": "rgba(185,142,78,0.20)",
+      "usage": "全屏唯一的暖色；只允许出现在侧栏选中态、封面装饰线、重点数字，一页 <= 3 处"
+    },
+    "neutral": {
+      "paper": "#F3F6FA",
+      "surface": "#FFFFFF",
+      "surface_alt": "#FBFCFE",
+      "header": "#F6F8FB",
+      "line": "#E1E7EF",
+      "line_soft": "#EDF1F6",
+      "line_strong": "#C8D2E0",
+      "line_badge": "#CFE0EF",
+      "hover_bg": "#EEF4FA",
+      "text_primary": "#0F1B2B",
+      "text_secondary": "#46586E",
+      "text_tertiary": "#5E6C80",
+      "text_on_nav": "#B7C8DC",
+      "text_on_nav_muted": "#7E94AE"
+    },
+    "semantic": {
+      "pending_fg": "#A9640A",
+      "pending_bg": "#FBF2E1",
+      "ok_fg": "#16724A",
+      "ok_bg": "#E8F5EE",
+      "danger_fg": "#A32A22",
+      "danger_bg": "#FBEDEB",
+      "danger_border": "#E4C8C4",
+      "rule": "状态色与品牌色分离：品牌色只表示可点击/焦点，三个状态色只表示业务结论"
+    },
+    "channel_tags": {
+      "note": "取自现有方案 B 设计稿 HTML，尚未在 QSS 中实现；属于可选结构项",
+      "单位刷卡": { "fg": "#2A7C8C", "bg": "#EBF2F9" },
+      "钱条": { "fg": "#6B5A96", "bg": "#F1EFF8" },
+      "禾连": { "fg": "#1B6B4A", "bg": "#E8F5EE" },
+      "采越健康": { "fg": "#8A5A12", "bg": "#FBF2E1" },
+      "下午前台": { "fg": "#46586E", "bg": "#EDF3F9" }
+    }
+  },
+  "typography": {
+    "family_ui": "Microsoft YaHei, 微软雅黑, PingFang SC, sans-serif",
+    "family_number": "Bahnschrift, Consolas, DIN Alternate, monospace",
+    "size_scale": {
+      "caption": 12,
+      "field_label": 13,
+      "body": 14,
+      "summary": 15,
+      "section_title": 17,
+      "page_welcome": 22,
+      "total_amount": 23,
+      "app_title": 26
+    },
+    "weight": { "regular": 400, "semibold": 600, "bold": 700 },
+    "number_rule": "所有金额与数量列使用 tabular-nums 等宽数字并右对齐，字号 14px；合计 23px/700"
+  },
+  "spacing": { "xs": 4, "sm": 8, "md": 12, "lg": 16, "xl": 20, "xxl": 24 },
+  "radius": { "card": 14, "control": 8, "badge": 14, "login_card": 16 },
+  "border": { "width": 1, "focus_width": 1, "style": "solid" },
+  "component": {
+    "button": {
+      "current": { "min_height": 30, "padding": "10px 18px", "font_size": 14 },
+      "proposed": { "min_height": 30, "padding": "10px 18px", "font_size": 14 },
+      "primary_min_height": 36,
+      "reason": "45-55 岁前台，原 22px 命中区偏小；v2 已落地 30px 通用 / 36px 主按钮"
+    },
+    "input": {
+      "current": { "min_height": 30, "padding": "8px 12px", "radius": 8 },
+      "proposed": { "min_height": 30, "padding": "8px 12px", "radius": 8 },
+      "focus_border": "#26578B"
+    },
+    "table": {
+      "current_row_heights": [34],
+      "proposed_row_height": 34,
+      "status": "v2 已统一，8 处 setDefaultSectionSize 全部引用 TABLE_ROW_HEIGHT 常量",
+      "header_padding": "9px 6px",
+      "target_visible_rows": 15,
+      "reason": "原 30/34/36/40 四套行高并存、节奏散，v2 统一为 34px 且一屏仍可见 15 行"
+    },
+    "card": { "padding": "18px 20px", "radius": 14, "border": "1px solid #E1E7EF" },
+    "nav": { "width": 212, "button_min_height": 44, "selected_left_bar": 3 }
+  },
+  "contrast": {
+    "target_body": 4.5,
+    "target_large_text": 3.0,
+    "note": "目标值，未在本轮逐项实测；落地时需用对比度检查工具复测"
+  },
+  "canvas": {
+    "design_mockup": { "width": 1440, "height": 900, "export_scale": 2 },
+    "qt_screenshot": { "logical_width": 1420, "logical_height": 900, "device_pixel_ratio": 2 },
+    "resolution_targets": ["1366x693", "1600x900", "1920x1040"],
+    "manual_slide": { "width": 1280, "height": 720 }
+  }
+}

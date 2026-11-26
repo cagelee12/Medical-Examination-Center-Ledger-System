@@ -1,0 +1,75 @@
+<Slide style={{ width: 1280, height: 720, background: '#F3F6FA', padding: 60, position: 'relative' }}>
+    <Box style={{ display: 'flex', flexDirection: 'column', width: 1160 }}>
+        <Text style={{ fontSize: 14, color: '#46586E' }}>04　价格与套餐</Text>
+        <Box style={{ height: 8 }} />
+        <Text style={{ fontSize: 34, color: '#0F1B2B', fontWeight: 'bold' }}>套餐模板：一套组合，一次套用</Text>
+        <Box style={{ height: 14 }} />
+        <Box style={{ width: '100%', height: 1, background: '#D8E2EE' }} />
+        <Box style={{ height: 20 }} />
+
+        <Box style={{ display: 'flex', flexDirection: 'row', width: 1160 }}>
+            <Box style={{ width: 660 }}>
+                <Box style={{ width: 660, height: 300, borderRadius: 10, overflow: 'hidden', border: '1px solid #D8E2EE' }}>
+                    <Image src="assets/package.png" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                </Box>
+                <Box style={{ height: 12 }} />
+                <Text style={{ fontSize: 14, color: '#46586E' }}>
+                    套餐模板：一屏看清每个套餐包含哪些项目、是否启用
+                </Text>
+            </Box>
+
+            <Box style={{ width: 44 }} />
+
+            <Box style={{ width: 456, display: 'flex', flexDirection: 'column', paddingTop: 4 }}>
+                <Text style={{ fontSize: 20, color: '#16283F', fontWeight: 'bold' }}>套餐能定自己的价</Text>
+                <Box style={{ height: 8 }} />
+                <Text style={{ fontSize: 17, color: '#46586E', lineHeight: 1.55 }}>
+                    新建或编辑套餐时，单价已经按默认价填好，可以改成这个套餐的价，
+                    不影响价格页的默认价；折后金额按每个人的折扣另填。
+                </Text>
+
+                <Box style={{ height: 18 }} />
+                <Box style={{ width: '100%', height: 1, background: '#D8E2EE' }} />
+                <Box style={{ height: 18 }} />
+
+                <Text style={{ fontSize: 20, color: '#16283F', fontWeight: 'bold' }}>清空就跟随默认价</Text>
+                <Box style={{ height: 8 }} />
+                <Text style={{ fontSize: 17, color: '#46586E', lineHeight: 1.55 }}>
+                    把套餐里的价格清空，以后就按价格页的默认价走；
+                    默认价调了，套餐也跟着变。
+                </Text>
+
+                <Box style={{ height: 18 }} />
+                <Box style={{ width: '100%', height: 1, background: '#D8E2EE' }} />
+                <Box style={{ height: 18 }} />
+
+                <Text style={{ fontSize: 20, color: '#16283F', fontWeight: 'bold' }}>改套餐不动旧账</Text>
+                <Box style={{ height: 8 }} />
+                <Text style={{ fontSize: 17, color: '#46586E', lineHeight: 1.55 }}>
+                    套用过的账已经记下了当时的价，之后再改套餐、停用套餐都不影响。
+                </Text>
+            </Box>
+        </Box>
+
+        <Box style={{ height: 24 }} />
+
+        <Box style={{
+            width: '100%', background: '#EDF3F9', borderRadius: 8, padding: '14px 20px',
+            borderLeft: '3px solid #B98E4E',
+        }}>
+            <Text style={{ fontSize: 17, color: '#16283F', lineHeight: 1.55 }}>
+                新建套餐时可以填「实收金额」（如健康证 80 元），套用后这一单就记 80。
+                <Text style={{ fontSize: 17, color: '#16283F', fontWeight: 'bold' }}>之后再加做的项目按那一行的「实收」另收</Text>
+                ：健康证 80 + 下午加做 CT（实收 100）= 180，不是按 CT 的单价 213 算。
+                登记页套餐下拉旁还有「检索套餐」框，输入 jkz 就只剩健康证。
+            </Text>
+        </Box>
+    </Box>
+
+    <Box style={{ position: 'absolute', left: 60, bottom: 34 }}>
+        <Text style={{ fontSize: 14, color: '#7E94AE' }}>体检中心台账 · 使用手册</Text>
+    </Box>
+    <Box style={{ position: 'absolute', right: 60, bottom: 34 }}>
+        <Text style={{ fontSize: 14, color: '#7E94AE' }}>15</Text>
+    </Box>
+</Slide>

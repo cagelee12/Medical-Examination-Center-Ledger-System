@@ -1,0 +1,56 @@
+<Slide style={{ width: 1280, height: 720, background: '#F3F6FA', padding: 60, position: 'relative' }}>
+    <Box style={{ display: 'flex', flexDirection: 'column', width: 1160 }}>
+        <Text style={{ fontSize: 14, color: '#46586E' }}>04　数据与安全</Text>
+        <Box style={{ height: 8 }} />
+        <Text style={{ fontSize: 34, color: '#0F1B2B', fontWeight: 'bold' }}>遇到这四种情况怎么办</Text>
+        <Box style={{ height: 14 }} />
+        <Box style={{ width: '100%', height: 1, background: '#D8E2EE' }} />
+        <Box style={{ height: 10 }} />
+
+        {[
+            {
+                q: '提示「程序已经在运行」',
+                a: '说明已经开着一个窗口了。去任务栏找那个窗口；找不到就打开任务管理器，结束「体检中心台账」再启动。',
+            },
+            {
+                q: '提示「未知发布者」',
+                a: '点「更多信息」→「仍要运行」。程序带院内签名，但证书是单位自己签的，Windows 会保守一次。',
+            },
+            {
+                q: '软件突然关掉，或提示「程序遇到问题」',
+                a: '打开 AppData\\Local\\体检中心台账\\logs，把最新的 app 开头的文件发给维护人员。已保存的数据不会丢。',
+            },
+            {
+                q: '换电脑后账户和记录都没了',
+                a: '程序搬过来了，账没搬。按使用说明第四节，把旧电脑的 ledger.db 放到新电脑同一位置，重开即可。',
+            },
+        ].map((item) => (
+            <Box key={item.q} style={{
+                display: 'flex', flexDirection: 'row', alignItems: 'flex-start',
+                borderTop: '1px solid #D8E2EE', paddingTop: 20, paddingBottom: 20,
+            }}>
+                <Text style={{ width: 360, fontSize: 19, color: '#16283F', fontWeight: 'bold', lineHeight: 1.5 }}>
+                    {item.q}
+                </Text>
+                <Text style={{ width: 760, fontSize: 17, color: '#46586E', lineHeight: 1.6 }}>
+                    {item.a}
+                </Text>
+            </Box>
+        ))}
+
+        <Box style={{ height: 18 }} />
+        <Text style={{ fontSize: 17, color: '#16283F', lineHeight: 1.6 }}>
+            以上都不奏效时，先别重装：
+            <Text style={{ fontSize: 17, color: '#46586E' }}>
+                账本在 AppData 里，重装程序不影响它；但删掉 AppData 那一层，账就真没了。
+            </Text>
+        </Text>
+    </Box>
+
+    <Box style={{ position: 'absolute', left: 60, bottom: 34 }}>
+        <Text style={{ fontSize: 14, color: '#7E94AE' }}>体检中心台账 · 使用手册</Text>
+    </Box>
+    <Box style={{ position: 'absolute', right: 60, bottom: 34 }}>
+        <Text style={{ fontSize: 14, color: '#7E94AE' }}>17</Text>
+    </Box>
+</Slide>

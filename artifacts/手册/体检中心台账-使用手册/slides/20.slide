@@ -1,0 +1,21 @@
+<Slide style={{ width: 1280, height: 720, background: '#16283F', position: 'relative', overflow: 'hidden' }}>
+    <Box style={{ position: 'absolute', left: 0, top: 0, width: 8, height: 720, background: '#B98E4E' }} />
+
+    <Box style={{ position: 'absolute', left: 140, top: 236, width: 900 }}>
+        <Text style={{ fontSize: 52, color: '#FFFFFF', fontWeight: 'bold', lineHeight: 1.35 }}>
+            现在就可以开始了
+        </Text>
+        <Box style={{ height: 26 }} />
+        <Text style={{ fontSize: 22, color: '#B7C8DC', lineHeight: 1.7 }}>
+            第一步只有一件事：双击图标，用本人姓名登录，先记今天的第一条账。
+        </Text>
+    </Box>
+
+    <Box style={{ position: 'absolute', left: 140, bottom: 96, width: 60, height: 3, background: '#B98E4E' }} />
+
+    <Box style={{ position: 'absolute', left: 140, bottom: 52 }}>
+        <Text style={{ fontSize: 15, color: '#7E94AE', letterSpacing: 1 }}>
+            体检中心　·　2026 年 11 月　·　v1.11.3
+        </Text>
+    </Box>
+</Slide>

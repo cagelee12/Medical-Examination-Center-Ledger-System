@@ -1,0 +1,52 @@
+<Slide style={{ width: 1280, height: 720, background: '#F3F6FA', padding: 60, position: 'relative' }}>
+    <Box style={{ display: 'flex', flexDirection: 'column', width: 1160 }}>
+        <Text style={{ fontSize: 14, color: '#46586E' }}>01　开始使用</Text>
+        <Box style={{ height: 8 }} />
+        <Text style={{ fontSize: 34, color: '#0F1B2B', fontWeight: 'bold' }}>六个栏目：三栏每天用，三栏配一次</Text>
+        <Box style={{ height: 14 }} />
+        <Box style={{ width: '100%', height: 1, background: '#D8E2EE' }} />
+        <Box style={{ height: 20 }} />
+
+        <Box style={{ width: 660, height: 284, borderRadius: 10, overflow: 'hidden', border: '1px solid #D8E2EE' }}>
+            <Image src="assets/entry.png" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+        </Box>
+
+        <Box style={{ height: 22 }} />
+
+        <Box style={{ display: 'flex', flexDirection: 'row', width: 1160 }}>
+            {[
+                { name: '台账登记', desc: '每天用得最多的一页' },
+                { name: '记录查询', desc: '查、改、删、导出' },
+                { name: '统计', desc: '按项目与月份对账' },
+                { name: '价格与项目设置', desc: '改一次，长期生效' },
+                { name: '套餐模板', desc: '配一次，每天一键套用' },
+                { name: '数据管理', desc: '导出 Excel、自动备份' },
+            ].map((item, i) => (
+                <Box key={item.name} style={{
+                    width: 193, display: 'flex', flexDirection: 'column',
+                    paddingLeft: i === 0 ? 0 : 14,
+                    borderLeft: i === 0 ? '0px' : '1px solid #D8E2EE',
+                }}>
+                    <Text style={{ fontSize: 17, color: '#16283F', fontWeight: 'bold' }}>{item.name}</Text>
+                    <Box style={{ height: 8 }} />
+                    <Text style={{ fontSize: 15, color: '#46586E', lineHeight: 1.45 }}>{item.desc}</Text>
+                </Box>
+            ))}
+        </Box>
+
+        <Box style={{ height: 22 }} />
+
+        <Text style={{ fontSize: 18, color: '#16283F', lineHeight: 1.6 }}>
+            前三个每天都要点；后三个是<Text style={{ fontSize: 18, color: '#16283F', fontWeight: 'bold' }}>配一次、长期受益</Text>——
+            交付时已经配完，之后每天只管录。
+            <Text style={{ fontSize: 18, color: '#46586E' }}>看不清表格时，右上角「全屏查看」可整屏放大。</Text>
+        </Text>
+    </Box>
+
+    <Box style={{ position: 'absolute', left: 60, bottom: 34 }}>
+        <Text style={{ fontSize: 14, color: '#7E94AE' }}>体检中心台账 · 使用手册</Text>
+    </Box>
+    <Box style={{ position: 'absolute', right: 60, bottom: 34 }}>
+        <Text style={{ fontSize: 14, color: '#7E94AE' }}>05</Text>
+    </Box>
+</Slide>

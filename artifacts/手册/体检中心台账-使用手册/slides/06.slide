@@ -1,0 +1,18 @@
+<Slide style={{ width: 1280, height: 720, background: '#16283F', position: 'relative', overflow: 'hidden' }}>
+    <Text style={{
+        position: 'absolute', right: 40, top: 60, fontSize: 300, fontWeight: 'bold',
+        color: 'rgba(255,255,255,0.08)', lineHeight: 1,
+    }}>
+        02
+    </Text>
+
+    <Box style={{ position: 'absolute', left: 0, top: 300, width: 8, height: 120, background: '#B98E4E' }} />
+
+    <Box style={{ position: 'absolute', left: 108, top: 292, width: 640 }}>
+        <Text style={{ fontSize: 56, color: '#FFFFFF', fontWeight: 'bold' }}>记账</Text>
+        <Box style={{ height: 22 }} />
+        <Text style={{ fontSize: 20, color: '#B7C8DC', lineHeight: 1.7 }}>
+            一条账怎么记、金额怎么算
+        </Text>
+    </Box>
+</Slide>

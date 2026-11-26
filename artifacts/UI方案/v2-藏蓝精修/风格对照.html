@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>体检中心台账 · 界面风格对照</title>
+<style>
+:root{
+  --paper:#F3F6FA; --surface:#FFFFFF; --line:#E1E7EF; --line-strong:#C8D2E0;
+  --t1:#0F1B2B; --t2:#46586E; --t3:#5E6C80;
+  --navy:#26578B; --ink:#16283F; --gold:#B98E4E;
+  --r-card:14px; --r-ctl:8px;
+  --font-ui:"Microsoft YaHei","微软雅黑","PingFang SC",sans-serif;
+  --font-num:"Bahnschrift","Consolas",monospace;
+}
+*{box-sizing:border-box;}
+body{margin:0;background:#E7ECF4;font-family:var(--font-ui);color:var(--t1);-webkit-font-smoothing:antialiased;}
+.bar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:10px 22px;background:#0E1E33;color:#C7D6E7;font-size:12.5px;}
+.bar b{color:#fff;font-size:14px;}
+.bar span{color:#8FA3B8;border:1px solid #2A3E58;border-radius:20px;padding:2px 9px;font-size:11.5px;}
+.bar .right{margin-left:auto;color:#8FA3B8;}
+.wrap{max-width:1320px;margin:20px auto 44px;padding:0 18px;}
+h2{font-size:17px;margin:26px 0 6px;}
+.lead{color:var(--t2);font-size:13px;line-height:1.75;margin:0 0 16px;}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;}
+.card{background:var(--surface);border:0.5px solid var(--line-strong);border-radius:var(--r-card);padding:18px 20px;display:flex;flex-direction:column;}
+.card.current{border:2px solid var(--navy);}
+.card .top{display:flex;align-items:center;gap:8px;margin-bottom:12px;}
+.card h3{margin:0;font-size:15px;font-weight:700;}
+.tag{font-size:11.5px;padding:2px 9px;border-radius:12px;font-weight:600;}
+.tag.on{background:#EDF3F9;color:#1B4368;}
+.tag.off{background:#F6F8FB;color:var(--t3);}
+.chips{display:flex;gap:5px;margin-bottom:12px;}
+.chips div{height:30px;flex:1;border-radius:5px;border:0.5px solid rgba(0,0,0,.06);}
+.kv{font-size:12.5px;line-height:1.85;color:var(--t2);}
+.kv b{color:var(--t1);font-weight:600;}
+.risk{margin-top:12px;background:#FBF2E1;border-left:3px solid #A9640A;border-radius:6px;padding:9px 11px;font-size:12px;color:#70450B;line-height:1.7;}
+.open{margin-top:auto;padding-top:14px;}
+.open a{display:block;text-align:center;text-decoration:none;background:var(--navy);color:#fff;border-radius:var(--r-ctl);padding:9px 12px;font-size:13px;font-weight:600;}
+.open a.plain{background:#fff;color:var(--t2);border:1px solid var(--line-strong);font-weight:400;}
+table{width:100%;border-collapse:separate;border-spacing:0;background:#fff;border:1px solid var(--line);border-radius:var(--r-card);overflow:hidden;font-size:13px;}
+th{background:#F6F8FB;color:var(--t2);text-align:left;padding:10px 12px;font-size:12.5px;border-bottom:1px solid var(--line);}
+td{padding:10px 12px;border-bottom:1px solid #EDF1F6;vertical-align:top;line-height:1.7;}
+tr:last-child td{border-bottom:0;}
+td code{font-family:var(--font-num);background:#EDF3F9;padding:1px 5px;border-radius:4px;color:#1B4368;}
+.foot{margin-top:22px;border-top:1px solid #D8E2EE;padding-top:14px;color:var(--t3);font-size:12px;line-height:1.9;}
+@media(max-width:960px){.grid{grid-template-columns:1fr;}}
+</style>
+</head>
+<body>
+<div class="bar"><b>体检中心台账 · 界面风格对照</b><span>三套结构完全一致 · 只换气质</span><span>v1.11.1 六栏目结构</span><span class="right">评审用 · 未改动产品代码</span></div>
+
+<div class="wrap">
+  <h2>能换，而且不用推翻重做</h2>
+  <p class="lead">下面三套来自同一个原型，页面结构、控件、文案位置完全一样，只有色板与标题字族不同——所以并排比的是气质，不是功能。点每套底部的按钮可以打开完整设计稿逐页看。</p>
+
+  <div class="grid">
+    <div class="card current">
+      <div class="top"><h3>藏蓝账簿 · 精修</h3><span class="tag on">当前实现</span></div>
+      <div class="chips"><div style="background:#26578B"></div><div style="background:#1B4368"></div><div style="background:#16283F"></div><div style="background:#B98E4E"></div><div style="background:#F3F6FA"></div></div>
+      <div class="kv"><b>关键词</b> 稳重 · 克制 · 公事<br><b>配色</b> <code>#26578B</code> 主 / <code>#16283F</code> 侧栏 / <code>#B98E4E</code> 唯一强调<br><b>字体</b> 微软雅黑；金额等宽<br><b>意象</b> 银行柜台、烫金账簿</div>
+      <div class="risk">风险最低。已落地、有颜色回归测试与 20 页手册，精修只需改 token。</div>
+      <div class="open"><a href="设计稿.html">打开藏蓝设计稿</a></div>
+    </div>
+
+    <div class="card">
+      <div class="top"><h3>青墨账册</h3><span class="tag off">可换</span></div>
+      <div class="chips"><div style="background:#0F7B72"></div><div style="background:#0E9384"></div><div style="background:#08262A"></div><div style="background:#EDF7F5"></div><div style="background:#F4F7F6"></div></div>
+      <div class="kv"><b>关键词</b> 冷静 · 专业 · 去装饰<br><b>配色</b> <code>#0F7B72</code> 主 / <code>#08262A</code> 墨底 / <code>#0E9384</code> 亮青<br><b>字体</b> 等宽无衬线；金额等宽<br><b>意象</b> 检验单、工程图纸</div>
+      <div class="risk">医疗青绿与"禾连"类型标签容易撞色。项目里曾因藏蓝主色把该标签改成石板青 #2A7C8C（"B藏蓝与D暖砂说明.md"，第 2 节），换青墨需重新分配五类标签色。</div>
+      <div class="open"><a class="plain" href="设计稿-青墨.html">打开青墨设计稿</a></div>
+    </div>
+
+    <div class="card">
+      <div class="top"><h3>暖砂账册</h3><span class="tag off">可换</span></div>
+      <div class="chips"><div style="background:#96573D"></div><div style="background:#7A4632"></div><div style="background:#C99A8E"></div><div style="background:#E8C4B2"></div><div style="background:#FBF6F2"></div></div>
+      <div class="kv"><b>关键词</b> 温润 · 耐看 · 纸感<br><b>配色</b> <code>#96573D</code> 主 / <code>#FBF6F2</code> 暖米 / <code>#C99A8E</code> 点缀<br><b>字体</b> 标题宋体族；表格金额仍等宽<br><b>意象</b> 信笺、手写账本</div>
+      <div class="risk">衬线标题在 Qt 下的字体可用性与渲染效果未实测；且这套方案明确要求不降对比度、不加装饰色块、不改表格密度（"B藏蓝与D暖砂说明.md"，第 3 节）。</div>
+      <div class="open"><a class="plain" href="设计稿-暖砂.html">打开暖砂设计稿</a></div>
+    </div>
+  </div>
+
+  <h2>换一次风格，实际要动什么</h2>
+  <table>
+    <thead><tr><th style="width:18%">层次</th><th style="width:46%">要改的地方（已核对代码）</th><th style="width:36%">完成标准</th></tr></thead>
+    <tbody>
+      <tr><td>只换色</td><td><code>app.py</code> 的 STYLE 色值；<code>main_window.py</code> 里 6 处硬编码色（471 / 530 / 1661 / 1968 / 2529 / 2142–2147 行附近的内联样式）；<code>tests/test_theme_navy.py</code> 的旧色清零断言改成新方案的禁用色</td><td>全量 310 项测试通过、ruff 全绿；真实 Qt 取色与新色板逐项一致</td></tr>
+      <tr><td>换色 + 质感</td><td>上面全部，加字体族（暖砂标题宋体）、圆角 14→16、表头去底色 + 1.5px 下边线、卡片内边距与留白</td><td>1366×693 / 1600×900 / 1920×1040 三档截图无裁切、无换行；正文对比度 ≥ 4.5:1</td></tr>
+      <tr><td>换结构</td><td>KPI 数字卡、彩色台账类型标签、统计页布局。这些与配色无关，可单独做</td><td>需重拍手册截图并同步 20 页手册</td></tr>
+    </tbody>
+  </table>
+
+  <h2>必须同步重做的交付物</h2>
+  <table>
+    <thead><tr><th style="width:34%">交付物</th><th style="width:66%">现状与重做方式</th></tr></thead>
+    <tbody>
+      <tr><td>手册截图 7 张</td><td>已有 <code>artifacts/手册/capture_manual_shots.py</code>，改完风格直接重跑即可出 2 倍图</td></tr>
+      <tr><td>使用手册 PPT 20 页</td><td>配色写死在 <code>DESIGN.md</code> 与 20 个页面源文件里，换色需要逐页替换色值后重新生成</td></tr>
+      <tr><td>颜色回归测试</td><td><code>tests/test_theme_navy.py</code> 现在断言 15 个旧紫罗兰色清零；换风格后禁用色清单要换成新方案的旧色</td></tr>
+      <tr><td>打包与版本</td><td>PyInstaller 重打包、<code>sign_exe.ps1</code> 重签名、发布 rar、使用说明、Git tag</td></tr>
+    </tbody>
+  </table>
+
+  <div class="foot">
+    所有三套设计稿都是静态视觉对照，产品界面的唯一真源仍是 <b>theme.tokens.json → 生成的 QSS → PySide6 渲染</b>；换风格的正确做法是先改 token 再重出稿，而不是反过来。<br>
+    状态色（待查 / 一致 / 拒收）属于业务语义，不随品牌色改变；金额等宽右对齐、控件尺寸、行高属于结构优化，也不随风格改变。<br>
+    字体使用 Windows 系统字体，不打包、不内嵌；若引入第三方字体需先确认商用授权。宋体族在 Qt 下的实际渲染以本机实测为准。
+  </div>
+</div>
+</body>
+</html>

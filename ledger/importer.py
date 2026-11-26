@@ -1,0 +1,756 @@
+# -*- coding: utf-8 -*-
+"""把 Excel 台账工作簿导入台账数据库。
+
+金额类数据的处理原则（本文件的硬约束）
+------------------------------------
+1. 金额类字段与记录**不得跳过**。解析不出金额的行不是丢弃，而是标记
+   REVIEW 后仍然入账（check_status='pending'），金额在批次里单列。
+2. 只有"不是业务行"的才拒绝入库：合计行、完全重复行、无可用日期。
+   拒绝的金额也逐笔记账，保证 原始合计 = 采纳 + 待查 + 剔除 + 差额 闭合。
+3. 所有派生金额自动计算，不从单元格里"抄"：返款合计 = 每份返款 × 数量，
+   记录合计 = Σ 返款合计。抄写与计算不一致时报告差异，不静默取其一。
+4. 每一行都留原始行号与原始单元格值，出了问题能回到 Excel 的那一行。
+
+兼容的真实脏数据形态
+------------------
+- 各工作表列布局不一致（单位刷卡 58 列，其余 60 列）
+- 项目名称与软件内置名称不一致（"普" vs "普检"、"2楼多普勒" vs "多普勒"…）
+- 日期列混着编号/套餐名（"8.1B53173-1"）、日期留空（合并单元格/省略）
+- Excel 把 "8.10" 当数字存成 8.1，造成日期回跳
+- 日期写成 "2026.9.4" 带年份前缀
+- 数字存成文本（"94.5"）、分位以下零头（12.672 元）
+- 只有"金额"没有项目明细的流水行（挂到「未分类」，金额不丢）
+
+写入方式：先整体解析，再单事务批量写库，失败时整个事务回滚。
+"""
+import re
+from collections import Counter
+from dataclasses import dataclass, field
+from datetime import date, datetime
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+
+import openpyxl
+
+from . import money_guard as mg
+from .database import normalize_channel
+
+# 真实表头标签 -> 软件项目代码（"custom:名字" 表示自动新建自定义项目）
+LABEL_ALIAS = {
+    "普": "general",
+    "普检": "general",
+    "眼底检查": "eye",
+    "14C原价": "c14",
+    "13C原价": "c13",
+    "13碳（消1）": "c13",
+    "化验原价": "lab",
+    "化验": "lab",
+    "彩超原价": "ultrasound",
+    "彩超": "ultrasound",
+    "心电图原价": "ecg",
+    "心电图": "ecg",
+    "CT 4楼": "ct4",
+    "核磁原价": "mri",
+    "核磁": "mri",
+    "胸片原价": "chest",
+    "胸片": "chest",
+    "乳腺钼靶": "mammography",
+    "数字钼靶": "mammography",
+    "TCT": "tct",
+    "HPV": "hpv",
+    "血库原价": "blood",
+    "血库": "blood",
+    "病理原价": "pathology",
+    "病理": "pathology",
+    "电测听": "hearing",
+    "2楼多普勒": "doppler",
+    "多普勒": "doppler",
+    "动脉": "artery",
+    "骨密度": "bone",
+    "糖尿病": "diabetes",
+    "无痛胃镜": "gastroscopy",
+    "无痛肠镜": "colonoscopy",
+    "无痛肠镜（不带药）": "colonoscopy",
+    "动态心电图": "holter",
+    "DR": "dr",
+    "CT1楼": "ct1",
+    # 以下为软件固定 26 项之外、真实台账里出现的项目，导入时自动新建自定义项目
+    "宫涂原价": "custom:宫涂",
+    "宫涂": "custom:宫涂",
+    "普通胃镜": "custom:普通胃镜",
+    "普通肠镜": "custom:普通肠镜",
+    "脑电图": "custom:脑电图",
+    "256层CT": "custom:256CT",
+    "256CT": "custom:256CT",
+    "肺功能": "custom:肺功能",
+    "心肺运动": "custom:心肺运动",
+    "肛门镜": "custom:肛门镜",
+}
+
+# 日期列里可识别的 "月.日" 前缀，如 "8.1B53173-1"、"8.13 B5370-3"、"8.17暑期特惠*成人女"
+DATE_PREFIX = re.compile(r"^\s*(\d{1,2})\s*[.．/月\-]\s*(\d{1,2})")
+# 带年份前缀的 "2026.9.4" / "2026-9-4" / "2026年9月4日"
+DATE_FULL = re.compile(r"^\s*(\d{4})\s*[.．/年\-]\s*(\d{1,2})\s*[.．/月\-]\s*(\d{1,2})")
+MONTH_DAY = re.compile(r"^\s*(\d{1,2})[.．/](\d{1,2})\s*$")
+
+UNCLASSIFIED_NAME = "未分类"
+
+
+@dataclass
+class ImportReport:
+    sheet: str
+    batch_id: int = 0
+    rows_total: int = 0
+    rows_imported: int = 0          # 实际入库行（采纳 + 待查）
+    rows_accepted: int = 0
+    rows_pending: int = 0
+    rows_rejected: int = 0
+    rows_skipped_no_item: int = 0   # 整行没有任何金额（纯空行）
+    rows_skipped_no_name: int = 0
+    rows_skipped_no_date: int = 0
+    rows_total_line: int = 0        # 合计行
+    rows_duplicate: int = 0         # 完全重复行
+    date_filled_down: int = 0
+    date_backjump_fixed: int = 0
+    date_ambiguous: int = 0
+    string_numbers_coerced: int = 0
+    subcent_rounded: int = 0
+    subcent_drift_cents: Decimal = Decimal(0)
+    percent_cells: int = 0
+    merged_name_filled: int = 0
+    rows_skipped_duplicate: int = 0
+    excel_final_sum_cents: int = 0   # 入账金额（采纳 + 待查）
+    accepted_cents: int = 0
+    pending_cents: int = 0
+    rejected_cents: int = 0
+    control_cents: int = 0
+    diff_cents: int = 0
+    source_detail_cents: int = 0     # 源表合法明细行金额之和（不含合计行）
+    total_line_cents: int = 0        # 源表合计行金额之和
+    closure_diff_cents: int = 0      # 恒等式残差，正常应为 0
+    price_missing_cells: int = 0     # 只记了返款没记收费单价的格子数（不逐条建单）
+    status: str = "OPEN"
+    date_min: str = ""
+    date_max: str = ""
+    issues: list = field(default_factory=list)
+    warnings: list = field(default_factory=list)
+
+    def add_issue(self, issue, row_no=0, raw=None, ticket=""):
+        issue.row_no = row_no or issue.row_no
+        if issue.severity == mg.INFO:
+            # INFO 只计数，不建问题单：整表普遍不记原价，逐行建单会淹没真正的问题
+            if issue.code == "PRICE_MISSING":
+                self.price_missing_cells += 1
+            return
+        self.issues.append({
+            "sheet": self.sheet, "row_no": issue.row_no, "severity": issue.severity,
+            "code": issue.code, "title": issue.title, "message": issue.message,
+            "amount_cents": issue.amount_cents, "raw": raw or issue.raw or {},
+        })
+        self.warnings.append(f"第 {issue.row_no} 行 [{issue.title}] {issue.message}{ticket}")
+
+    def issue_count(self, severity=None):
+        if severity is None:
+            return len(self.issues)
+        return sum(1 for it in self.issues if it["severity"] == severity)
+
+    def summary(self):
+        return (
+            f"[{self.sheet}] 总行 {self.rows_total} → 采纳 {self.rows_accepted}"
+            f" / 待查 {self.rows_pending} / 剔除 {self.rows_rejected}；"
+            f"金额 采纳 {self.accepted_cents / 100:,.2f}"
+            f" / 待查 {self.pending_cents / 100:,.2f}"
+            f" / 剔除 {self.rejected_cents / 100:,.2f}"
+            f"（合计 {self.excel_final_sum_cents / 100:,.2f}）"
+        )
+
+
+def to_decimal(value):
+    """单元格值 -> Decimal；数字存成文本、货币符号等一并兼容。"""
+    if value is None:
+        return None
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        return Decimal(str(value))
+    if isinstance(value, str):
+        text = value.strip().replace("，", "").replace("￥", "").replace("¥", "").replace("元", "")
+        if not text:
+            return None
+        try:
+            return Decimal(text)
+        except InvalidOperation:
+            return None
+    return None
+
+
+def to_cents(value):
+    """元 -> 分（ROUND_HALF_UP），返回 (cents 或 None, 是否分位以下舍入, 舍入漂移分)。"""
+    d = to_decimal(value)
+    if d is None:
+        return None, False, Decimal(0)
+    exact = d * 100
+    cents = int(exact.quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+    drift = Decimal(cents) - exact
+    return cents, exact != cents, drift
+
+
+def parse_date_cell(value, year):
+    """解析日期单元格 -> date 或 None（None 表示沿用上一行的日期）。
+
+    兼容四种形态：真正的日期单元格、"月.日" 前缀文本、
+    "2026.9.4" 带年份文本、数字 8.1（Excel 把 "8.10" 当数字存）。
+    """
+    if value is None:
+        return None
+    if isinstance(value, datetime):
+        return value.date()
+    if isinstance(value, date):
+        return value
+    if isinstance(value, (int, float)):
+        # Excel 把 "8.10" 当数字 8.1 存；先按字面解析，回跳纠偏在行间进行
+        text = format(Decimal(str(value)), "f")
+        m = MONTH_DAY.match(text)
+        if m:
+            month, day = int(m.group(1)), int(m.group(2))
+            if 1 <= month <= 12 and 1 <= day <= 31:
+                return date(year, month, day)
+        return None
+    text = str(value)
+    m = DATE_FULL.match(text)
+    if m:
+        y, month, day = int(m.group(1)), int(m.group(2)), int(m.group(3))
+        try:
+            return date(y, month, day)
+        except ValueError:
+            return None
+    m = DATE_PREFIX.match(text)
+    if m:
+        month, day = int(m.group(1)), int(m.group(2))
+        if 1 <= month <= 12 and 1 <= day <= 31:
+            return date(year, month, day)
+    return None
+
+
+def _maybe_backjump(previous, current):
+    """previous 之后出现 current，且 current < previous：若 current*10 是合理日期，
+    说明 Excel 把 8.10 存成了 8.1，纠偏为 8.10。"""
+    if previous is None or current is None:
+        return current, False
+    if (current.year, current.month) == (previous.year, previous.month):
+        if current.day < previous.day:
+            fixed_day = current.day * 10
+            if fixed_day <= 31 and fixed_day > previous.day:
+                return current.replace(day=fixed_day), True
+    return current, False
+
+
+def _clean_label(label):
+    if label is None:
+        return None
+    return str(label).strip()
+
+
+def _ensure_item(db, known_by_name, name, report):
+    """取项目代码，没有就建一个（用于「未分类」这类系统项目）。"""
+    code = known_by_name.get(name)
+    if code:
+        return code
+    try:
+        code = db.add_item(name, 0, 0, 1)
+        report.warnings.append(f"自动新建自定义项目：{name}")
+    except ValueError as exc:
+        report.warnings.append(f"无法新建项目 {name}：{exc}")
+        return None
+    known_by_name[name] = code
+    return code
+
+
+def _resolve_item_code(label, known_by_name, db, report):
+    """标签 -> 项目代码；未知项目按名称自动新建自定义项目。"""
+    label = _clean_label(label)
+    if not label:
+        return None
+    code = LABEL_ALIAS.get(label)
+    if code is None:
+        code = known_by_name.get(label)
+    if code is None:
+        name = label[:-2] if label.endswith("原价") else label
+        name = name.strip()
+        code = known_by_name.get(name)
+        if code is None:
+            try:
+                code = db.add_item(name, 0, 0, 1)
+                report.warnings.append(f"自动新建自定义项目：{name}")
+            except ValueError as exc:
+                report.warnings.append(f"无法新建项目 {name}：{exc}")
+                code = None
+        known_by_name[label] = code
+        known_by_name[name] = code
+        return code
+    if code.startswith("custom:"):
+        name = code.split(":", 1)[1]
+        existing = known_by_name.get(name)
+        if existing:
+            return existing
+        try:
+            real_code = db.add_item(name, 0, 0, 1)
+            report.warnings.append(f"自动新建自定义项目：{name}")
+        except ValueError as exc:
+            report.warnings.append(f"无法新建项目 {name}：{exc}")
+            return None
+        known_by_name[name] = real_code
+        return real_code
+    return code
+
+
+def _sheet_layout(ws):
+    """识别工作表布局：返回 (姓名列, 金额列, 首个项目列, 是否有单位列)。"""
+    headers = [_clean_label(ws.cell(1, c).value) for c in range(1, 5)]
+    if len(headers) >= 3 and headers[1] == "单位":
+        return 3, 4, 5, True
+    return 2, 3, 4, False
+
+
+def _row_snapshot(ws, r, max_col, headers):
+    """该行非空单元格的原始值，用于问题台账回溯到 Excel 的具体位置。"""
+    raw = {}
+    for c in range(1, max_col + 1):
+        value = ws.cell(r, c).value
+        if value is None or (isinstance(value, str) and not value.strip()):
+            continue
+        label = headers[c - 1] or "列"
+        key = f"{c}:{label}"
+        raw[key] = value.isoformat() if isinstance(value, (datetime, date)) else value
+    return raw
+
+
+def import_sheet(db, ws, year, operator="导入", dedupe=False, source_file=""):
+    """导入单个工作表，返回 ImportReport。"""
+    # 表名先归一化（去首尾空白、含全角空格与 Tab）：判重和写入都用它，
+    # 否则一张叫「下午前台 」的工作表会写进带空格的类型名，跟库里的干净名字对不上。
+    channel = normalize_channel(ws.title)
+    report = ImportReport(sheet=ws.title)
+    max_col = ws.max_column
+    max_row = ws.max_row
+    headers = [_clean_label(ws.cell(1, c).value) for c in range(1, max_col + 1)]
+    name_col, amount_col, first_item_col, has_unit = _sheet_layout(ws)
+    known_by_name = {item["name"]: item["code"] for item in db.get_items()}
+    report.batch_id = db.create_import_batch(source_file or ws.title, ws.title, year, operator)
+
+    # 预解析每列的项目代码（忽略 折后/折扣 附属列与无标签列）
+    column_items = {}
+    c = first_item_col
+    while c <= max_col:
+        label = headers[c - 1]
+        if not label:
+            c += 1
+            continue
+        if label in ("折后", "折扣"):
+            c += 1
+            continue
+        next_label = headers[c] if c < max_col else None
+        if next_label in ("折后", "折扣"):
+            code = _resolve_item_code(label, known_by_name, db, report)
+            column_items[c] = (code, c + 1, next_label)
+            c += 2
+            continue
+        if label in ("普", "普检"):
+            column_items[c] = ("general", None, None)
+            c += 1
+            continue
+        # 单独一列且不是附属列：当作只有数量的项目
+        code = _resolve_item_code(label, known_by_name, db, report)
+        column_items[c] = (code, None, None)
+        c += 1
+
+    # 原价列整列基本不填的表，不该逐格报"有金额无单价"
+    sparse_price_cols = set()
+    for col, (code, final_col, _label) in column_items.items():
+        if code is None or final_col is None:
+            continue
+        filled = sum(1 for rr in range(2, max_row + 1)
+                     if ws.cell(rr, col).value not in (None, ""))
+        if filled <= max(1, int((max_row - 1) * 0.05)):
+            sparse_price_cols.add(col)
+
+    unclassified = _ensure_item(db, known_by_name, UNCLASSIFIED_NAME, report)
+
+    parsed_rows = []
+    rejected = []
+    current_date = None
+    current_name = None
+    running_sum = 0          # 已入账行「折后合计」累计
+    running_amount_sum = 0   # 已入账行「金额列」累计（合计行更常在这列做汇总）
+    seen_rows = {}           # 行指纹 -> 首次出现的 Excel 行号，用于抓重复粘贴
+
+    for r in range(2, max_row + 1):
+        row_values = [ws.cell(r, c).value for c in range(1, max_col + 1)]
+        if all(v is None or (isinstance(v, str) and not v.strip()) for v in row_values):
+            continue
+        report.rows_total += 1
+        row_issues = []
+
+        # ---- 日期：解析或沿用上一行；回跳纠偏 ----
+        raw_date = ws.cell(r, 1).value
+        parsed = parse_date_cell(raw_date, year)
+        if raw_date is None or parsed is None:
+            if current_date is None:
+                report.rows_skipped_no_date += 1
+                report.rows_rejected += 1
+                report.add_issue(mg.Issue("NO_DATE", r, f"日期 {raw_date!r} 无法识别且无上一行可沿用"),
+                                 r, _row_snapshot(ws, r, max_col, headers))
+                rejected.append({"row_no": r, "amount_cents": 0, "kind": "NO_DATE"})
+                continue
+            report.date_filled_down += 1
+            record_date = current_date
+        else:
+            record_date, fixed = _maybe_backjump(current_date, parsed)
+            if fixed:
+                report.date_backjump_fixed += 1
+                report.warnings.append(
+                    f"第 {r} 行日期 {raw_date!r} 疑似 Excel 把 8.10 存成 8.1，"
+                    f"已按 {record_date.isoformat()} 纠正。")
+            elif isinstance(raw_date, (int, float)) and record_date.day <= 3:
+                # 8.1/8.2/8.3 既可能是当天，也可能是被 Excel 吞掉末位 0 的 8.10/8.20/8.30
+                report.date_ambiguous += 1
+        current_date = record_date
+
+        # ---- 姓名：合并单元格/留空时沿用上一行 ----
+        raw_name = ws.cell(r, name_col).value
+        if raw_name is None or not str(raw_name).strip():
+            if current_name is None:
+                report.rows_skipped_no_name += 1
+                report.rows_rejected += 1
+                report.add_issue(mg.Issue("NO_NAME", r, "姓名为空且无上一行可沿用"),
+                                 r, _row_snapshot(ws, r, max_col, headers))
+                rejected.append({"row_no": r, "amount_cents": 0, "kind": "NO_DATE"})
+                continue
+            report.merged_name_filled += 1
+            person_name = current_name
+        else:
+            person_name = str(raw_name).strip()
+        current_name = person_name
+
+        unit = ""
+        if has_unit:
+            unit_value = ws.cell(r, 2).value
+            unit = str(unit_value).strip() if unit_value is not None else ""
+
+        # ---- 项目明细：金额格逐格校验，一格都不丢 ----
+        items = []
+        row_gross = 0
+        for col, (code, final_col, final_label) in column_items.items():
+            if code is None:
+                continue
+            value = ws.cell(r, col).value
+            final_value = ws.cell(r, final_col).value if final_col else None
+            blank_value = value is None or (isinstance(value, str) and not value.strip())
+            blank_final = final_value is None or (isinstance(final_value, str) and not final_value.strip())
+            if blank_value and blank_final:
+                continue  # 该项目本次没做，属于"非金额项为空"，不产生金额
+            label_text = headers[col - 1] if col - 1 < len(headers) else ""
+            if isinstance(value, str):
+                report.string_numbers_coerced += 1
+            if isinstance(final_value, str):
+                report.string_numbers_coerced += 1
+            if final_col is None:
+                # 纯数量列（普检）：数量进入金额链路，但表里没有给金额
+                qty_decimal = to_decimal(value)
+                if qty_decimal is None:
+                    row_issues.append(mg.Issue(
+                        "NON_NUMERIC", r, f"{label_text}：数量 {value!r} 不是数字", 0,
+                        {"raw": str(value)}))
+                    continue
+                quantity = int(qty_decimal)
+                if quantity < 0:
+                    row_issues.append(mg.Issue(
+                        "NEG_AMOUNT", r, f"{label_text}：数量为负 {quantity}", 0, {}))
+                if quantity == 0:
+                    continue
+                items.append({"code": code, "quantity": quantity, "unit_price_cents": 0,
+                              "refund_cents": 0, "final_amount_cents": 0})
+                row_issues.append(mg.Issue(
+                    "PRICE_MISSING", r, f"{label_text}：只有数量 {quantity}，未记收费单价", 0, {}))
+                continue
+
+            price_cents, price_rounded, price_drift = to_cents(value)
+            final_cents, final_rounded, final_drift = to_cents(final_value)
+            for rounded, drift in ((price_rounded, price_drift), (final_rounded, final_drift)):
+                if rounded:
+                    report.subcent_rounded += 1
+                    report.subcent_drift_cents += drift
+
+            # 血库/病理的"折扣"列既有金额也有可能是真折扣（<=1 视为比例）
+            if final_label == "折扣" and final_value is not None and (price_cents or 0) > 0:
+                final_decimal = to_decimal(final_value)
+                if final_decimal is not None and 0 < final_decimal <= 1:
+                    final_cents = int(
+                        (Decimal(price_cents) * final_decimal).quantize(
+                            Decimal("1"), rounding=ROUND_HALF_UP))
+                    report.percent_cells += 1
+
+            # 金额校验：不可解析、负数、返款>收费、缺金额，全部逐条记账
+            cell_issues = mg.check_amount(price_cents, final_cents, value, final_value,
+                                          row_no=r, label=label_text)
+            if col in sparse_price_cols:
+                cell_issues = [i for i in cell_issues if i.code != "PRICE_MISSING"]
+            for issue in cell_issues:
+                row_issues.append(issue)
+            if final_cents is None:
+                # 金额位确实没有可信数字：保留项目行、记 0，整行标待查，绝不静默丢弃
+                items.append({"code": code, "quantity": 1,
+                              "unit_price_cents": max(price_cents or 0, 0),
+                              "refund_cents": 0, "final_amount_cents": 0})
+                continue
+            if price_cents is None:
+                price_cents = 0
+            row_gross += final_cents
+            # v1.12：折后列是人工填的诊断费/返款，直接作为这条明细的金额；
+            # 每份返款不再有意义（refund_cents 写 0）。
+            items.append({"code": code, "quantity": 1,
+                          "unit_price_cents": price_cents, "refund_cents": 0,
+                          "final_amount_cents": final_cents})
+
+        # ---- 只有金额没有项目：金额挂「未分类」，不许丢 ----
+        if not items:
+            stray_cents, stray_rounded, stray_drift = to_cents(ws.cell(r, amount_col).value)
+            if stray_rounded:
+                report.subcent_rounded += 1
+                report.subcent_drift_cents += stray_drift
+            if stray_cents:
+                row_gross += stray_cents
+                items.append({"code": unclassified, "quantity": 1,
+                              "unit_price_cents": stray_cents, "refund_cents": 0,
+                              "final_amount_cents": stray_cents})
+                row_issues.append(mg.Issue(
+                    "ITEM_MISSING", r,
+                    f"有金额 {stray_cents / 100:,.2f} 但认不出项目，已挂「未分类」",
+                    stray_cents, {}))
+                # 纯金额行的负数也要单独记一笔：金额照入账，但"是冲销还是笔误"
+                # 必须由人判断，不能只挂一个"未分类"就算处理过。
+                if stray_cents < 0:
+                    row_issues.append(mg.Issue(
+                        "NEG_AMOUNT", r,
+                        f"金额为负 {stray_cents / 100:,.2f}，已挂「未分类」待查",
+                        stray_cents, {}))
+            elif stray_cents == 0:
+                report.rows_skipped_no_item += 1
+                report.rows_rejected += 1
+                report.add_issue(mg.Issue("EMPTY_ROW", r, "整行没有任何金额，不是记账业务"),
+                                 r, _row_snapshot(ws, r, max_col, headers))
+                rejected.append({"row_no": r, "amount_cents": 0, "kind": "NO_DATE"})
+                continue
+
+        # ---- 合计行：不是业务行，剔除但逐笔记账 ----
+        text_cells = [ws.cell(r, 1).value, ws.cell(r, name_col).value]
+        if has_unit:
+            text_cells.append(ws.cell(r, 2).value)
+        name_blank = raw_name is None or not str(raw_name).strip()
+        date_blank = raw_date is None or not str(raw_date).strip()
+        amount_cell_cents, _, _ = to_cents(ws.cell(r, amount_col).value)
+        is_total, why = mg.is_total_row(
+            text_cells, row_gross, running_sum,
+            name_blank=name_blank, date_blank=date_blank,
+            candidates=[(row_gross, running_sum),
+                        (amount_cell_cents or 0, running_amount_sum)])
+        if is_total:
+            report.rows_total_line += 1
+            report.rows_rejected += 1
+            report.rejected_cents += row_gross
+            report.add_issue(mg.Issue(
+                "TOTAL_ROW", r,
+                f"合计行（{why}），金额 {row_gross / 100:,.2f} 不计入明细",
+                row_gross, _row_snapshot(ws, r, max_col, headers)))
+            report.total_line_cents += row_gross
+            rejected.append({"row_no": r, "amount_cents": row_gross, "kind": "TOTAL_ROW"})
+            continue
+
+        # ---- 完全重复行：同一个文件里被复制粘贴了两遍 ----
+        fingerprint = (record_date.isoformat(), person_name,
+                       tuple(sorted((it["code"], it["quantity"], it["unit_price_cents"],
+                                     it["refund_cents"]) for it in items)))
+        if fingerprint in seen_rows:
+            report.rows_duplicate += 1
+            # 不删：同名同日同金额也可能是两张真实单子，金额照记，挂待查由人确认
+            row_issues.append(mg.Issue(
+                "DUP_ROW", r,
+                f"与第 {seen_rows[fingerprint]} 行完全相同（{person_name} {row_gross / 100:,.2f}），"
+                f"可能是重复粘贴，也可能是同套餐多笔",
+                row_gross, {}))
+        else:
+            seen_rows[fingerprint] = r
+
+        running_sum += row_gross
+        running_amount_sum += (amount_cell_cents or 0)
+        status = "pending" if any(i.severity == mg.REVIEW for i in row_issues) else "ok"
+        for issue in row_issues:
+            report.add_issue(issue, r, _row_snapshot(ws, r, max_col, headers)
+                             if issue.severity != mg.INFO else None)
+        parsed_rows.append({
+            "row_no": r,
+            "record_date": record_date.isoformat(),
+            "unit": unit,
+            "name": person_name,
+            "items": items,
+            "check_status": status,
+            "row_gross": row_gross,
+            # 源表「金额」列：手工台账里收费总额与分项价格常常对不上，
+            # 原样存下来，导出时照抄回「金额」列，保证导入导出往返一致。
+            "amount_cents": amount_cell_cents,
+        })
+
+    # ---- 判重（可选）：该渠道在这个日期区间已有数据，则整表跳过 ----
+    if parsed_rows:
+        report.date_min = min(row["record_date"] for row in parsed_rows)
+        report.date_max = max(row["record_date"] for row in parsed_rows)
+    # 逐行判重：跨月连续表（一张表从 9 月记到 10 月）不能按区间整表跳过，
+    # 否则新月份的数据会跟着被跳过。按「日期 + 姓名 + 金额」多重集比对，
+    # 库内已有几条就抵几条，多出来的才是本月新增。
+    if dedupe and parsed_rows:
+        lo, hi = report.date_min, report.date_max
+        with db.session() as conn:
+            existing = Counter(
+                (row["record_date"], row["name"], row["total_cents"])
+                for row in conn.execute(
+                    "SELECT record_date, name, total_cents FROM records "
+                    # 与查询/统计同口径：类型名归一化后再判重，
+                    # 否则库里带空格的旧账会被当成"没有"，重新导入就重复建账
+                    "WHERE TRIM(COALESCE(channel,''))=? AND record_date BETWEEN ? AND ?",
+                    (channel, lo, hi)))
+        kept = []
+        for row in parsed_rows:
+            total = sum(int(it.get("final_amount_cents") or 0) for it in row["items"])
+            key = (row["record_date"], row["name"], total)
+            if existing.get(key, 0) > 0:
+                existing[key] -= 1
+                report.rows_skipped_duplicate += 1
+                continue
+            kept.append(row)
+        if report.rows_skipped_duplicate:
+            report.warnings.append(
+                f"{lo} ~ {hi}：库内已有 {report.rows_skipped_duplicate} 条同日期同姓名同金额的记录，"
+                f"已跳过，其余 {len(kept)} 行为新增。")
+        parsed_rows = kept
+        if not parsed_rows:
+            report.status = "SKIPPED"
+            report.warnings.append("本次所有行都已存在于库内，无需重复导入。")
+            db.add_import_issues(report.batch_id, report.issues)
+            db.finish_import_batch(report.batch_id, rows_total=report.rows_total,
+                                   rows_rejected=report.rows_rejected,
+                                   rejected_cents=report.rejected_cents,
+                                   status="SKIPPED")
+            return report
+
+    # ---- 单事务批量写库（采纳 + 待查都入库，待查带标记） ----
+    code_to_name = {}
+    for item in db.get_items():
+        code_to_name[item["code"]] = item["name"]
+    for name, code in known_by_name.items():
+        if code and code not in code_to_name:
+            code_to_name[code] = name
+    now = datetime.now().isoformat(timespec="seconds")
+    row_to_record = {}
+    try:
+        with db.session() as conn:
+            for row in parsed_rows:
+                cur = conn.execute(
+                    "INSERT INTO records(record_date, channel, unit, name, total_cents, "
+                    "charge_cents, "
+                    "created_at, updated_at, created_by, updated_by, import_batch_id, check_status) "
+                    "VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?)",
+                    (row["record_date"], channel, row["unit"], row["name"],
+                     row.get("amount_cents"), now, now,
+                     operator, operator, report.batch_id, row["check_status"]),
+                )
+                record_id = cur.lastrowid
+                row_to_record[row["row_no"]] = record_id
+                total = 0
+                # Excel 的「金额」列是这一行的实收总额，它已经包含了下面这些明细
+                # （模板里本来就不要求分项合计等于金额）。所以这些行要标成"套餐内"，
+                # 否则以后在这条账上补录一个项目时，实收会一直停在导进来的金额上，
+                # 新项目的钱加不上去——导出跟软件对不上，财务就错账。
+                in_amount = 1 if row.get("amount_cents") is not None else 0
+                for line in row["items"]:
+                    final = int(line.get("final_amount_cents") or 0)
+                    total += final
+                    conn.execute(
+                        "INSERT INTO record_items(record_id, item_code, item_name, quantity, "
+                        "unit_price_cents, refund_cents, final_amount_cents, created_by, "
+                        "from_package) "
+                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                        (record_id, line["code"], code_to_name.get(line["code"], line["code"]),
+                         line["quantity"], line["unit_price_cents"], line["refund_cents"], final,
+                         operator, in_amount),
+                    )
+                conn.execute("UPDATE records SET total_cents=? WHERE id=?", (total, record_id))
+                report.rows_imported += 1
+                report.excel_final_sum_cents += total
+                if row["check_status"] == "pending":
+                    report.rows_pending += 1
+                    report.pending_cents += total
+                else:
+                    report.rows_accepted += 1
+                    report.accepted_cents += total
+    except Exception as exc:  # 事务失败整体回滚
+        report.warnings.append(f"批量写入失败，本表全部回滚：{exc}")
+        report.rows_imported = 0
+        report.excel_final_sum_cents = 0
+        report.rows_accepted = report.rows_pending = 0
+        report.accepted_cents = report.pending_cents = 0
+        report.status = "FAILED"
+        db.add_import_issues(report.batch_id, report.issues)
+        db.finish_import_batch(report.batch_id, rows_total=report.rows_total, status="FAILED")
+        return report
+
+    # 把"行号 → 记录 id"补到问题单上：关掉这条问题就代表这笔钱已经核过了
+    for issue in report.issues:
+        if not issue.get("record_id"):
+            issue["record_id"] = row_to_record.get(issue["row_no"])
+    db.add_import_issues(report.batch_id, report.issues)
+
+    # ---- 内部恒等式自校验：源表明细 = 采纳 + 待查 + 剔除 ----
+    rejected_business = sum(r["amount_cents"] for r in rejected if r["kind"] != "TOTAL_ROW")
+    report.source_detail_cents = rejected_business + report.excel_final_sum_cents
+    report.closure_diff_cents = (report.source_detail_cents
+                                 - (report.accepted_cents + report.pending_cents
+                                    + rejected_business))
+    # 没有外部控制总额时，先用源表合计行作为参照（内部来源，只能验完整性）
+    report.control_cents = report.total_line_cents or report.excel_final_sum_cents
+    report.diff_cents = report.control_cents - report.excel_final_sum_cents
+    report.status = "NEEDS_REVIEW" if report.issue_count(mg.REVIEW) else "PASS"
+    db.finish_import_batch(
+        report.batch_id,
+        rows_total=report.rows_total,
+        rows_accepted=report.rows_accepted,
+        rows_pending=report.rows_pending,
+        rows_rejected=report.rows_rejected,
+        accepted_cents=report.accepted_cents,
+        pending_cents=report.pending_cents,
+        rejected_cents=report.rejected_cents,
+        control_cents=report.control_cents,
+        diff_cents=report.diff_cents,
+        status=report.status,
+    )
+    return report
+
+
+def import_workbook(db, path, year=None, operator="导入", dedupe=False):
+    """导入整个工作簿，返回 (report 列表, 未知工作表名列表)。
+
+    工作表按名称匹配台账类型；名称对不上的工作表跳过并记录。
+    dedupe=True 时，某渠道在目标库对应日期区间已有数据则整表跳过（用于多月追加）。
+    """
+    if year is None:
+        year = date.today().year
+    wb = openpyxl.load_workbook(path, data_only=True, read_only=False)
+    # 匹配时也归一化：模板导出的表名偶尔带尾随空格，按原样比会整张表被判"未知"丢掉
+    channel_names = {normalize_channel(ch["name"]) for ch in db.get_channels()}
+    reports, skipped_sheets = [], []
+    for ws in wb.worksheets:
+        if normalize_channel(ws.title) not in channel_names:
+            skipped_sheets.append(ws.title)
+            continue
+        reports.append(import_sheet(db, ws, year, operator=operator, dedupe=dedupe,
+                                    source_file=str(path)))
+    wb.close()
+    return reports, skipped_sheets

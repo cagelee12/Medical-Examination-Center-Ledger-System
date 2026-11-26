@@ -1,0 +1,68 @@
+<Slide style={{ width: 1280, height: 720, background: '#F3F6FA', padding: 60, position: 'relative' }}>
+    <Box style={{ display: 'flex', flexDirection: 'column', width: 1160 }}>
+        <Text style={{ fontSize: 14, color: '#46586E' }}>05　数据与安全</Text>
+        <Box style={{ height: 8 }} />
+        <Text style={{ fontSize: 34, color: '#0F1B2B', fontWeight: 'bold' }}>遇到这七种情况怎么办</Text>
+        <Box style={{ height: 14 }} />
+        <Box style={{ width: '100%', height: 1, background: '#D8E2EE' }} />
+        <Box style={{ height: 6 }} />
+
+        {[
+            {
+                q: '点「立即保存」没反应',
+                a: '先看姓名和项目填了没有：两样不齐不会保存，只在底部提示。填齐后点保存会弹「保存成功」。',
+            },
+            {
+                q: '提示「金额校验未通过」',
+                a: '这一单的折后合计比实收还多，等于在赔钱。核对每行「折后金额」是否填多、或实收是否漏收；确认无误可点「立即保存」再选「确认」。',
+            },
+            {
+                q: '提示「程序已经在运行」',
+                a: '已经开着一个窗口了。去任务栏找那个窗口；找不到就打开任务管理器，结束「体检中心台账」再启动。',
+            },
+            {
+                q: '提示「未知发布者」',
+                a: '点「更多信息」→「仍要运行」。程序带院内签名，但证书是单位自己签的，Windows 会保守一次。',
+            },
+            {
+                q: '换电脑后账户和记录还在吗',
+                a: '账户会自动建好（25 个，初始密码 1234）；记录要按使用说明第四节，把旧电脑的 ledger.db 放到新电脑同一位置。',
+            },
+            {
+                q: '双击没反应，或提示「不是有效的程序」',
+                a: '这台电脑是 32 位系统，而程序是 64 位的，装不上。换一台 64 位电脑，或让维护人员装 32 位专用版。',
+            },
+            {
+                q: '软件突然关掉，或提示「程序遇到问题」',
+                a: '把 AppData\\Local\\体检中心台账\\logs 里最新的 app 开头文件发给维护人员。已保存的数据不会丢。',
+            },
+        ].map((item) => (
+            <Box key={item.q} style={{
+                display: 'flex', flexDirection: 'row', alignItems: 'flex-start',
+                borderTop: '1px solid #D8E2EE', paddingTop: 8, paddingBottom: 8,
+            }}>
+                <Text style={{ width: 340, fontSize: 17, color: '#16283F', fontWeight: 'bold', lineHeight: 1.4 }}>
+                    {item.q}
+                </Text>
+                <Text style={{ width: 800, fontSize: 16, color: '#46586E', lineHeight: 1.5 }}>
+                    {item.a}
+                </Text>
+            </Box>
+        ))}
+
+        <Box style={{ height: 8 }} />
+        <Text style={{ fontSize: 16, color: '#16283F', lineHeight: 1.55 }}>
+            以上都不奏效时，先别重装：
+            <Text style={{ fontSize: 17, color: '#46586E' }}>
+                账本在 AppData 里，重装程序不影响它；但删掉 AppData 那一层，账就真没了。
+            </Text>
+        </Text>
+    </Box>
+
+    <Box style={{ position: 'absolute', left: 60, bottom: 34 }}>
+        <Text style={{ fontSize: 14, color: '#7E94AE' }}>体检中心台账 · 使用手册</Text>
+    </Box>
+    <Box style={{ position: 'absolute', right: 60, bottom: 34 }}>
+        <Text style={{ fontSize: 14, color: '#7E94AE' }}>19</Text>
+    </Box>
+</Slide>
