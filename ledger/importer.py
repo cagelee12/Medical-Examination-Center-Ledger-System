@@ -110,6 +110,7 @@ class ImportReport:
     rows_total_line: int = 0        # 合计行
     rows_duplicate: int = 0         # 完全重复行
     date_filled_down: int = 0
+    rows_bad_date: int = 0          # 日期格有内容但解析不出、被迫沿用上一行的行数
     date_backjump_fixed: int = 0
     date_ambiguous: int = 0
     string_numbers_coerced: int = 0
@@ -416,6 +417,14 @@ def import_sheet(db, ws, year, operator="导入", dedupe=False, source_file=""):
                 continue
             report.date_filled_down += 1
             record_date = current_date
+            if raw_date is not None and not (
+                    isinstance(raw_date, str) and not raw_date.strip()):
+                # 日期格有内容却解析不出：沿用上一行可能归错日期/月份，必须留痕待确认
+                report.rows_bad_date += 1
+                row_issues.append(mg.Issue(
+                    "BAD_DATE", r,
+                    f"日期 {raw_date!r} 无法识别，已沿用上一行 {record_date.isoformat()}",
+                    0, {"raw_date": str(raw_date)}))
         else:
             record_date, fixed = _maybe_backjump(current_date, parsed)
             if fixed:

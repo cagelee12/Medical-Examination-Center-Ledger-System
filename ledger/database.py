@@ -1049,14 +1049,23 @@ class Database:
         `original` 传库里这一行的原值：导入的冲销账折后本来就是负的，原样保存时
         不该被"折后为负"再拦一次（否则改个姓名都存不上）。
         """
-        issues, blocked = validate_line(quantity, price, final, row_no=index,
-                                        label=item_name or code)
+        # 库里原值就是负数的（历史冲销账）原样保存要放过；新产生的负数照拦。
+        # 逐项按原值判断（以前只按“折后金额为负”文案过滤，漏了同属 NEG_AMOUNT
+        # 的“收费单价为负”，负单价冲销账打开后改任何字段都存不上）。
+        if original is not None:
+            unchanged_price = (price < 0
+                               and price == int(original.get("unit_price_cents") or 0))
+            unchanged_final = (final < 0
+                               and final == int(original.get("final_amount_cents") or 0))
+            price_for_check = 0 if unchanged_price else price
+            final_for_check = 0 if unchanged_final else final
+        else:
+            price_for_check, final_for_check = price, final
+        issues, blocked = validate_line(quantity, price_for_check, final_for_check,
+                                        row_no=index, label=item_name or code)
         if blocked:
             raise ValueError(issues[0].message)
         review = suspect_issues(issues)
-        if original is not None and final == int(original.get("final_amount_cents") or 0):
-            # 折后金额一字未改：它是库里本来就有的负数（冲销账），放过这一条
-            review = [i for i in review if "折后金额为负" not in i.message]
         if review:
             raise ValueError("金额异常，未保存：" + "；".join(i.message for i in review))
 
@@ -1453,7 +1462,17 @@ class Database:
                 "final_amount_cents, created_by, from_package, charge_cents "
                 "FROM record_items WHERE record_id=?", (record_id,))
         }
-        signatures = set()
+        # 查重口径：只拦本次保存新产生的同签名重复行，不拦库里本来就有的。
+        # 导入器直接 INSERT、不查重，老数据可能同一单里有两行完全同签名；
+        # 若拿提交的全量行直接比签名，这种账改任何字段都保存失败（被锁死）。
+        # 对每个签名，提交数不得超过 max(库内原行数, 1)，超出才算新增重复。
+        existing_counts = {}
+        for old in existing.values():
+            old_key = (old["item_code"], int(old["quantity"]),
+                       int(old["unit_price_cents"]), int(old["final_amount_cents"]),
+                       line_charge_key(old))
+            existing_counts[old_key] = existing_counts.get(old_key, 0) + 1
+        signatures = {}
         for index, line in enumerate(items, start=1):
             code = line["code"]
             item_row = conn.execute("SELECT name FROM items WHERE code=?", (code,)).fetchone()
@@ -1464,9 +1483,9 @@ class Database:
             refund = int(line.get("refund_cents") or 0)
             final = line_final_cents(line)
             signature = (code, quantity, price, final, line_charge_key(line))
-            if signature in signatures:
+            signatures[signature] = signatures.get(signature, 0) + 1
+            if signatures[signature] > max(existing_counts.get(signature, 0), 1):
                 raise ValueError(f"「{item_row['name']}」已按相同数量和价格添加过，请直接修改数量。")
-            signatures.add(signature)
             line_id = line.get("id")
             row = existing.get(line_id) if line_id else None
             # 两道校验都要在拿到 row 之后：冲销账（库里本来就是负数）原样保存要放过，

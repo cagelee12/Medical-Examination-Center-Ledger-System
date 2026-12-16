@@ -367,6 +367,35 @@ class ImportClosureAndRejectTests(unittest.TestCase):
         issue = [i for i in rep.issues if i["code"] == "NO_NAME"][0]
         self.assertEqual(issue["amount_cents"], 7000)
 
+    def test_unparseable_nonempty_date_kept_with_bad_date_issue(self):
+        """日期格有内容但解析不出（非首行）：沿用上一行的同时必须留痕、挂待查。"""
+        path = self._workbook([
+            ["8.1", "张三", 100, None, 32.1, 25.68],
+            ["A001-2", "李四", 100, None, 32.1, 25.68],
+        ])
+        reports, _ = import_workbook(self.db, path, year=2026)
+        rep = reports[0]
+        self.assertEqual(rep.rows_bad_date, 1)
+        self.assertEqual(rep.date_filled_down, 1)
+        bad = [i for i in rep.issues if i["code"] == "BAD_DATE"]
+        self.assertEqual(len(bad), 1)
+        self.assertEqual(bad[0]["row_no"], 3)
+        rows = {r["name"]: r for r in self.db.list_records(channel="钱条")}
+        self.assertEqual(rows["李四"]["record_date"], "2026-08-01")
+        self.assertEqual(rows["李四"]["check_status"], "pending")
+
+    def test_blank_date_only_fills_down_without_bad_date_issue(self):
+        """日期格本来就是空（合并单元格）：只算沿用，不报 BAD_DATE。"""
+        path = self._workbook([
+            ["8.1", "张三", 100, None, 32.1, 25.68],
+            [None, "李四", 100, None, 32.1, 25.68],
+        ])
+        reports, _ = import_workbook(self.db, path, year=2026)
+        rep = reports[0]
+        self.assertEqual(rep.rows_bad_date, 0)
+        self.assertEqual(rep.date_filled_down, 1)
+        self.assertEqual([i for i in rep.issues if i["code"] == "BAD_DATE"], [])
+
 
 if __name__ == "__main__":
     unittest.main()
