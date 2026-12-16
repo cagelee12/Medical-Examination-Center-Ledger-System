@@ -238,6 +238,12 @@ class ImporterTests(unittest.TestCase):
         self.assertEqual(parse_date_cell(8.1, 2026), date(2026, 8, 1))
         self.assertIsNone(parse_date_cell("老A50", 2026))
         self.assertIsNone(parse_date_cell(None, 2026))
+        # 不存在的日历日期（手误 2.30 / 4.31 / 平年 2.29）按无法识别处理，不能抛异常
+        self.assertIsNone(parse_date_cell("2.30", 2026))
+        self.assertIsNone(parse_date_cell("4.31", 2026))
+        self.assertIsNone(parse_date_cell(4.31, 2026))
+        self.assertIsNone(parse_date_cell("2.29", 2026))
+        self.assertEqual(parse_date_cell("2.29", 2028), date(2028, 2, 29))
         fixed, ok = _maybe_backjump(date(2026, 8, 9), date(2026, 8, 1))
         self.assertTrue(ok)
         self.assertEqual(fixed, date(2026, 8, 10))
@@ -297,6 +303,69 @@ class ImporterTests(unittest.TestCase):
         rep = reports[0]
         self.assertEqual(rep.rows_skipped_no_date, 1)
         self.assertEqual(rep.rows_imported, 0)
+
+
+class ImportClosureAndRejectTests(unittest.TestCase):
+    """审查 2026-12-16 修复：非法日期不中断导入、被拒行金额入账、闭合残差独立累计。"""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.db = Database(os.path.join(self.tmp.name, "closure.db"))
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _workbook(self, rows, name="closure.xlsx"):
+        wb = openpyxl.Workbook()
+        ws = wb.active
+        ws.title = "钱条"
+        ws.append(["日期", "姓名", "金额", "普", "化验原价", "折后"])
+        for row in rows:
+            ws.append(row)
+        path = os.path.join(self.tmp.name, name)
+        wb.save(path)
+        return path
+
+    def test_invalid_calendar_date_falls_back_to_previous_date(self):
+        path = self._workbook([
+            ["8.1", "张三", 100, None, 32.1, 25.68],
+            ["4.31", "李四", 100, None, 32.1, 25.68],
+        ])
+        reports, _ = import_workbook(self.db, path, year=2026)
+        rep = reports[0]
+        self.assertEqual(rep.rows_imported, 2)
+        self.assertEqual(rep.date_filled_down, 1)
+        self.assertEqual(sorted(r["record_date"] for r in self.db.list_records(channel="钱条")),
+                         ["2026-08-01", "2026-08-01"])
+
+    def test_invalid_calendar_date_first_row_rejected_not_crash(self):
+        path = self._workbook([["2.30", "张三", 100, None, 32.1, 25.68]])
+        reports, _ = import_workbook(self.db, path, year=2026)
+        rep = reports[0]
+        self.assertEqual(rep.rows_skipped_no_date, 1)
+        self.assertEqual(rep.rows_imported, 0)
+
+    def test_rejected_no_date_row_keeps_amount_in_reject_stats_and_issue(self):
+        path = self._workbook([["无日期", "张三", 100, 3, 32.1, 25.68]])
+        reports, _ = import_workbook(self.db, path, year=2026)
+        rep = reports[0]
+        self.assertEqual(rep.rows_skipped_no_date, 1)
+        self.assertEqual(rep.rejected_cents, 10000)
+        self.assertEqual(rep.source_detail_cents, 10000)
+        self.assertEqual(rep.closure_diff_cents, 0)
+        issue = [i for i in rep.issues if i["code"] == "NO_DATE"][0]
+        self.assertEqual(issue["amount_cents"], 10000)
+
+    def test_rejected_no_name_row_keeps_amount_in_reject_stats_and_issue(self):
+        path = self._workbook([["8.2", None, 70, None, 32.1, 25.68]])
+        reports, _ = import_workbook(self.db, path, year=2026)
+        rep = reports[0]
+        self.assertEqual(rep.rows_skipped_no_name, 1)
+        self.assertEqual(rep.rejected_cents, 7000)
+        self.assertEqual(rep.source_detail_cents, 7000)
+        self.assertEqual(rep.closure_diff_cents, 0)
+        issue = [i for i in rep.issues if i["code"] == "NO_NAME"][0]
+        self.assertEqual(issue["amount_cents"], 7000)
 
 
 if __name__ == "__main__":

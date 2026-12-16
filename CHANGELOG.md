@@ -6,6 +6,57 @@
 
 ---
 
+## [1.16.16] - 2026-12-16
+
+按 2026-12-16 审查报告逐条核验后，先修**导入 / 迁移路径**四项
+（触发少但直接对应“记错账 / 无退路”）。日常录账主链路未改动。
+
+### F1 `parse_date_cell` 非法日历日期抛 `ValueError` 中断整表导入
+
+- 文件：`ledger/importer.py` - `parse_date_cell` 的数字分支与 `DATE_PREFIX` 分支
+- 改前：`1 <= month <= 12 and 1 <= day <= 31` 之后直接 `date(year, month, day)`；
+  `"2.30"` / `"4.31"` / 平年 `"2.29"` 这类不存在的日期抛 `ValueError`，整本工作簿导入中断
+  （`create_import_batch` 已独立提交，批次留 OPEN）。
+- 改后：两处 `try/except ValueError: return None`，按“日期无法识别”走既有沿用上一行逻辑
+  （与 `DATE_FULL` 分支一致），不再抛异常。
+
+### S1 无日期 / 无姓名被拒行金额记 0，丢失且不进剔除统计
+
+- 文件：`ledger/importer.py` - NO_DATE / NO_NAME 两个 `continue` 分支
+- 改前：直接 `rejected.append({... "amount_cents": 0})`，`report.rejected_cents` 不加，
+  问题单金额也是 0。
+- 改后：`continue` 前取源表「金额」列（与“只有金额没有项目”行同口径）→
+  `source_detail_cents` / `rejected_cents` / 问题单 `amount_cents` / `rejected` 列表
+  全部记实际金额；NO_NAME 的 `kind` 由误写的 `"NO_DATE"` 改为 `"NO_NAME"`，
+  EMPTY_ROW 的 `kind` 改 `"EMPTY_ROW"`。
+
+### S2 闭合校验是重言式（`closure_diff_cents` 恒 0）
+
+- 文件：`ledger/importer.py` - 行循环 + 文末恒等式自校验
+- 改前：`source_detail_cents = rejected_business + excel_final_sum_cents`，
+  `closure_diff = source_detail - (accepted + pending + rejected_business)` 恒 0。
+- 改后：`source_detail_cents` 在逐行解析时独立累计（业务行 `row_gross`，被拒行取金额列；
+  dedupe 跳过行从本次口径扣回）；文末只做 `source_detail - (accepted + pending + rejected)`
+  比对，某行被漏计会露出残差。
+
+### F2 迁移前备份判定漏列（不备份却改写历史数据）
+
+- 文件：`ledger/database.py` - `Database._backup_before_migration`
+- 改前：`needs_migration` 只查最早那批列；1.12 后加的 `records.charge_cents`、
+  `records.package_name`、`record_items.charge_cents`、`record_items.from_package`、
+  `channels.is_fixed/enabled`、`packages.charge_cents`、`package_items.final_amount_cents`
+  缺失时仍判“无需迁移”，`initialize()` 却会 ALTER + UPDATE（如 from_package 回填）。
+- 改后：上述列逐项加入判定；缺任一列先备份再迁移。
+
+### 测试
+
+`tests/test_importer.py`：新增 `ImportClosureAndRejectTests` 4 项（非法日期不中断、
+首行非法日期走 NO_DATE、NO_DATE/NO_NAME 被拒金额进剔除与问题单）+ `test_parsers`
+补 2.30 / 4.31 / 平年 2.29 / 闰年 2.29 断言。
+`tests/test_review_fixes.py`：`test_backup_when_late_added_column_missing`
+（8 个后加列逐一 DROP 后重开，必须生成 `.bak-migrate-*` 并补回）。
+全量 **539 项通过**。
+
 ## [1.16.15] - 2026-11-23
 
 按 2026-11-23 审查的业务口径（**实收是跟医院财务对账的主口径，优先级最高**），

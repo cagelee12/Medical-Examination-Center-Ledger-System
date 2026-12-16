@@ -37,6 +37,39 @@ class MigrationBackupTests(unittest.TestCase):
                 check.close()
             self.assertIn("refund_cents", cols, "迁移应已执行")
 
+    def test_backup_when_late_added_column_missing(self):
+        """判定集合必须覆盖后续版本才加的列：漏判会不备份就改历史数据。"""
+        late_columns = [
+            ("records", "charge_cents"),
+            ("records", "package_name"),
+            ("record_items", "charge_cents"),
+            ("record_items", "from_package"),
+            ("channels", "is_fixed"),
+            ("channels", "enabled"),
+            ("packages", "charge_cents"),
+            ("package_items", "final_amount_cents"),
+        ]
+        for table, column in late_columns:
+            with self.subTest(table=table, column=column):
+                with tempfile.TemporaryDirectory() as temp:
+                    path = Path(temp) / "late.db"
+                    Database(path)  # 当前结构建库
+                    conn = sqlite3.connect(path)
+                    conn.execute(f"ALTER TABLE {table} DROP COLUMN {column}")
+                    conn.commit()
+                    conn.close()
+
+                    Database(path)  # 再次打开：缺列 → 必须先备份再迁移
+
+                    backups = list(Path(temp).glob("late.bak-migrate-*.db"))
+                    self.assertEqual(len(backups), 1, f"缺 {table}.{column} 时应先备份")
+                    check = sqlite3.connect(path)
+                    try:
+                        cols = {r[1] for r in check.execute(f"PRAGMA table_info({table})")}
+                    finally:
+                        check.close()
+                    self.assertIn(column, cols, "迁移应已补回该列")
+
 
 class BackupSelfTargetTests(unittest.TestCase):
     def test_backup_to_same_path_is_rejected(self):

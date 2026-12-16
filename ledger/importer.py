@@ -124,7 +124,7 @@ class ImportReport:
     rejected_cents: int = 0
     control_cents: int = 0
     diff_cents: int = 0
-    source_detail_cents: int = 0     # 源表合法明细行金额之和（不含合计行）
+    source_detail_cents: int = 0     # 源表合法明细行金额之和（解析时逐行累计，不含合计行）
     total_line_cents: int = 0        # 源表合计行金额之和
     closure_diff_cents: int = 0      # 恒等式残差，正常应为 0
     price_missing_cells: int = 0     # 只记了返款没记收费单价的格子数（不逐条建单）
@@ -213,7 +213,10 @@ def parse_date_cell(value, year):
         if m:
             month, day = int(m.group(1)), int(m.group(2))
             if 1 <= month <= 12 and 1 <= day <= 31:
-                return date(year, month, day)
+                try:
+                    return date(year, month, day)
+                except ValueError:
+                    return None  # 2.30 / 4.31 这类不存在的日期：按无法识别处理，不中断整表导入
         return None
     text = str(value)
     m = DATE_FULL.match(text)
@@ -227,7 +230,10 @@ def parse_date_cell(value, year):
     if m:
         month, day = int(m.group(1)), int(m.group(2))
         if 1 <= month <= 12 and 1 <= day <= 31:
-            return date(year, month, day)
+            try:
+                return date(year, month, day)
+            except ValueError:
+                return None  # 同上：不存在的日历日期不能抛异常（会中断整表导入）
     return None
 
 
@@ -397,9 +403,16 @@ def import_sheet(db, ws, year, operator="导入", dedupe=False, source_file=""):
             if current_date is None:
                 report.rows_skipped_no_date += 1
                 report.rows_rejected += 1
-                report.add_issue(mg.Issue("NO_DATE", r, f"日期 {raw_date!r} 无法识别且无上一行可沿用"),
+                # 金额取源表「金额」列（与"只有金额没有项目"行同口径）：
+                # 拒绝入库也要逐笔记账，不能记 0 让金额凭空消失
+                row_cents = to_cents(ws.cell(r, amount_col).value)[0] or 0
+                report.source_detail_cents += row_cents
+                report.rejected_cents += row_cents
+                report.add_issue(mg.Issue("NO_DATE", r,
+                                          f"日期 {raw_date!r} 无法识别且无上一行可沿用",
+                                          row_cents),
                                  r, _row_snapshot(ws, r, max_col, headers))
-                rejected.append({"row_no": r, "amount_cents": 0, "kind": "NO_DATE"})
+                rejected.append({"row_no": r, "amount_cents": row_cents, "kind": "NO_DATE"})
                 continue
             report.date_filled_down += 1
             record_date = current_date
@@ -421,9 +434,13 @@ def import_sheet(db, ws, year, operator="导入", dedupe=False, source_file=""):
             if current_name is None:
                 report.rows_skipped_no_name += 1
                 report.rows_rejected += 1
-                report.add_issue(mg.Issue("NO_NAME", r, "姓名为空且无上一行可沿用"),
+                # 同 NO_DATE：被拒行的金额也要逐笔记账，不能记 0
+                row_cents = to_cents(ws.cell(r, amount_col).value)[0] or 0
+                report.source_detail_cents += row_cents
+                report.rejected_cents += row_cents
+                report.add_issue(mg.Issue("NO_NAME", r, "姓名为空且无上一行可沿用", row_cents),
                                  r, _row_snapshot(ws, r, max_col, headers))
-                rejected.append({"row_no": r, "amount_cents": 0, "kind": "NO_DATE"})
+                rejected.append({"row_no": r, "amount_cents": row_cents, "kind": "NO_NAME"})
                 continue
             report.merged_name_filled += 1
             person_name = current_name
@@ -538,7 +555,7 @@ def import_sheet(db, ws, year, operator="导入", dedupe=False, source_file=""):
                 report.rows_rejected += 1
                 report.add_issue(mg.Issue("EMPTY_ROW", r, "整行没有任何金额，不是记账业务"),
                                  r, _row_snapshot(ws, r, max_col, headers))
-                rejected.append({"row_no": r, "amount_cents": 0, "kind": "NO_DATE"})
+                rejected.append({"row_no": r, "amount_cents": 0, "kind": "EMPTY_ROW"})
                 continue
 
         # ---- 合计行：不是业务行，剔除但逐笔记账 ----
@@ -564,6 +581,10 @@ def import_sheet(db, ws, year, operator="导入", dedupe=False, source_file=""):
             report.total_line_cents += row_gross
             rejected.append({"row_no": r, "amount_cents": row_gross, "kind": "TOTAL_ROW"})
             continue
+
+        # 源表业务行金额逐行累计（与采纳/待查/剔除各自累加）：
+        # 文末闭合校验拿它跟分项和比对，某行被漏计就会露出残差
+        report.source_detail_cents += row_gross
 
         # ---- 完全重复行：同一个文件里被复制粘贴了两遍 ----
         fingerprint = (record_date.isoformat(), person_name,
@@ -624,6 +645,8 @@ def import_sheet(db, ws, year, operator="导入", dedupe=False, source_file=""):
             if existing.get(key, 0) > 0:
                 existing[key] -= 1
                 report.rows_skipped_duplicate += 1
+                # 库内已有、本次不处理：不纳入本批次的源表明细口径
+                report.source_detail_cents -= total
                 continue
             kept.append(row)
         if report.rows_skipped_duplicate:
@@ -709,8 +732,9 @@ def import_sheet(db, ws, year, operator="导入", dedupe=False, source_file=""):
     db.add_import_issues(report.batch_id, report.issues)
 
     # ---- 内部恒等式自校验：源表明细 = 采纳 + 待查 + 剔除 ----
+    # source_detail_cents 在解析时逐行独立累计，不再由各分项反推——
+    # 否则两侧恒等，残差永远是 0，漏行也看不出来。
     rejected_business = sum(r["amount_cents"] for r in rejected if r["kind"] != "TOTAL_ROW")
-    report.source_detail_cents = rejected_business + report.excel_final_sum_cents
     report.closure_diff_cents = (report.source_detail_cents
                                  - (report.accepted_cents + report.pending_cents
                                     + rejected_business))

@@ -384,16 +384,34 @@ class Database:
                            if "records" in tables else set())
             issue_cols = ({row[1] for row in conn.execute("PRAGMA table_info(import_issues)")}
                           if "import_issues" in tables else set())
+            channel_cols = ({row[1] for row in conn.execute("PRAGMA table_info(channels)")}
+                            if "channels" in tables else set())
+            package_cols = ({row[1] for row in conn.execute("PRAGMA table_info(packages)")}
+                            if "packages" in tables else set())
+            package_item_cols = (
+                {row[1] for row in conn.execute("PRAGMA table_info(package_items)")}
+                if "package_items" in tables else set())
         finally:
             conn.close()
         # 任何会改结构的迁移都必须先备份。漏判一项就等于"改坏了没得退"，
         # 所以这里按"目标结构里新增的列"逐项对照，而不是只盯最早那几列。
+        # 必须覆盖 initialize() 里每一个会 ALTER / UPDATE 的列：1.12 之后加的
+        # charge_cents / package_name / from_package / packages.charge_cents /
+        # package_items.final_amount_cents / channels.is_fixed/enabled 缺任一项，
+        # 都会变成"不备份却改写历史数据"。
         needs_migration = bool(
             {"is_fixed", "enabled", "refund_cents", "default_quantity"} - item_cols
             or "discount_percent" in line_cols
             or "refund_cents" not in line_cols
             or "created_by" not in line_cols
+            or "charge_cents" not in line_cols
+            or "from_package" not in line_cols
             or {"created_by", "updated_by", "import_batch_id", "check_status"} - record_cols
+            or "charge_cents" not in record_cols
+            or "package_name" not in record_cols
+            or {"is_fixed", "enabled"} - channel_cols
+            or "charge_cents" not in package_cols
+            or "final_amount_cents" not in package_item_cols
             or ("import_issues" in tables and "record_id" not in issue_cols)
             or {"packages", "package_items"} - tables
         )
