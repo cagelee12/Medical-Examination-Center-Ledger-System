@@ -142,6 +142,7 @@ users            账户（2-10 汉字名，4-12 位数字密码）
 
 关键规则：
 
+- **行级归属 / 编辑权限口径（2026-12-17 定）**：上表“不能改他人录入的明细行”指**非该记录所有者的普通账户**；**记录所有者**编辑自己名下整单时，可以整理他人追加的明细行（改数量、删除等），但该行 `created_by` 归属保持原追加人不变（改内容不抢归属）；管理员可改全部，行级归属校验与 `_update_items_incremental` / `append_record_items` 保持一致。
 - **一单状态全部走 `EntryDraft`**（`ledger/entry_draft.py`）。任何地方都不许直接
   `self.entry_lines.append/ del / =`，必须用 `draft.add/replace/remove/mark_saved/load/reset`。
 - 保存后必须 `mark_saved()` 回填行 id，否则连点保存会重复插行。
