@@ -6,6 +6,58 @@
 
 ---
 
+## [1.16.18] - 2026-12-17
+
+2026-12-16 报告第三批：S3 / S4 / M3 / M2 / M5 / M8 六项，均不触碰日常金额口径与表结构。
+
+### S3 导入失败 / 整表跳过残留自动新建项目、批次与问题单
+
+- 文件：`ledger/importer.py`
+- 改前：写库前就 `add_item`（列标签解析、未分类）与 `create_import_batch` 独立提交；
+  写库失败回滚后孤立项目仍在（导出按全部 items 追加列 → 后续每条导出多出空列），
+  FAILED 批次与问题单也留库；dedupe 整表跳过同样留新项目。
+- 改后：`_ensure_item` / `_resolve_item_code` 记录本次新建的 `created_items`；
+  新增 `_cleanup_created_items` 删除其中无任何明细引用的项目；
+  写库失败分支撤回新建项目 + 删本批次问题单与批次行；整表跳过也撤回新建项目。
+
+### S4 判重指纹缺折后金额，同价不同折后误判重复
+
+- 文件：`ledger/importer.py` 行指纹
+- 改前：指纹 = (日期, 姓名, [(项目, 数量, 单价, 返款)])；v1.12 后返款恒 0，
+  同价不同折后被判 DUP_ROW 挂待查。
+- 改后：指纹补 `final_amount_cents`；完全相同的行仍判重复。
+
+### M3 删除自定义项目不查套餐模板引用
+
+- 文件：`ledger/database.py` `delete_item`
+- 改前：只查 record_items 引用；被套餐模板引用的项目可删，之后套用套餐该项被忽略、
+  打包价仍照收。
+- 改后：再查 package_items 引用，被引用时拒绝删除并提示先从套餐移除或改用停用。
+
+### M2 删除记录不清理挂牌问题单
+
+- 文件：`ledger/database.py` `delete_record`
+- 改前：只删 record_items / records；import_issues 里 record_id 指向已删记录成为孤儿。
+- 改后：同事务内 `DELETE FROM import_issues WHERE record_id=?`。
+
+### M5 金额文本不认半角千分位逗号
+
+- 文件：`ledger/importer.py` `to_decimal`
+- 改前：只替换全角 `，`，`"1,234.56"` 解析失败被当金额缺失挂待查。
+- 改后：同时去掉半角 `,`。
+
+### M8 `reset_prices` / `_do_export` 槽函数异常兜底
+
+- 文件：`ledger/main_window.py`
+- 改前：恢复默认价无 try/except；导出只捕 OSError/ValueError，漏 sqlite3.Error。
+- 改后：恢复默认价捕 `(ValueError, sqlite3.Error)` 弹「恢复未完成」；导出补 `sqlite3.Error`。
+
+### 测试
+
+新增 `tests/test_review_20261217.py` 9 项（失败回滚清场、折后进指纹正反例、
+套餐引用禁删、删记录清问题单、千分位解析与导入、恢复默认价/导出异常提示）；
+全量 **556 项通过**。
+
 ## [1.16.17] - 2026-12-16
 
 承接 2026-12-16 审核报告第二轮：修 F3、S7 两项保存死锁，并给“非法日期沿用上一行”

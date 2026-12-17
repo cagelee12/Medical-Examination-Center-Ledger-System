@@ -797,6 +797,14 @@ class Database:
                     f'该项目已被 {used} 条历史台账引用，不能删除（删除会导致历史数据异常）。'
                     f'如不再使用，请改用“停用”。'
                 )
+            pkg_used = conn.execute(
+                "SELECT COUNT(DISTINCT package_id) FROM package_items WHERE item_code=?", (code,),
+            ).fetchone()[0]
+            if pkg_used:
+                raise ValueError(
+                    f'该项目被 {pkg_used} 个套餐模板引用，不能删除（删除后套餐套用会缺项，'
+                    f'打包价却照收）。请先在套餐模板里移除它，或改用“停用”。'
+                )
             conn.execute("DELETE FROM items WHERE code=?", (code,))
 
     # ---------- 套餐模板 ----------
@@ -1603,6 +1611,8 @@ class Database:
             # 但 PRAGMA foreign_keys 是**连接级**开关，任何没走 connect() 的连接
             # （外部工具、旧代码）删主表都会留下孤儿明细。多写一句，不靠运气。
             conn.execute("DELETE FROM record_items WHERE record_id=?", (record_id,))
+            # 关联到本记录的问题单一并清掉：记录已不存在，留着就是孤儿问题行
+            conn.execute("DELETE FROM import_issues WHERE record_id=?", (record_id,))
             conn.execute("DELETE FROM records WHERE id=?", (record_id,))
 
     # ---------- 导入批次与问题台账 ----------

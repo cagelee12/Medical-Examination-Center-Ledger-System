@@ -3952,7 +3952,11 @@ class MainWindow(QMainWindow):
             QMessageBox.Yes | QMessageBox.No, QMessageBox.No,
         )
         if answer == QMessageBox.Yes:
-            self.db.reset_prices()
+            try:
+                self.db.reset_prices()
+            except (ValueError, sqlite3.Error) as exc:
+                QMessageBox.warning(self, "恢复未完成", str(exc))
+                return
             self._load_price_settings()
             self._refresh_entry_item_prices()
             self.statusBar().showMessage("价格设置已恢复为模板默认值。", 5000)
@@ -3974,7 +3978,7 @@ class MainWindow(QMainWindow):
             count = export_excel(self.db, path, **filters)
             self.statusBar().showMessage(f"已导出 {count} 条记录到 {path}", 7000)
             QMessageBox.information(self, "导出完成", f"已导出 {count} 条台账记录。\n\n{path}")
-        except (OSError, ValueError) as exc:
+        except (OSError, ValueError, sqlite3.Error) as exc:
             QMessageBox.warning(self, "导出未完成", str(exc))
 
     def export_query_records(self):

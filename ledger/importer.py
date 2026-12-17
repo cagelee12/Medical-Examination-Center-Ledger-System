@@ -174,7 +174,8 @@ def to_decimal(value):
     if isinstance(value, (int, float)):
         return Decimal(str(value))
     if isinstance(value, str):
-        text = value.strip().replace("，", "").replace("￥", "").replace("¥", "").replace("元", "")
+        text = (value.strip().replace("，", "").replace(",", "")
+                .replace("￥", "").replace("¥", "").replace("元", ""))
         if not text:
             return None
         try:
@@ -257,13 +258,30 @@ def _clean_label(label):
     return str(label).strip()
 
 
-def _ensure_item(db, known_by_name, name, report):
+def _cleanup_created_items(db, created_items):
+    """撤回本次导入自动新建、且没有任何明细引用的项目（失败回滚/整表跳过时清场）。
+
+    自动新建写在写库事务之外并已提交，不回滚就会留下孤立项目——
+    导出按 items 全量追加列，后续每条导出都会多出无数据的空列。
+    """
+    if not created_items:
+        return
+    with db.session() as conn:
+        for code in created_items:
+            conn.execute(
+                "DELETE FROM items WHERE code=? AND NOT EXISTS "
+                "(SELECT 1 FROM record_items WHERE item_code=?)", (code, code))
+
+
+def _ensure_item(db, known_by_name, name, report, created_items=None):
     """取项目代码，没有就建一个（用于「未分类」这类系统项目）。"""
     code = known_by_name.get(name)
     if code:
         return code
     try:
         code = db.add_item(name, 0, 0, 1)
+        if created_items is not None:
+            created_items.append(code)
         report.warnings.append(f"自动新建自定义项目：{name}")
     except ValueError as exc:
         report.warnings.append(f"无法新建项目 {name}：{exc}")
@@ -272,7 +290,7 @@ def _ensure_item(db, known_by_name, name, report):
     return code
 
 
-def _resolve_item_code(label, known_by_name, db, report):
+def _resolve_item_code(label, known_by_name, db, report, created_items=None):
     """标签 -> 项目代码；未知项目按名称自动新建自定义项目。"""
     label = _clean_label(label)
     if not label:
@@ -287,6 +305,8 @@ def _resolve_item_code(label, known_by_name, db, report):
         if code is None:
             try:
                 code = db.add_item(name, 0, 0, 1)
+                if created_items is not None:
+                    created_items.append(code)
                 report.warnings.append(f"自动新建自定义项目：{name}")
             except ValueError as exc:
                 report.warnings.append(f"无法新建项目 {name}：{exc}")
@@ -301,6 +321,8 @@ def _resolve_item_code(label, known_by_name, db, report):
             return existing
         try:
             real_code = db.add_item(name, 0, 0, 1)
+            if created_items is not None:
+                created_items.append(real_code)
             report.warnings.append(f"自动新建自定义项目：{name}")
         except ValueError as exc:
             report.warnings.append(f"无法新建项目 {name}：{exc}")
@@ -343,6 +365,7 @@ def import_sheet(db, ws, year, operator="导入", dedupe=False, source_file=""):
     name_col, amount_col, first_item_col, has_unit = _sheet_layout(ws)
     known_by_name = {item["name"]: item["code"] for item in db.get_items()}
     report.batch_id = db.create_import_batch(source_file or ws.title, ws.title, year, operator)
+    created_items = []  # 本次自动新建的项目代码：失败回滚/整表跳过时要撤回
 
     # 预解析每列的项目代码（忽略 折后/折扣 附属列与无标签列）
     column_items = {}
@@ -357,7 +380,7 @@ def import_sheet(db, ws, year, operator="导入", dedupe=False, source_file=""):
             continue
         next_label = headers[c] if c < max_col else None
         if next_label in ("折后", "折扣"):
-            code = _resolve_item_code(label, known_by_name, db, report)
+            code = _resolve_item_code(label, known_by_name, db, report, created_items)
             column_items[c] = (code, c + 1, next_label)
             c += 2
             continue
@@ -366,7 +389,7 @@ def import_sheet(db, ws, year, operator="导入", dedupe=False, source_file=""):
             c += 1
             continue
         # 单独一列且不是附属列：当作只有数量的项目
-        code = _resolve_item_code(label, known_by_name, db, report)
+        code = _resolve_item_code(label, known_by_name, db, report, created_items)
         column_items[c] = (code, None, None)
         c += 1
 
@@ -380,7 +403,7 @@ def import_sheet(db, ws, year, operator="导入", dedupe=False, source_file=""):
         if filled <= max(1, int((max_row - 1) * 0.05)):
             sparse_price_cols.add(col)
 
-    unclassified = _ensure_item(db, known_by_name, UNCLASSIFIED_NAME, report)
+    unclassified = _ensure_item(db, known_by_name, UNCLASSIFIED_NAME, report, created_items)
 
     parsed_rows = []
     rejected = []
@@ -596,9 +619,11 @@ def import_sheet(db, ws, year, operator="导入", dedupe=False, source_file=""):
         report.source_detail_cents += row_gross
 
         # ---- 完全重复行：同一个文件里被复制粘贴了两遍 ----
+        # 折后金额必须进指纹：同价不同折后是两笔真实业务，不能判成重复
         fingerprint = (record_date.isoformat(), person_name,
                        tuple(sorted((it["code"], it["quantity"], it["unit_price_cents"],
-                                     it["refund_cents"]) for it in items)))
+                                     it["refund_cents"], it["final_amount_cents"])
+                                    for it in items)))
         if fingerprint in seen_rows:
             report.rows_duplicate += 1
             # 不删：同名同日同金额也可能是两张真实单子，金额照记，挂待查由人确认
@@ -671,6 +696,8 @@ def import_sheet(db, ws, year, operator="导入", dedupe=False, source_file=""):
                                    rows_rejected=report.rows_rejected,
                                    rejected_cents=report.rejected_cents,
                                    status="SKIPPED")
+            # 整表跳过 = 一条新账都没进；本次为表头自动新建的项目不能留下
+            _cleanup_created_items(db, created_items)
             return report
 
     # ---- 单事务批量写库（采纳 + 待查都入库，待查带标记） ----
@@ -730,8 +757,12 @@ def import_sheet(db, ws, year, operator="导入", dedupe=False, source_file=""):
         report.rows_accepted = report.rows_pending = 0
         report.accepted_cents = report.pending_cents = 0
         report.status = "FAILED"
-        db.add_import_issues(report.batch_id, report.issues)
-        db.finish_import_batch(report.batch_id, rows_total=report.rows_total, status="FAILED")
+        # 写库已回滚：本次自动新建的项目、批次与问题单一并撤回，不留孤儿
+        # （否则孤立项目会让后续每条导出都多出空列）
+        _cleanup_created_items(db, created_items)
+        with db.session() as conn:
+            conn.execute("DELETE FROM import_issues WHERE batch_id=?", (report.batch_id,))
+            conn.execute("DELETE FROM import_batches WHERE id=?", (report.batch_id,))
         return report
 
     # 把"行号 → 记录 id"补到问题单上：关掉这条问题就代表这笔钱已经核过了
