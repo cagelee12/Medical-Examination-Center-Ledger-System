@@ -10,6 +10,7 @@ import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from ledger.books import check_books
 from ledger.database import Database, calculate_refund_cents
@@ -291,6 +292,69 @@ class VerifyButtonTests(unittest.TestCase):
                                  "单位为空时显示套餐名")
                 self.assertEqual(dialog.table.item(0, 5).text(), "¥80.00")
                 self.assertIn("¥80.00", dialog.summary.text())
+            finally:
+                dialog.close()
+
+
+class DataCheckLineTests(unittest.TestCase):
+    """S8：账目自检对话框顶部的只读数据校验（独立重算折后/实收各出口）。"""
+
+    @classmethod
+    def setUpClass(cls):
+        from PySide6.QtWidgets import QApplication
+        cls.app = QApplication.instance() or QApplication([])
+
+    def _dialog(self, db, start="2026-10-01", end="2026-10-31"):
+        from ledger.main_window import AuditByOperatorDialog
+        return AuditByOperatorDialog(db, start, end, "")
+
+    def test_consistent_books_show_pass_and_no_detail_button(self):
+        with tempfile.TemporaryDirectory() as temp:
+            db = Database(Path(temp) / "ui.db")
+            db.create_record("2026-10-08", "钱条", "", "甲",
+                             [line("doppler", 2, 10000, 3000)], operator="李刻勤")
+            dialog = self._dialog(db)
+            try:
+                self.assertIn("数据校验：通过", dialog.check_label.text())
+                self.assertTrue(dialog.check_detail_button.isHidden())
+                self.assertEqual(dialog._check_findings, [])
+            finally:
+                dialog.close()
+
+    def test_inconsistent_books_show_failure_and_details(self):
+        from PySide6.QtWidgets import QMessageBox
+        with tempfile.TemporaryDirectory() as temp:
+            db = Database(Path(temp) / "ui.db")
+            rid = db.create_record("2026-10-08", "钱条", "", "甲",
+                                   [line("doppler", 2, 10000, 3000)], operator="李刻勤")
+            # 直接改坏记录合计，制造「记录合计 ≠ 明细合计」的账面不一致
+            with db.session() as conn:
+                conn.execute("UPDATE records SET total_cents = total_cents + 100 WHERE id=?", (rid,))
+            dialog = self._dialog(db)
+            try:
+                text = dialog.check_label.text()
+                self.assertIn("数据校验：发现", text)
+                self.assertIn("异常", text)
+                self.assertFalse(dialog.check_detail_button.isHidden())
+                self.assertTrue(any(f.code == "RECORD_TOTAL" for f in dialog._check_findings))
+                with mock.patch.object(QMessageBox, "warning") as warn:
+                    dialog._show_check_details()
+                warn.assert_called_once()
+                self.assertIn("记录合计", warn.call_args[0][2])
+            finally:
+                dialog.close()
+
+    def test_check_books_error_does_not_break_dialog(self):
+        with tempfile.TemporaryDirectory() as temp:
+            db = Database(Path(temp) / "ui.db")
+            db.create_record("2026-10-08", "钱条", "", "甲",
+                             [line("doppler", 2, 10000, 3000)], operator="李刻勤")
+            with mock.patch("ledger.books.check_books", side_effect=RuntimeError("校验炸了")):
+                dialog = self._dialog(db)
+            try:
+                self.assertIn("数据校验：未能完成", dialog.check_label.text())
+                self.assertIn("校验炸了", dialog.check_label.text())
+                self.assertEqual(dialog.table.rowCount(), 1, "校验失败不影响逐人核对列表")
             finally:
                 dialog.close()
 

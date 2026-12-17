@@ -18,7 +18,8 @@
 补充：
 
 - 不许删数据库、不许删记录做"清理"，除非用户明确点名。
-- 不许把 `check_books` / `check_final_consistency` 接回计算链路（见 §6 死代码）。
+- 不许把 `check_books` / `check_final_consistency` 接回计算链路（见 §6 死代码）；
+  `check_books` 只读自检可被 `verify_books` / 界面「数据校验」调用，不得用于算钱或写库。
 - 每次交付必须能回答："改了哪个文件、哪一行、原来是什么、现在是什么"。
 
 ---
@@ -191,6 +192,9 @@ users            账户（2-10 汉字名，4-12 位数字密码）
 
 - 按**记账人**核对区间内的账，只列实收。
 - 不再显示"返款合计/账面合计"这类口径结论。
+- 窗口顶部另有一行**只读数据校验**（`books.check_books`，折后线+实收线）：
+  各出口一致显示「通过」；不一致显示异常/提示数与「查看校验详情」按钮。
+  只读、不改金额列、不写库；校验本身出错只显示「未能完成」，不拖垮核对窗口。
 
 ### 3.7 数据管理 / 导出
 
@@ -295,7 +299,7 @@ git add -A && git commit && git tag v1.15.2
 | 自签名验签 | `WinVerifyTrust` 返回 `0xCERT_E_UNTRUSTEDROOT` 是预期，不是失败 |
 | 全量测试耗时 | 约 15 分钟（跨模块空档慢），跑的时候放后台 |
 | 单实例锁 | 伪造的残留锁要 30s 才接管；真实强杀后 OS 立即释放 |
-| 死代码 | `check_final_consistency` / `FINAL_MISMATCH` / `REFUND_GT_PRICE` / `check_books` 都是 v1.12 后的遗留，**已标【已废弃】，不许接回计算链路** |
+| 死代码 | `check_final_consistency` / `FINAL_MISMATCH` / `REFUND_GT_PRICE` 都是 v1.12 后的遗留，**已标【已废弃】，不许接回计算链路**。`check_books` 是只读完整自检（折后+实收），可被 `verify_books` / 界面「数据校验」调用，**不参与金额计算、不许写库** |
 
 ---
 

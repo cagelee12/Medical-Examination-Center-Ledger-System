@@ -118,14 +118,12 @@ def _where(clause, extra=""):
 
 
 def check_books(db, start="", end="", channel=""):
-    """按区间做一次全量自检，返回 BookCheck。
+    """按区间做一次全量**只读**自检（折后线 + 实收线），返回 BookCheck。
 
-    【已不再被界面调用】v1.13 起「账目自检」改成按记账人对账（AuditByOperatorDialog），
-    只统计实收，不再弹这一串口径结论。本函数只被历史测试引用。
-
-    注意它的五条口径全部基于 final_amount_cents（折后），**完全不校验实收**——
-    想用"自检通过"证明金额没问题是不成立的。需要核对实收请用
-    `Database.list_records()['real_cents']` 或 `stats_charge_overview()`。
+    不参与任何金额计算、不写库：tools/verify_books.py 与界面
+    AuditByOperatorDialog 顶部的「数据校验」调用它给结论。
+    折后线：账面合计 / 明细 / 统计页 / 按项目 / 按月逐项比对；
+    实收线：库里原始行重算 / 查询页 / 统计页 / 按月逐项比对。
     """
     result = BookCheck(start=start, end=end, channel=channel)
     clause, params = db._range_conditions(start, end, channel)

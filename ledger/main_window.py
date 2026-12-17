@@ -949,6 +949,22 @@ class AuditByOperatorDialog(QDialog):
         hint.setObjectName("subtitle")
         layout.addWidget(hint)
 
+        # 数据校验（只读）：独立重算折后/实收各出口，和页面逐人列表分开展示，
+        # 不改下面任何金额列，也不写库；校验异常只提示，不拖垮核对窗口。
+        check_row = QHBoxLayout()
+        check_row.setSpacing(8)
+        self.check_label = QLabel("数据校验：…")
+        self.check_label.setObjectName("subtitle")
+        check_row.addWidget(self.check_label)
+        self.check_detail_button = QPushButton("查看校验详情")
+        self.check_detail_button.clicked.connect(self._show_check_details)
+        self.check_detail_button.setVisible(False)
+        check_row.addWidget(self.check_detail_button)
+        check_row.addStretch()
+        layout.addLayout(check_row)
+        self._check_result = None
+        self._check_findings = []
+
         pick_row = QHBoxLayout()
         pick_row.setSpacing(8)
         pick_row.addWidget(QLabel("记账人"))
@@ -990,6 +1006,40 @@ class AuditByOperatorDialog(QDialog):
 
         self._fill_operators()
         self._reload()
+        self._run_data_check(start_date, end_date, channel)
+
+    def _run_data_check(self, start_date, end_date, channel):
+        """只读口径校验：从库里的原始行重算，核对折后线/实收线的各出口。
+
+        与逐记账人列表互不影响：只回答"这个区间数据能不能对上"，
+        不改列表金额、不写库。校验出错也只显示未完成。
+        """
+        from .books import FAIL, WARN, check_books
+        try:
+            result = check_books(self.db, start_date, end_date, channel)
+        except Exception as exc:  # 校验失败不能拖垮核对窗口
+            self.check_label.setText(f"数据校验：未能完成（{exc}）")
+            return
+        self._check_result = result
+        fails = [f for f in result.findings if f.level == FAIL]
+        warns = [f for f in result.findings if f.level == WARN]
+        self._check_findings = fails + warns
+        if not self._check_findings:
+            self.check_label.setText("数据校验：通过（折后/实收各出口一致，无待查）")
+            return
+        self.check_label.setText(
+            f"数据校验：发现 {len(fails)} 项异常、{len(warns)} 项提示，请点「查看校验详情」")
+        self.check_detail_button.setVisible(True)
+
+    def _show_check_details(self):
+        if not self._check_findings:
+            return
+        shown = self._check_findings[:30]
+        lines = [f"[{f.level}] {f.message}" for f in shown]
+        rest = len(self._check_findings) - len(shown)
+        if rest > 0:
+            lines.append(f"……另有 {rest} 项未列出（可运行 tools/verify_books.py 查看全部）")
+        QMessageBox.warning(self, "数据校验详情", "\n".join(lines))
 
     def _fill_operators(self):
         names = sorted({(r["created_by"] or "").strip() for r in self.records})
