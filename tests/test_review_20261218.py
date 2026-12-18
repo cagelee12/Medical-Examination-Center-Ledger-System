@@ -90,6 +90,21 @@ class ReimportDuplicateGuardTests(unittest.TestCase):
             self.assertEqual(new_rec["check_status"], "pending")
             self.assertIn("DUP_ROW", [i["code"] for i in reports[0].issues])
 
+    def test_reimport_after_fixing_amount_is_booked_and_flagged(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            db = Database(os.path.join(tmp, "p14.db"))
+            import_workbook(db, self._book(tmp, "a.xlsx", [["8.21", "张三", 100, 50, 30]]),
+                            year=2026, dedupe=True)
+            reports, _ = import_workbook(
+                db, self._book(tmp, "b.xlsx", [["8.21", "张三", 120, 50, 30]]),
+                year=2026, dedupe=True)
+            recs = db.list_records(channel="钱条")
+            self.assertEqual(len(recs), 2)
+            new_recs = [r for r in recs if r["real_cents"] == 12000]
+            self.assertEqual(len(new_recs), 1)
+            self.assertEqual(new_recs[0]["check_status"], "pending")
+            self.assertIn("DUP_ROW", [i["code"] for i in reports[0].issues])
+
     def test_same_day_same_amount_different_names_are_all_booked(self):
         with tempfile.TemporaryDirectory() as tmp:
             db = Database(os.path.join(tmp, "p12b.db"))

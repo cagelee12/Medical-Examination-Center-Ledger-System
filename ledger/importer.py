@@ -32,7 +32,7 @@ from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 import openpyxl
 
 from . import money_guard as mg
-from .database import normalize_channel
+from .database import charge_from_lines, normalize_channel
 
 # 真实表头标签 -> 软件项目代码（"custom:名字" 表示自动新建自定义项目）
 LABEL_ALIAS = {
@@ -681,37 +681,44 @@ def import_sheet(db, ws, year, operator="导入", dedupe=False, source_file=""):
     # 库内已有几条就抵几条，多出来的才是本月新增。
     if dedupe and parsed_rows:
         lo, hi = report.date_min, report.date_max
-        with db.session() as conn:
-            existing_rows = [dict(r) for r in conn.execute(
-                "SELECT record_date, name, total_cents FROM records "
-                # 与查询/统计同口径：类型名归一化后再判重，
-                # 否则库里带空格的旧账会被当成"没有"，重新导入就重复建账
-                "WHERE TRIM(COALESCE(channel,''))=? AND record_date BETWEEN ? AND ?",
-                (channel, lo, hi))]
+        existing_rows = db.list_records(start_date=lo, end_date=hi, channel=channel)
         existing = Counter(
-            (old["record_date"], old["name"], old["total_cents"]) for old in existing_rows)
+            (old["record_date"], old["name"], int(old["total_cents"]), int(old["real_cents"]))
+            for old in existing_rows)
         kept = []
         for row in parsed_rows:
             total = sum(int(it.get("final_amount_cents") or 0) for it in row["items"])
-            key = (row["record_date"], row["name"], total)
+            amount_cents = row.get("amount_cents")
+            in_amount = amount_cents is not None
+            real_cents = charge_from_lines(amount_cents, [{
+                "quantity": int(it.get("quantity") or 0),
+                "unit_price_cents": int(it.get("unit_price_cents") or 0),
+                "from_package": 1 if in_amount else 0,
+            } for it in row["items"]])
+            key = (row["record_date"], row["name"], total, real_cents)
             if existing.get(key, 0) > 0:
                 existing[key] -= 1
                 report.rows_skipped_duplicate += 1
                 # 库内已有、本次不处理：不纳入本批次的源表明细口径
                 report.source_detail_cents -= total
                 continue
-            # 同名同日但折后合计不同：可能是改过折后重导，也可能是同一天第二笔。
-            # 宁可重复不可漏账：照常入账，同时挂 DUP_ROW 待查由人确认。
+            # 同名同日但折后合计或实收不同：可能是改过金额/折后重导，
+            # 也可能是同一天第二笔。宁可重复不可漏账：照常入账，挂 DUP_ROW 待查。
             # 姓名不同不做判定——同日同额不同名没有区分度，判了会整批吞人。
-            if any(old["record_date"] == row["record_date"]
-                   and old["name"] == row["name"]
-                   and old["total_cents"] != total for old in existing_rows):
+            old = next((o for o in existing_rows
+                        if o["record_date"] == row["record_date"]
+                        and o["name"] == row["name"]
+                        and (o["total_cents"] != total or o["real_cents"] != real_cents)),
+                       None)
+            if old is not None:
                 report.add_issue(
                     mg.Issue("DUP_ROW", row["row_no"],
-                             f"与库内同日同名记录（{row['record_date']} {row['name']}）"
-                             f"折后合计不同（本行 {total / 100:,.2f}），可能是改过折后重导，"
-                             "也可能是同一天第二笔；已照常入账，请待查确认",
-                             total, {}),
+                             f"与库内同日同名记录 #{old['id']}（{old['record_date']} {old['name']}，"
+                             f"折后 {old['total_cents'] / 100:,.2f}，实收 {old['real_cents'] / 100:,.2f}）"
+                             f"金额不同（本行折后 {total / 100:,.2f}、实收 {real_cents / 100:,.2f}），"
+                             f"可能是改过金额或折后重导，也可能是同一天第二笔；已照常入账，"
+                             f"请待查确认；若确为同一笔修正，请以本行为准并处理旧记录 #{old['id']}",
+                             total, {"existing_record_id": old["id"]}),
                     row["row_no"], _row_snapshot(ws, row["row_no"], max_col, headers))
                 row["check_status"] = "pending"
             kept.append(row)
