@@ -174,8 +174,14 @@ def to_decimal(value):
     if isinstance(value, (int, float)):
         return Decimal(str(value))
     if isinstance(value, str):
-        text = (value.strip().replace("，", "").replace(",", "")
-                .replace("￥", "").replace("¥", "").replace("元", ""))
+        text = (value.strip().replace("￥", "").replace("¥", "").replace("元", "")
+                .replace("，", ","))
+        if "," in text:
+            # 逗号只在严格千分位时才是分隔符；"12,5"/"1,2"/"1,23,4" 这类
+            # 不能当千分位吞掉（否则 12,5 会静默变 125），交回上层挂待查
+            if not re.fullmatch(r"[+-]?\d{1,3}(?:,\d{3})+(?:\.\d+)?", text):
+                return None
+            text = text.replace(",", "")
         if not text:
             return None
         try:
@@ -614,6 +620,18 @@ def import_sheet(db, ws, year, operator="导入", dedupe=False, source_file=""):
             rejected.append({"row_no": r, "amount_cents": row_gross, "kind": "TOTAL_ROW"})
             continue
 
+        # 源表「金额」列有内容但认不出：不能当成空白去按明细原价兜底，
+        # 记 0 并挂待查，等人工确认实际实收。
+        raw_amount = ws.cell(r, amount_col).value
+        amount_blank = raw_amount is None or (
+            isinstance(raw_amount, str) and not raw_amount.strip())
+        if not amount_blank and amount_cell_cents is None:
+            row_issues.append(mg.Issue(
+                "AMOUNT_MISSING", r,
+                f"金额 {raw_amount!r} 不是可识别的数字，已按 0 记待查",
+                0, {"raw_amount": str(raw_amount)}))
+            amount_cell_cents = 0
+
         # 源表业务行金额逐行累计（与采纳/待查/剔除各自累加）：
         # 文末闭合校验拿它跟分项和比对，某行被漏计就会露出残差
         report.source_detail_cents += row_gross
@@ -781,7 +799,10 @@ def import_sheet(db, ws, year, operator="导入", dedupe=False, source_file=""):
     # 没有外部控制总额时，先用源表合计行作为参照（内部来源，只能验完整性）
     report.control_cents = report.total_line_cents or report.excel_final_sum_cents
     report.diff_cents = report.control_cents - report.excel_final_sum_cents
-    report.status = "NEEDS_REVIEW" if report.issue_count(mg.REVIEW) else "PASS"
+    if report.issue_count(mg.REVIEW) or (not report.rows_imported and report.rows_rejected):
+        report.status = "NEEDS_REVIEW"
+    else:
+        report.status = "PASS"
     db.finish_import_batch(
         report.batch_id,
         rows_total=report.rows_total,
@@ -795,6 +816,8 @@ def import_sheet(db, ws, year, operator="导入", dedupe=False, source_file=""):
         diff_cents=report.diff_cents,
         status=report.status,
     )
+    # 正常/全拒两条路都要清掉本次自动新建、但没有任何明细引用的项目
+    _cleanup_created_items(db, created_items)
     return report
 
 
