@@ -93,8 +93,11 @@ def run(db_path: Path) -> Audit:
 
     con = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
     con.row_factory = sqlite3.Row
-    q = lambda sql, *p: con.execute(sql, p).fetchall()
-    scalar = lambda sql, *p: con.execute(sql, p).fetchone()[0]
+    def q(sql, *p):
+        return con.execute(sql, p).fetchall()
+
+    def scalar(sql, *p):
+        return con.execute(sql, p).fetchone()[0]
 
     a.info("复核对象", str(db_path),
            actual=f"{db_path.stat().st_size / 1024:.1f} KB · "
@@ -414,8 +417,8 @@ def to_markdown(a: Audit) -> str:
         "# 账目自洽独立复核报告",
         "",
         f"- 生成时间：{datetime.now():%Y-%m-%d %H:%M:%S}",
-        f"- 复核方式：直接用 sqlite3 读取数据库文件，金额全程整数（分）运算，"
-        f"**不使用软件自身的统计代码**，与软件内「账目自检」互为交叉验证",
+        "- 复核方式：直接用 sqlite3 读取数据库文件，金额全程整数（分）运算，"
+        "**不使用软件自身的统计代码**，与软件内「账目自检」互为交叉验证",
         f"- 结论：通过 {cnt.get('PASS', 0)} 项，"
         f"不一致 {cnt.get('FAIL', 0)} 项，待人工确认 {cnt.get('WARN', 0)} 项",
         "",

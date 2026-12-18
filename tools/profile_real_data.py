@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """真实台账数据体检脚本（只读分析，不修改源文件）。"""
-import openpyxl
 from decimal import Decimal
+
+import openpyxl
 
 P = r"C:\Users\admin\Desktop\2026.8.1-8.31.xlsx111.xlsx"
 wb = openpyxl.load_workbook(P, data_only=True)

@@ -6,6 +6,14 @@
 
 ---
 
+## [1.16.23] - 2026-12-18
+
+审查报告附录 A 两张施工单（防回归护栏，不改业务口径）：
+
+- 施工单 1 金标准指纹：新增 `tests/fixtures/golden_fingerprint.json`（仅数字与项目 code，无个人信息）、`tools/golden_check.py`、`tests/test_golden.py`；以本机真实账库副本校验 5 个出口（查询/按月/按项目/实收总览/导出）的 `record_count=5`、`book_cents=15370`、`charge_cents=40000`、`item_count=16`，任一入口偏差都会报出位置与分差；本机无真实库时自动跳过。
+- 施工单 2 打包门禁：`tools/build_release.py` 在清理旧目录和 PyInstaller 之前强制运行 `ruff check ledger tools tests` 与全量 `unittest discover`，失败立即退出且不产生新的 `dist_v*` 产物；无跳过测试的开关。
+- 为让门禁通过，清理 `tools/` 下原有 22 项 lint 问题（18 项安全自动修复 + 4 项手工最小改），`ledger/`、`tests/` 未改。
+
 ## [1.16.22] - 2026-12-18
 
 - P1-4 跨文件判重键补入实收（`日期+姓名+折后合计+实收`）：只改「金额」后重导不再被当完全重复静默跳过，改为照常入账、`check_status=pending` 并挂 `DUP_ROW` 待查；提示语带旧记录 id、旧折后/旧实收与本行金额。

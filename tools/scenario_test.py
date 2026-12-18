@@ -29,18 +29,28 @@ sys.path.insert(0, str(ROOT))
 import sqlite3
 
 import openpyxl
-from PySide6.QtCore import QDate, QTimer, Qt
+from PySide6.QtCore import QDate, Qt, QTimer
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import (
-    QAbstractItemView, QApplication, QDialog, QDialogButtonBox, QDoubleSpinBox,
-    QFileDialog, QLineEdit, QMessageBox, QPushButton, QSpinBox, QTableWidget,
+    QApplication,
+    QDialog,
+    QDialogButtonBox,
+    QDoubleSpinBox,
+    QFileDialog,
+    QLineEdit,
+    QMessageBox,
+    QPushButton,
+    QSpinBox,
 )
 
 import app as appmod
 from ledger.accounts import LoginDialog
 from ledger.database import Database
 from ledger.main_window import (
-    DuplicateCustomerDialog, FullScreenTableDialog, MainWindow, PackageDialog,
+    DuplicateCustomerDialog,
+    FullScreenTableDialog,
+    MainWindow,
+    PackageDialog,
     PendingRecordsDialog,
 )
 
@@ -430,7 +440,7 @@ def stage_a(drv, rep, stubs):
                      f"{len(buttons)} 个", False)
             idx += 1
             continue
-        for (table, name), button in zip(tables, buttons):
+        for (table, name), button in zip(tables, buttons, strict=True):
             before = table.mapTo(win, table.rect().topLeft())
             stubs.fullscreen_sizes.clear()
             drv.click(button)

@@ -14,8 +14,8 @@ import json
 import os
 import shutil
 import sys
-import time
 import tempfile
+import time
 from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -322,7 +322,7 @@ def main():
         cfg_dir.mkdir(parents=True, exist_ok=True)
         t0 = time.perf_counter()
         win.grab().save(str(cfg_dir / "window.png"))
-        for idx, key, label in PAGES:
+        for idx, key, _label in PAGES:
             win.nav.setCurrentIndex(idx)
             app.processEvents()
             win.nav.currentWidget().grab().save(str(cfg_dir / f"{key}.png"))

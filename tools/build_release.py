@@ -21,9 +21,11 @@
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import shutil
 import subprocess
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -54,6 +56,50 @@ def run(cmd: list[str], desc: str) -> None:
         raise SystemExit(f"{desc} 失败（退出码 {result.returncode}）")
 
 
+def run_quality_gate() -> None:
+    """打包前强制门禁：ruff + 全量测试，失败立即退出，不留任何新产物。"""
+    print("[门禁] ruff check ledger tools tests …", flush=True)
+    result = subprocess.run(
+        [str(PYTHON), "-m", "ruff", "check", "ledger", "tools", "tests"],
+        cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if result.returncode != 0:
+        output = (result.stdout or "") + (result.stderr or "")
+        found = re.search(r"Found (\d+) errors?", output)
+        count = found.group(1) if found else "未知数量"
+        print(f"[门禁] 失败：ruff check 未通过（{count} 项问题，"
+              f"退出码 {result.returncode}）")
+        print(output[-4000:])
+        raise SystemExit(1)
+    print("[门禁] ruff check 通过", flush=True)
+
+    print("[门禁] unittest discover（全量测试）…", flush=True)
+    env = os.environ.copy()
+    env["QT_QPA_PLATFORM"] = "offscreen"
+    env["PYTHONPATH"] = os.pathsep.join([str(ROOT), str(ROOT / "tools")])
+    started = time.perf_counter()
+    result = subprocess.run(
+        [str(PYTHON), "-m", "unittest", "discover"],
+        cwd=ROOT / "tests", env=env, capture_output=True, text=True,
+        encoding="utf-8", errors="replace")
+    elapsed = time.perf_counter() - started
+    output = (result.stdout or "") + (result.stderr or "")
+    ran = re.search(r"Ran (\d+) tests? in ([\d.]+)s", output)
+    total = ran.group(1) if ran else "未知"
+    summary = re.search(r"^(OK|FAILED.*)$", output, re.M)
+    summary_text = summary.group(1) if summary else ""
+    if result.returncode != 0:
+        failures = re.search(r"failures=(\d+)", summary_text)
+        errors = re.search(r"errors=(\d+)", summary_text)
+        fail_count = failures.group(1) if failures else "0"
+        error_count = errors.group(1) if errors else "0"
+        print(f"[门禁] 失败：unittest 未通过（失败 {fail_count} 项、"
+              f"错误 {error_count} 项，共 {total} 项，耗时 {elapsed:.1f}s，"
+              f"退出码 {result.returncode}）")
+        print(output[-5000:])
+        raise SystemExit(1)
+    print(f"[门禁] unittest 通过：{total} 项，{elapsed:.1f}s", flush=True)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--skip-rar", action="store_true", help="只打包签名，不压 rar")
@@ -65,6 +111,10 @@ def main() -> None:
 
     # 1) 版本号三处一致（元组 / 字符串 / APP_VERSION）
     run([str(PYTHON), "tools/bump_version.py", "--check"], "校验版本号")
+
+    # 1.5) 门禁：ruff + 全量测试；必须在清理旧目录和 PyInstaller 之前，
+    #      失败直接退出，不产生新的 dist_v* 目录
+    run_quality_gate()
 
     dist_name = "dist_v" + version.replace(".", "")
     target = ROOT / dist_name

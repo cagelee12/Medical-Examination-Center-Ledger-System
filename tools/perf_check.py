@@ -1,6 +1,5 @@
 # -*- coding: utf-8 -*-
 """真实规模数据下的性能验证：查询、统计、Excel 导出、UI 离屏加载。"""
-import os
 import sys
 import time
 from pathlib import Path

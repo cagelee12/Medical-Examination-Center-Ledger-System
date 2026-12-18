@@ -1,0 +1,42 @@
+{
+  "record_count": 5,
+  "book_cents": 15370,
+  "charge_cents": 40000,
+  "item_count": 16,
+  "by_month": {
+    "2026-11": {
+      "record_count": 5,
+      "quantity": 16,
+      "price_cents": 93800,
+      "refund_cents": 15370,
+      "charge_cents": 40000
+    }
+  },
+  "by_item": {
+    "lab": {
+      "record_count": 5,
+      "quantity": 5,
+      "price_cents": 56500,
+      "refund_cents": 13370
+    },
+    "ultrasound": {
+      "record_count": 1,
+      "quantity": 1,
+      "price_cents": 35100,
+      "refund_cents": 2000
+    },
+    "general": {
+      "record_count": 5,
+      "quantity": 5,
+      "price_cents": 1200,
+      "refund_cents": 0
+    },
+    "custom001": {
+      "record_count": 5,
+      "quantity": 5,
+      "price_cents": 1000,
+      "refund_cents": 0
+    }
+  },
+  "lines_hash": "f88c65a93c13254d90dd6ff907b73c50b5cebb21e5f4d495c3da5a7b05121b70"
+}

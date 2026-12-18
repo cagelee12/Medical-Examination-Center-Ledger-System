@@ -12,7 +12,7 @@ QMessageBox.question = staticmethod(lambda *a, **k: QMessageBox.Yes)
 app = QApplication([])
 
 from ledger.database import Database
-from ledger.main_window import MainWindow, DuplicateCustomerDialog
+from ledger.main_window import DuplicateCustomerDialog, MainWindow
 
 db = Database(Path(tempfile.mkdtemp()) / "e2e.db")
 zhangsan = {"id": 1, "name": "张三", "is_admin": False}
