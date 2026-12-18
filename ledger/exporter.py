@@ -2,6 +2,7 @@ from datetime import date
 from pathlib import Path
 
 from openpyxl import Workbook
+from openpyxl.comments import Comment
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
@@ -248,6 +249,11 @@ def export_excel(database, destination, keyword="", channel="", start_date="", e
         _write_cell(ws, row_index, 2, unit_text or package_text)
         _write_cell(ws, row_index, 3, record["name"])
         _write_cell(ws, row_index, 4, amount_cents / 100, "#,##0.00")
+        if record.get("check_status") == "pending":
+            # 待查记录的金额可能还是 0 或未确认：出软件后通过批注继续可见
+            ws.cell(row_index, 4).comment = Comment(
+                "待查：该单实收尚未核对确认，请先在软件「待查核对」确认后再据以对账。",
+                "体检中心台账")
 
         # 同一项目可能有多行（彩超按部位、化验按组套，价格各不相同），
         # 导出表是"一个项目一列"，必须先按项目汇总再写，否则后一行会覆盖前一行。
